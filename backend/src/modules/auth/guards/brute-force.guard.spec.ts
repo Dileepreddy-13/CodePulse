@@ -116,4 +116,47 @@ describe('BruteForceGuard (#312 Distributed Brute-Force Guard)', () => {
       expect(res.retryAfterSeconds).toBe(86400);
     }
   });
+
+  it('filters out malformed spoofed non-IP strings in X-Forwarded-For header (#6968)', async () => {
+    (bruteForceService.getLockout as jest.Mock).mockResolvedValue({
+      isLocked: false,
+      retryAfterSeconds: 0,
+      attemptCount: 1,
+      requiresEmailUnlock: false,
+    });
+
+    const { context } = createMockContext(
+      { email: 'tester@codepulse.io' },
+      { 'x-forwarded-for': 'spoofed-hostname-not-an-ip, <script>alert(1)</script>' },
+    );
+
+    const allowed = await guard.canActivate(context);
+    expect(allowed).toBe(true);
+    // Should safely fallback to socket/req.ip ('198.51.100.1')
+    expect(bruteForceService.getLockout).toHaveBeenCalledWith(
+      'tester@codepulse.io',
+      '198.51.100.1',
+    );
+  });
+
+  it('extracts the first valid IP from multi-hop X-Forwarded-For header chain (#6968)', async () => {
+    (bruteForceService.getLockout as jest.Mock).mockResolvedValue({
+      isLocked: false,
+      retryAfterSeconds: 0,
+      attemptCount: 1,
+      requiresEmailUnlock: false,
+    });
+
+    const { context } = createMockContext(
+      { email: 'tester@codepulse.io' },
+      { 'x-forwarded-for': '203.0.113.195, 198.51.100.5, 192.0.2.1' },
+    );
+
+    const allowed = await guard.canActivate(context);
+    expect(allowed).toBe(true);
+    expect(bruteForceService.getLockout).toHaveBeenCalledWith(
+      'tester@codepulse.io',
+      '203.0.113.195',
+    );
+  });
 });
