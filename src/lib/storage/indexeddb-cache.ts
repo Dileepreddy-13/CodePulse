@@ -4,7 +4,46 @@
  */
 
 export type MutationType = 'SUBMIT_SOLUTION' | 'RUN_TESTS' | 'SAVE_DRAFT';
-export type MutationStatus = 'PENDING' | 'SYNCING' | 'COMPLETED' | 'FAILED';
+export type MutationStatus =
+  | 'PENDING'
+  | 'SYNCING'
+  | 'COMPLETED'
+  | 'FAILED'
+  | 'DEAD_LETTER';
+
+export const MAX_MUTATION_RETRIES = 5;
+
+export function isRetryableMutation(
+  mutation: OfflineMutation,
+  maxRetries = MAX_MUTATION_RETRIES,
+): boolean {
+  if (mutation.status === 'PENDING') {
+    return true;
+  }
+  if (mutation.status === 'FAILED') {
+    return mutation.retryCount < maxRetries;
+  }
+  return false;
+}
+
+function applyMutationUpdate(
+  mut: OfflineMutation,
+  status: MutationStatus,
+  error?: string,
+): void {
+  if (status === 'COMPLETED') {
+    mut.syncedAt = Date.now();
+  }
+  if (error) {
+    mut.lastError = error;
+    mut.retryCount++;
+  }
+  if (status === 'FAILED' && mut.retryCount >= MAX_MUTATION_RETRIES) {
+    mut.status = 'DEAD_LETTER';
+  } else {
+    mut.status = status;
+  }
+}
 
 export interface OfflineMutation {
   id: string; // Idempotency UUID
@@ -77,19 +116,20 @@ class InMemoryOfflineStore {
 
   async getPendingMutations(): Promise<OfflineMutation[]> {
     return Array.from(this.mutations.values())
-      .filter((m) => m.status === 'PENDING' || m.status === 'FAILED')
+      .filter((m) => isRetryableMutation(m))
+      .sort((a, b) => a.createdAt - b.createdAt);
+  }
+
+  async getDeadLetterMutations(): Promise<OfflineMutation[]> {
+    return Array.from(this.mutations.values())
+      .filter((m) => m.status === 'DEAD_LETTER' || (m.status === 'FAILED' && m.retryCount >= MAX_MUTATION_RETRIES))
       .sort((a, b) => a.createdAt - b.createdAt);
   }
 
   async updateMutation(id: string, status: MutationStatus, error?: string): Promise<void> {
     const mut = this.mutations.get(id);
     if (mut) {
-      mut.status = status;
-      if (status === 'COMPLETED') mut.syncedAt = Date.now();
-      if (error) {
-        mut.lastError = error;
-        mut.retryCount++;
-      }
+      applyMutationUpdate(mut, status, error);
     }
   }
 
@@ -249,7 +289,32 @@ export class IndexedDBCache {
 
       req.onsuccess = () => {
         const results = (req.result as OfflineMutation[] || [])
-          .filter((m) => m.status === 'PENDING' || m.status === 'FAILED')
+          .filter((m) => isRetryableMutation(m))
+          .sort((a, b) => a.createdAt - b.createdAt);
+        resolve(results);
+      };
+      req.onerror = () => resolve([]);
+    });
+  }
+
+  async getDeadLetterMutations(): Promise<OfflineMutation[]> {
+    const db = await this.getDb();
+    if (!db) {
+      return inMemoryStore.getDeadLetterMutations();
+    }
+
+    return new Promise((resolve) => {
+      const tx = db.transaction('mutationQueue', 'readonly');
+      const store = tx.objectStore('mutationQueue');
+      const req = store.getAll();
+
+      req.onsuccess = () => {
+        const results = (req.result as OfflineMutation[] || [])
+          .filter(
+            (m) =>
+              m.status === 'DEAD_LETTER' ||
+              (m.status === 'FAILED' && m.retryCount >= MAX_MUTATION_RETRIES),
+          )
           .sort((a, b) => a.createdAt - b.createdAt);
         resolve(results);
       };
@@ -276,12 +341,7 @@ export class IndexedDBCache {
       getReq.onsuccess = () => {
         const mut = getReq.result as OfflineMutation | undefined;
         if (mut) {
-          mut.status = status;
-          if (status === 'COMPLETED') mut.syncedAt = Date.now();
-          if (lastError) {
-            mut.lastError = lastError;
-            mut.retryCount++;
-          }
+          applyMutationUpdate(mut, status, lastError);
           store.put(mut);
         }
       };

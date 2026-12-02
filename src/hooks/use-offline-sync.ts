@@ -30,6 +30,17 @@ export interface UseOfflineSyncReturn {
   syncNow: () => Promise<{ synced: number; failed: number }>;
 }
 
+class NonRetryableSyncError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'NonRetryableSyncError';
+  }
+}
+
+export function isNonRetryableHttpStatus(status: number): boolean {
+  return status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
+
 export function useOfflineSync(options: UseOfflineSyncOptions = {}): UseOfflineSyncReturn {
   const {
     onSyncSuccess,
@@ -46,11 +57,14 @@ export function useOfflineSync(options: UseOfflineSyncOptions = {}): UseOfflineS
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
 
   const isSyncingRef = useRef<boolean>(false);
+  const pendingCountRef = useRef<number>(0);
+  const resyncRequestedRef = useRef<boolean>(false);
 
   // Refresh pending count
   const refreshPendingCount = useCallback(async () => {
     try {
       const pending = await offlineCache.getPendingMutations();
+      pendingCountRef.current = pending.length;
       setPendingCount(pending.length);
     } catch {
       // ignore
@@ -59,57 +73,73 @@ export function useOfflineSync(options: UseOfflineSyncOptions = {}): UseOfflineS
 
   // Sync draining engine
   const syncNow = useCallback(async (): Promise<{ synced: number; failed: number }> => {
-    if (isSyncingRef.current) return { synced: 0, failed: 0 };
+    if (isSyncingRef.current) {
+      resyncRequestedRef.current = true;
+      return { synced: 0, failed: 0 };
+    }
     isSyncingRef.current = true;
     setIsSyncing(true);
 
     let synced = 0;
     let failed = 0;
+    const attemptedInRun = new Set<string>();
 
     try {
-      const pending = await offlineCache.getPendingMutations();
+      do {
+        resyncRequestedRef.current = false;
+        const pending = await offlineCache.getPendingMutations();
+        const batch = pending.filter((mutation) => !attemptedInRun.has(mutation.id));
 
-      for (const mutation of pending) {
-        try {
-          await offlineCache.updateMutationStatus(mutation.id, 'SYNCING');
+        for (const mutation of batch) {
+          attemptedInRun.add(mutation.id);
+          try {
+            await offlineCache.updateMutationStatus(mutation.id, 'SYNCING');
 
-          // POST submission to server with Idempotency Key header
-          const res = await fetch(apiEndpoint, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Idempotency-Key': mutation.id,
-              'X-Client-Timestamp': String(mutation.payload.clientTimestamp),
-            },
-            body: JSON.stringify({
-              idempotencyKey: mutation.id,
-              problemId: mutation.payload.problemId,
-              battleId: mutation.payload.battleId,
-              code: mutation.payload.code,
-              language: mutation.payload.language,
-              clientTimestamp: mutation.payload.clientTimestamp,
-            }),
-          });
+            // POST submission to server with Idempotency Key header
+            const res = await fetch(apiEndpoint, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Idempotency-Key': mutation.id,
+                'X-Client-Timestamp': String(mutation.payload.clientTimestamp),
+              },
+              body: JSON.stringify({
+                idempotencyKey: mutation.id,
+                problemId: mutation.payload.problemId,
+                battleId: mutation.payload.battleId,
+                code: mutation.payload.code,
+                language: mutation.payload.language,
+                clientTimestamp: mutation.payload.clientTimestamp,
+              }),
+            });
 
-          if (!res.ok) {
-            throw new Error(`Server returned HTTP ${res.status}`);
+            if (!res.ok) {
+              const message = `Server returned HTTP ${res.status}`;
+              if (isNonRetryableHttpStatus(res.status)) {
+                throw new NonRetryableSyncError(message);
+              }
+              throw new Error(message);
+            }
+
+            const responseData = await res.json().catch(() => ({}));
+            await offlineCache.updateMutationStatus(mutation.id, 'COMPLETED');
+            synced++;
+            onSyncSuccess?.(mutation, responseData);
+          } catch (err: unknown) {
+            failed++;
+            const errorMsg = err instanceof Error ? err.message : String(err);
+            const nextStatus =
+              err instanceof NonRetryableSyncError ? 'DEAD_LETTER' : 'FAILED';
+            await offlineCache.updateMutationStatus(mutation.id, nextStatus, errorMsg);
+            onSyncFailure?.(mutation, err instanceof Error ? err : new Error(errorMsg));
           }
-
-          const responseData = await res.json().catch(() => ({}));
-          await offlineCache.updateMutationStatus(mutation.id, 'COMPLETED');
-          synced++;
-          onSyncSuccess?.(mutation, responseData);
-        } catch (err: unknown) {
-          failed++;
-          const errorMsg = err instanceof Error ? err.message : String(err);
-          await offlineCache.updateMutationStatus(mutation.id, 'FAILED', errorMsg);
-          onSyncFailure?.(mutation, err instanceof Error ? err : new Error(errorMsg));
         }
-      }
+      } while (resyncRequestedRef.current);
 
       await offlineCache.clearCompletedMutations();
       setLastSyncedAt(Date.now());
     } finally {
+      resyncRequestedRef.current = false;
       isSyncingRef.current = false;
       setIsSyncing(false);
       await refreshPendingCount();
@@ -125,7 +155,7 @@ export function useOfflineSync(options: UseOfflineSyncOptions = {}): UseOfflineS
     const handleOnline = () => {
       setIsOnline(true);
       // Trigger instant background sync drain on network restore
-      syncNow();
+      void syncNow();
     };
 
     const handleOffline = () => {
@@ -136,15 +166,15 @@ export function useOfflineSync(options: UseOfflineSyncOptions = {}): UseOfflineS
     window.addEventListener('offline', handleOffline);
 
     // Initial check
-    refreshPendingCount();
+    void refreshPendingCount();
 
     // Safari & Mobile Chrome heartbeat fallback poll
     const heartbeat = setInterval(() => {
       if (typeof navigator !== 'undefined') {
         const currentlyOnline = navigator.onLine;
         setIsOnline(currentlyOnline);
-        if (currentlyOnline && pendingCount > 0 && !isSyncingRef.current) {
-          syncNow();
+        if (currentlyOnline && pendingCountRef.current > 0 && !isSyncingRef.current) {
+          void syncNow();
         }
       }
     }, heartbeatIntervalMs);
@@ -154,7 +184,7 @@ export function useOfflineSync(options: UseOfflineSyncOptions = {}): UseOfflineS
       window.removeEventListener('offline', handleOffline);
       clearInterval(heartbeat);
     };
-  }, [syncNow, pendingCount, heartbeatIntervalMs, refreshPendingCount]);
+  }, [syncNow, heartbeatIntervalMs, refreshPendingCount]);
 
   // Queue an offline code submission
   const queueSubmission = useCallback(

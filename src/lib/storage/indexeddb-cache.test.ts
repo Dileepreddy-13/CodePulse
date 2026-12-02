@@ -1,5 +1,6 @@
 import {
   IndexedDBCache,
+  MAX_MUTATION_RETRIES,
   offlineCache,
   OfflineMutation,
 } from './indexeddb-cache';
@@ -89,6 +90,45 @@ describe('IndexedDBCache & Conflict-Free Mutation Queue', () => {
       expect(failedMut?.status).toBe('FAILED');
       expect(failedMut?.retryCount).toBe(1);
       expect(failedMut?.lastError).toContain('HTTP 503');
+    });
+
+    it('dead-letters mutations after MAX_MUTATION_RETRIES and excludes them from pending queue (Issue #7562)', async () => {
+      const mut = await cache.enqueueMutation('SUBMIT_SOLUTION', {
+        problemId: 'prob-poison',
+        code: 'throw new Error()',
+        language: 'typescript',
+        clientTimestamp: Date.now(),
+      });
+
+      for (let i = 0; i < MAX_MUTATION_RETRIES; i++) {
+        await cache.updateMutationStatus(mut.id, 'FAILED', `HTTP 503 Attempt ${i + 1}`);
+      }
+
+      const pending = await cache.getPendingMutations();
+      expect(pending.some((m) => m.id === mut.id)).toBe(false);
+
+      const deadLetters = await cache.getDeadLetterMutations();
+      const quarantined = deadLetters.find((m) => m.id === mut.id);
+      expect(quarantined).toBeDefined();
+      expect(quarantined?.status).toBe('DEAD_LETTER');
+      expect(quarantined?.retryCount).toBe(MAX_MUTATION_RETRIES);
+    });
+
+    it('immediately excludes explicitly dead-lettered 4xx mutations from pending queue (Issue #7562)', async () => {
+      const mut = await cache.enqueueMutation('SUBMIT_SOLUTION', {
+        problemId: 'prob-bad-payload',
+        code: '',
+        language: 'typescript',
+        clientTimestamp: Date.now(),
+      });
+
+      await cache.updateMutationStatus(mut.id, 'DEAD_LETTER', 'Server returned HTTP 422');
+
+      const pending = await cache.getPendingMutations();
+      expect(pending.some((m) => m.id === mut.id)).toBe(false);
+
+      const deadLetters = await cache.getDeadLetterMutations();
+      expect(deadLetters.some((m) => m.id === mut.id && m.status === 'DEAD_LETTER')).toBe(true);
     });
   });
 
