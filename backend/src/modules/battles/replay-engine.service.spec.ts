@@ -288,6 +288,58 @@ describe('ReplayEngineService', () => {
       expect(loaded.metadata.battleId).toBe('battle-test-123');
       expect(loaded.actions.length).toBe(session.actions.length);
     });
+
+    it('should reject path traversal attempts in saveReplay and getReplay', async () => {
+      const session = service.generateSynthetic15MinReplay({
+        battleId: 'battle-valid',
+        challengerId: 'alice',
+        challengerUsername: 'Alice',
+        opponentId: 'bob',
+        opponentUsername: 'Bob',
+      });
+
+      await expect(service.saveReplay('../../evil', session)).rejects.toThrow(
+        'Invalid battleId for replay storage',
+      );
+      await expect(service.getReplay('..\\..\\evil')).rejects.toThrow(
+        'Invalid battleId for replay storage',
+      );
+      await expect(service.getReplay('dir/subpath')).rejects.toThrow(
+        'Invalid battleId for replay storage',
+      );
+    });
+
+    it('should safely handle seekState on sessions with empty snapshots', () => {
+      const emptySnapshotSession: BattleReplaySession = {
+        metadata: {
+          battleId: 'empty-snap-1',
+          challengerId: 'alice',
+          challengerUsername: 'Alice',
+          opponentId: 'bob',
+          opponentUsername: 'Bob',
+          durationMs: 5000,
+          startTime: new Date().toISOString(),
+          endTime: new Date().toISOString(),
+          totalActions: 1,
+          totalSnapshots: 0,
+        },
+        snapshots: [],
+        actions: [
+          {
+            seq: 1,
+            timestamp: 1000,
+            playerId: 'alice',
+            type: 'SCORE_UPDATE',
+            payload: { score: 50 },
+          },
+        ],
+        timelineMarkers: [],
+      };
+
+      const seekResult = service.seekState(emptySnapshotSession, 2000);
+      expect(seekResult.seq).toBe(1);
+      expect(seekResult.state['alice'].score).toBe(50);
+    });
   });
 });
 

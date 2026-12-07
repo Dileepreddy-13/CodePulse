@@ -1,4 +1,10 @@
-import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as zlib from 'zlib';
@@ -250,38 +256,44 @@ export class ReplayEngineService {
   seekState(session: BattleReplaySession, targetTimestampMs: number): SeekResult {
     const startTime = performance.now();
     const clampedTime = Math.max(0, Math.min(session.metadata.durationMs, targetTimestampMs));
+    const snapshots = session.snapshots ?? [];
+    const actions = session.actions ?? [];
 
-    // 1. Binary search closest preceding snapshot
-    let low = 0;
-    let high = session.snapshots.length - 1;
-    let snapshotIdx = 0;
+    let baseSeq = 0;
+    let workingState: Record<string, PlayerReplayState> = {};
 
-    while (low <= high) {
-      const mid = Math.floor((low + high) / 2);
-      if (session.snapshots[mid].timestamp <= clampedTime) {
-        snapshotIdx = mid;
-        low = mid + 1;
-      } else {
-        high = mid - 1;
+    if (snapshots.length > 0) {
+      // 1. Binary search closest preceding snapshot
+      let low = 0;
+      let high = snapshots.length - 1;
+      let snapshotIdx = 0;
+
+      while (low <= high) {
+        const mid = Math.floor((low + high) / 2);
+        if (snapshots[mid].timestamp <= clampedTime) {
+          snapshotIdx = mid;
+          low = mid + 1;
+        } else {
+          high = mid - 1;
+        }
       }
+
+      const baseSnapshot = snapshots[snapshotIdx];
+      baseSeq = baseSnapshot.seq;
+      workingState = JSON.parse(JSON.stringify(baseSnapshot.players ?? {}));
     }
 
-    const baseSnapshot = session.snapshots[snapshotIdx];
-    const workingState: Record<string, PlayerReplayState> = JSON.parse(
-      JSON.stringify(baseSnapshot.players),
-    );
-
-    // 2. Fold forward deltas from baseSnapshot.seq up to targetTimestampMs
-    let finalSeq = baseSnapshot.seq;
-    for (let i = baseSnapshot.seq; i < session.actions.length; i++) {
-      const act = session.actions[i];
+    // 2. Fold forward deltas with seq > baseSeq up to targetTimestampMs
+    let finalSeq = baseSeq;
+    for (const act of actions) {
+      if (act.seq <= baseSeq) continue;
       if (act.timestamp > clampedTime) break;
       this.applyActionToPlayerState(workingState, act);
       finalSeq = act.seq;
     }
 
     // 3. Find closest active marker near seek point (within 1000ms)
-    const activeMarker = session.timelineMarkers.find(
+    const activeMarker = (session.timelineMarkers ?? []).find(
       (m) => Math.abs(m.timestamp - clampedTime) <= 1000,
     );
 
@@ -317,17 +329,35 @@ export class ReplayEngineService {
     return session;
   }
 
+  private resolveReplayFilePath(battleId: string): string {
+    if (
+      !battleId ||
+      typeof battleId !== 'string' ||
+      !/^[a-zA-Z0-9_-]{1,128}$/.test(battleId)
+    ) {
+      throw new BadRequestException('Invalid battleId for replay storage');
+    }
+
+    const resolvedDir = path.resolve(this.storageDir);
+    const resolvedFile = path.resolve(resolvedDir, `${battleId}.replay.gz`);
+    if (!resolvedFile.startsWith(`${resolvedDir}${path.sep}`)) {
+      throw new BadRequestException('Invalid battleId path traversal rejected');
+    }
+
+    return resolvedFile;
+  }
+
   /**
    * Saves a compressed replay session to persistent disk storage.
    */
   async saveReplay(battleId: string, session?: BattleReplaySession): Promise<string> {
+    const filePath = this.resolveReplayFilePath(battleId);
     const targetSession = session || this.activeSessions.get(battleId);
     if (!targetSession) {
       throw new NotFoundException(`No active replay session found for battle ${battleId}`);
     }
 
     const compressed = this.compressSession(targetSession);
-    const filePath = path.join(this.storageDir, `${battleId}.replay.gz`);
 
     await fs.promises.writeFile(filePath, compressed);
     this.logger.log(
@@ -341,13 +371,14 @@ export class ReplayEngineService {
    * Retrieves a replay session from memory, disk, or constructs an authentic demo replay session.
    */
   async getReplay(battleId: string): Promise<BattleReplaySession> {
+    const filePath = this.resolveReplayFilePath(battleId);
+
     // 1. Check in-memory cache
     if (this.activeSessions.has(battleId)) {
       return this.activeSessions.get(battleId)!;
     }
 
     // 2. Check disk storage
-    const filePath = path.join(this.storageDir, `${battleId}.replay.gz`);
     if (fs.existsSync(filePath)) {
       try {
         const buffer = await fs.promises.readFile(filePath);
