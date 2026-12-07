@@ -16,6 +16,9 @@ export const LOCKOUT_POLICIES: LockoutPolicy[] = [
   { threshold: 5, durationSeconds: 300, requiresEmailUnlock: false, tierName: '5-minute Lockout' },           // 5 minutes
 ];
 
+export const IP_LOCKOUT_THRESHOLD = 25;
+export const IP_LOCKOUT_DURATION_SECONDS = 3600; // 1 hour IP ban
+
 export interface LockoutStatus {
   isLocked: boolean;
   retryAfterSeconds: number;
@@ -196,12 +199,19 @@ export class BruteForceService {
     }
 
     // IP-level threshold check (e.g. 25 failed attempts across different accounts from one IP)
-    if (ipAttempts >= 25) {
+    if (ipAttempts >= IP_LOCKOUT_THRESHOLD) {
       await this.redisService.set(
         `lockout:ip:${ip}`,
         JSON.stringify({ ip, attemptCount: ipAttempts, lockedAt: new Date().toISOString() }),
-        3600, // 1 hour IP ban
+        IP_LOCKOUT_DURATION_SECONDS,
       );
+
+      return {
+        attempts: userAttempts,
+        isLocked: true,
+        lockoutDurationSeconds: IP_LOCKOUT_DURATION_SECONDS,
+        requiresEmailUnlock: false,
+      };
     }
 
     return {

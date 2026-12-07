@@ -148,4 +148,26 @@ describe('BruteForceService (#312 Distributed Brute-Force Protection & Account L
       expect(['resend_api', 'bullmq_alert_worker']).toContain(res.provider);
     });
   });
+
+  describe('IP-Level Password Spraying Lockout (Issue #7741)', () => {
+    it('returns isLocked: true and 3600s duration when IP reaches 25 failed attempts across distinct usernames', async () => {
+      const attackerIp = '203.0.113.99';
+
+      for (let i = 1; i <= 24; i++) {
+        const res = await service.recordFailedAttempt(`spray_user_${i}`, attackerIp);
+        expect(res.isLocked).toBe(false);
+        expect(res.lockoutDurationSeconds).toBe(0);
+      }
+
+      const twentyFifth = await service.recordFailedAttempt('spray_user_25', attackerIp);
+      expect(twentyFifth.attempts).toBe(1);
+      expect(twentyFifth.isLocked).toBe(true);
+      expect(twentyFifth.lockoutDurationSeconds).toBe(3600);
+      expect(twentyFifth.requiresEmailUnlock).toBe(false);
+
+      const status = await service.getLockout('spray_user_26', attackerIp);
+      expect(status.isLocked).toBe(true);
+      expect(status.lockoutTier).toBe('IP Brute-Force Block');
+    });
+  });
 });
