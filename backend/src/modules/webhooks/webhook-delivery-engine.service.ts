@@ -89,6 +89,18 @@ export class WebhookDeliveryEngineService {
     providedSignature: string,
     maxClockSkewMs = 300000 // 5 minutes
   ): boolean {
+    if (
+      typeof secret !== 'string' ||
+      secret.length === 0 ||
+      typeof payloadString !== 'string' ||
+      !Number.isFinite(timestamp) ||
+      timestamp < 0 ||
+      !Number.isFinite(maxClockSkewMs) ||
+      maxClockSkewMs < 0
+    ) {
+      return false;
+    }
+
     const now = Date.now();
     if (Math.abs(now - timestamp) > maxClockSkewMs) {
       this.logger.warn(`Signature verification failed: Clock skew exceeded (${Math.abs(now - timestamp)}ms)`);
