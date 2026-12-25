@@ -11,10 +11,26 @@ export class TenantResourceQuotaGovernorService {
   private quotas = new Map<string, TenantQuota>();
 
   public setQuota(tenantId: string, quota: TenantQuota): void {
-    this.quotas.set(tenantId, quota);
+    if (typeof tenantId !== 'string' || tenantId.trim().length === 0) {
+      throw new Error('tenantId must be a non-empty string');
+    }
+    if (
+      !quota ||
+      !Number.isFinite(quota.maxCpuCores) ||
+      quota.maxCpuCores < 0 ||
+      !Number.isFinite(quota.maxMemoryMb) ||
+      quota.maxMemoryMb < 0
+    ) {
+      throw new Error('Quota limits must be finite non-negative numbers');
+    }
+    this.quotas.set(tenantId, { ...quota });
   }
 
   public checkRequest(tenantId: string, cpuReq: number, memReq: number): { allowed: boolean; reason?: string } {
+    if (!Number.isFinite(cpuReq) || cpuReq < 0 || !Number.isFinite(memReq) || memReq < 0) {
+      return { allowed: false, reason: 'INVALID_RESOURCE_REQUEST' };
+    }
+
     const q = this.quotas.get(tenantId);
     if (!q) return { allowed: true };
 
