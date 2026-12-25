@@ -125,51 +125,64 @@ export class LeaderElectionService implements OnModuleInit, OnModuleDestroy {
     this.totalElectionsInitiated++;
     const electionStart = Date.now();
     this.term++;
+    const electionTerm = this.term;
     this.role = 'CANDIDATE';
 
-    const higherPeers = Array.from(this.peers.values()).filter(
-      (p) => p.priority > this.priority,
-    );
+    try {
+      const higherPeers = Array.from(this.peers.values()).filter(
+        (p) => p.priority > this.priority,
+      );
 
-    if (higherPeers.length === 0) {
-      // Local node has highest priority in known topology! Claim victory immediately.
-      await this.claimLeadership();
-      this.lastElectionDurationMs = Date.now() - electionStart;
-      this.electionInProgress = false;
-      return true;
-    }
-
-    // Send ELECTION message to all higher-priority peers
-    let answered = false;
-    for (const peer of higherPeers) {
-      const msg: BullyMessage = {
-        type: 'ELECTION',
-        senderId: this.localNodeId,
-        senderPriority: this.priority,
-        targetId: peer.nodeId,
-        term: this.term,
-        timestamp: Date.now(),
-      };
-
-      const res = await this.sendMessage(msg);
-      if (res) {
-        answered = true;
+      if (higherPeers.length === 0) {
+        // Local node has highest priority in known topology! Claim victory immediately.
+        await this.claimLeadership();
+        this.lastElectionDurationMs = Date.now() - electionStart;
+        return true;
       }
-    }
 
-    if (!answered) {
-      // None of the higher peers answered in time -> Local node bullies and claims leadership!
-      await this.claimLeadership();
+      // Send ELECTION message to all higher-priority peers
+      let answered = false;
+      for (const peer of higherPeers) {
+        if (this.term !== electionTerm || this.role !== 'CANDIDATE') {
+          this.lastElectionDurationMs = Date.now() - electionStart;
+          return false;
+        }
+
+        const msg: BullyMessage = {
+          type: 'ELECTION',
+          senderId: this.localNodeId,
+          senderPriority: this.priority,
+          targetId: peer.nodeId,
+          term: electionTerm,
+          timestamp: Date.now(),
+        };
+
+        const res = await this.sendMessage(msg);
+        if (res) {
+          answered = true;
+        }
+      }
+
+      // Abort leadership claim if another peer already superseded this term/role
+      if (this.term !== electionTerm || this.role !== 'CANDIDATE') {
+        this.lastElectionDurationMs = Date.now() - electionStart;
+        return false;
+      }
+
+      if (!answered) {
+        // None of the higher peers answered in time -> Local node bullies and claims leadership!
+        await this.claimLeadership();
+        this.lastElectionDurationMs = Date.now() - electionStart;
+        return true;
+      }
+
+      // A higher peer answered, revert to FOLLOWER and wait for their COORDINATOR announcement
+      this.role = 'FOLLOWER';
       this.lastElectionDurationMs = Date.now() - electionStart;
+      return false;
+    } finally {
       this.electionInProgress = false;
-      return true;
     }
-
-    // A higher peer answered, revert to FOLLOWER and wait for their COORDINATOR announcement
-    this.role = 'FOLLOWER';
-    this.lastElectionDurationMs = Date.now() - electionStart;
-    this.electionInProgress = false;
-    return false;
   }
 
   /**
@@ -196,8 +209,10 @@ export class LeaderElectionService implements OnModuleInit, OnModuleDestroy {
     };
 
     for (const peer of this.peers.values()) {
-      coordMsg.targetId = peer.nodeId;
-      void this.sendMessage(coordMsg);
+      void this.sendMessage({
+        ...coordMsg,
+        targetId: peer.nodeId,
+      });
     }
   }
 
@@ -223,8 +238,10 @@ export class LeaderElectionService implements OnModuleInit, OnModuleDestroy {
     };
 
     for (const peer of this.peers.values()) {
-      hb.targetId = peer.nodeId;
-      const ack = await this.sendMessage(hb);
+      const ack = await this.sendMessage({
+        ...hb,
+        targetId: peer.nodeId,
+      });
       if (ack) {
         ackCount++;
       }
