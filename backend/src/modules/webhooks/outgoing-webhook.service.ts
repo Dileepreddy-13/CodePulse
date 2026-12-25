@@ -18,8 +18,13 @@ export class OutgoingWebhookService {
   }
 
   async dispatchWebhook(url: string, secret: string, payload: OutgoingWebhookPayload, maxRetries = 3) {
+    if (!Number.isInteger(maxRetries) || maxRetries < 1) {
+      throw new Error('maxRetries must be a positive integer');
+    }
+
     const serialized = JSON.stringify(payload);
     const signature = this.generateSignature(serialized, secret);
+    const deliveryId = `dlv-${crypto.randomUUID()}`;
 
     let attempt = 0;
     while (attempt < maxRetries) {
@@ -30,7 +35,7 @@ export class OutgoingWebhookService {
             'Content-Type': 'application/json',
             'x-codepulse-signature': signature,
             'x-codepulse-event': payload.event,
-            'x-codepulse-delivery': `dlv-${Date.now()}`,
+            'x-codepulse-delivery': deliveryId,
           },
           timeout: 5000,
         });
