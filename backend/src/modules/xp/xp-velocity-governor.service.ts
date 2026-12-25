@@ -32,6 +32,13 @@ export class XpVelocityGovernorService {
     amount: number,
     source = 'MANUAL',
   ): Promise<VelocityCheckResult> {
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new HttpException(
+        'XP amount must be a positive finite number.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
     const isGamification = source !== 'GITHUB_SYNC';
     const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
 
@@ -47,7 +54,24 @@ export class XpVelocityGovernorService {
       ? Number((amount / XpVelocityGovernorService.SINGLE_TRANSACTION_CAP).toFixed(2))
       : 1.0;
 
-    // 2. Fetch or initialize today's accrual
+    // 2. Enforce daily quota ceiling BEFORE persisting accrual
+    if (isGamification && !isSpecialExempt) {
+      const existingAccrual = await this.prisma.xpDailyAccrual.findUnique({
+        where: { userId_date: { userId, date: today } },
+      });
+      const projectedGamification = (existingAccrual?.gamificationXp ?? 0) + amount;
+      if (projectedGamification > XpVelocityGovernorService.DAILY_GAMIFICATION_CAP) {
+        this.logger.warn(
+          `User ${userId} exceeded daily gamification XP ceiling (${projectedGamification} / ${XpVelocityGovernorService.DAILY_GAMIFICATION_CAP})`,
+        );
+        throw new HttpException(
+          `Daily gamification XP ceiling exceeded. Maximum ${XpVelocityGovernorService.DAILY_GAMIFICATION_CAP} XP per rolling 24h. Remaining quota: ${Math.max(0, XpVelocityGovernorService.DAILY_GAMIFICATION_CAP - (existingAccrual?.gamificationXp ?? 0))}.`,
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+    }
+
+    // 3. Fetch or initialize today's accrual
     const accrual = await this.prisma.xpDailyAccrual.upsert({
       where: { userId_date: { userId, date: today } },
       create: {
@@ -73,21 +97,6 @@ export class XpVelocityGovernorService {
       0,
       XpVelocityGovernorService.DAILY_GAMIFICATION_CAP - currentGamification,
     );
-
-    // 3. Daily quota ceiling enforcement
-    if (
-      isGamification &&
-      !isSpecialExempt &&
-      currentGamification > XpVelocityGovernorService.DAILY_GAMIFICATION_CAP
-    ) {
-      this.logger.warn(
-        `User ${userId} exceeded daily gamification XP ceiling (${currentGamification} / ${XpVelocityGovernorService.DAILY_GAMIFICATION_CAP})`,
-      );
-      throw new HttpException(
-        `Daily gamification XP ceiling exceeded. Maximum ${XpVelocityGovernorService.DAILY_GAMIFICATION_CAP} XP per rolling 24h. Remaining quota: 0.`,
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
 
     return {
       allowed: true,
