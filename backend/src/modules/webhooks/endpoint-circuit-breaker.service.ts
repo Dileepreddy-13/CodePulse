@@ -25,8 +25,15 @@ export class EndpointCircuitBreakerService {
   private readonly endpoints = new Map<string, EndpointStateRecord>();
 
   public registerEndpoint(endpointId: string, url: string): EndpointStateRecord {
+    if (typeof endpointId !== 'string' || endpointId.trim().length === 0) {
+      throw new Error('endpointId must be a non-empty string');
+    }
+    if (typeof url !== 'string' || url.trim().length === 0) {
+      throw new Error('url must be a non-empty string');
+    }
+
     const existing = this.endpoints.get(endpointId);
-    if (existing) return existing;
+    if (existing) return { ...existing };
 
     const record: EndpointStateRecord = {
       endpointId,
@@ -41,22 +48,40 @@ export class EndpointCircuitBreakerService {
       suspensionReason: null,
     };
     this.endpoints.set(endpointId, record);
-    return record;
+    return { ...record };
   }
 
   /**
    * Records the HTTP status code of a delivery attempt.
    * Auto-suspends endpoint when consecutive 5xx errors reach 50.
+   * SUSPENDED endpoints remain suspended until reactivateEndpoint() is called.
    */
   public recordAttempt(endpointId: string, statusCode: number): EndpointHealthStatus {
+    if (typeof endpointId !== 'string' || endpointId.trim().length === 0) {
+      throw new Error('endpointId must be a non-empty string');
+    }
+    if (!Number.isInteger(statusCode) || statusCode < 100 || statusCode > 599) {
+      throw new Error('statusCode must be a valid HTTP status code integer between 100 and 599');
+    }
+
     let endpoint = this.endpoints.get(endpointId);
     if (!endpoint) {
-      endpoint = this.registerEndpoint(endpointId, `https://webhook.internal/${endpointId}`);
+      this.registerEndpoint(endpointId, `https://webhook.internal/${endpointId}`);
+      endpoint = this.endpoints.get(endpointId)!;
     }
 
     const now = Date.now();
     endpoint.lastAttemptStatusCode = statusCode;
     endpoint.lastAttemptTimestamp = now;
+
+    if (endpoint.status === 'SUSPENDED') {
+      if (statusCode >= 200 && statusCode < 300) {
+        endpoint.totalSuccesses++;
+      } else {
+        endpoint.totalFailures++;
+      }
+      return endpoint.status;
+    }
 
     if (statusCode >= 200 && statusCode < 300) {
       // Successful delivery
@@ -111,11 +136,14 @@ export class EndpointCircuitBreakerService {
   }
 
   public getEndpointState(endpointId: string): EndpointStateRecord | undefined {
-    return this.endpoints.get(endpointId);
+    const endpoint = this.endpoints.get(endpointId);
+    return endpoint ? { ...endpoint } : undefined;
   }
 
   public getSuspendedEndpoints(): EndpointStateRecord[] {
-    return Array.from(this.endpoints.values()).filter((e) => e.status === 'SUSPENDED');
+    return Array.from(this.endpoints.values())
+      .filter((e) => e.status === 'SUSPENDED')
+      .map((e) => ({ ...e }));
   }
 
   public clear(): void {
