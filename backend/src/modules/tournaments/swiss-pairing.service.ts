@@ -123,21 +123,25 @@ export class SwissPairingService {
 
     // Handle odd number of active players: award bye to lowest ranked player who hasn't had a bye
     if (sorted.length % 2 !== 0) {
-      for (let i = sorted.length - 1; i >= 0; i--) {
-        const candidate = sorted[i];
-        if (!candidate.hadBye) {
-          pairings.push({
-            matchId: `rnd-${roundNumber}-bye-${candidate.id}`,
-            round: roundNumber,
-            player1Id: candidate.id,
-            winnerId: candidate.id,
-            isBye: true,
-          });
-          paired.add(candidate.id);
-          candidate.hadBye = true;
-          candidate.score += 1.0; // Byes yield 1 full point
-          break;
-        }
+      let byeCandidate = sorted
+        .slice()
+        .reverse()
+        .find((p) => !p.hadBye);
+      if (!byeCandidate) {
+        byeCandidate = sorted[sorted.length - 1];
+      }
+
+      if (byeCandidate) {
+        pairings.push({
+          matchId: `rnd-${roundNumber}-bye-${byeCandidate.id}`,
+          round: roundNumber,
+          player1Id: byeCandidate.id,
+          winnerId: byeCandidate.id,
+          isBye: true,
+        });
+        paired.add(byeCandidate.id);
+        byeCandidate.hadBye = true;
+        byeCandidate.score += 1.0; // Byes yield 1 full point
       }
     }
 
@@ -193,6 +197,12 @@ export class SwissPairingService {
     forfeitingPlayerId: string,
     participants: Map<string, Participant>,
   ): SwissMatch {
+    if (match.isBye || !match.player2Id) {
+      throw new Error(`Cannot forfeit bye match ${match.matchId}`);
+    }
+    if (match.winnerId || match.isDraw || match.isForfeit) {
+      throw new Error(`Match ${match.matchId} has already been resolved`);
+    }
     if (match.player1Id !== forfeitingPlayerId && match.player2Id !== forfeitingPlayerId) {
       throw new Error(`Player ${forfeitingPlayerId} is not in match ${match.matchId}`);
     }
