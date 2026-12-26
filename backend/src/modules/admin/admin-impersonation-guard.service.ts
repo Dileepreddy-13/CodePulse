@@ -14,16 +14,38 @@ export class AdminImpersonationGuardService {
   private sessions = new Map<string, ImpersonationSession>();
 
   public startImpersonation(sessionId: string, adminId: string, targetUserId: string, ttlMs: number = 3600000): ImpersonationSession {
+    if (typeof sessionId !== 'string' || sessionId.trim().length === 0) {
+      throw new Error('sessionId must be a non-empty string');
+    }
+    if (typeof adminId !== 'string' || adminId.trim().length === 0) {
+      throw new Error('adminId must be a non-empty string');
+    }
+    if (typeof targetUserId !== 'string' || targetUserId.trim().length === 0) {
+      throw new Error('targetUserId must be a non-empty string');
+    }
+    if (adminId === targetUserId) {
+      throw new Error('Admin cannot impersonate themselves');
+    }
+    if (!Number.isFinite(ttlMs) || ttlMs <= 0) {
+      throw new Error('ttlMs must be a positive finite number');
+    }
+
+    const now = Date.now();
+    const existing = this.sessions.get(sessionId);
+    if (existing && !existing.revoked && existing.expiresAt > now) {
+      throw new Error(`Impersonation session '${sessionId}' is already active`);
+    }
+
     const session: ImpersonationSession = {
       sessionId,
       adminId,
       targetUserId,
       revoked: false,
-      expiresAt: Date.now() + ttlMs
+      expiresAt: now + ttlMs
     };
     this.sessions.set(sessionId, session);
     this.logger.warn(`Admin ${adminId} initiated impersonation of user ${targetUserId} (Session: ${sessionId})`);
-    return session;
+    return { ...session };
   }
 
   public revokeImpersonation(sessionId: string): boolean {
@@ -35,9 +57,16 @@ export class AdminImpersonationGuardService {
   }
 
   public validateSession(sessionId: string): boolean {
+    if (typeof sessionId !== 'string' || sessionId.trim().length === 0) {
+      return false;
+    }
     const s = this.sessions.get(sessionId);
     if (!s) return false;
-    if (s.revoked || Date.now() > s.expiresAt) return false;
+    if (s.revoked) return false;
+    if (Date.now() >= s.expiresAt) {
+      this.sessions.delete(sessionId);
+      return false;
+    }
     return true;
   }
 }
