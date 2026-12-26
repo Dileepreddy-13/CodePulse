@@ -1,9 +1,8 @@
-import { describe, it, expect, vi } from 'vitest';
 import {
   QueryAnalyzerService,
   type ExplainExecutor,
-} from '../../../backend/src/prisma/query-analyzer.service';
-import { PrismaService } from '../../../backend/src/prisma/prisma.service';
+} from './query-analyzer.service';
+import { PrismaService } from './prisma.service';
 
 describe('QueryAnalyzerService & PrismaService EXPLAIN Guardrail (#388)', () => {
   it('flags Seq Scan on DeveloperRating (>10,000 rows) with [xp, elo] index guidance and rejects cost > 5000', async () => {
@@ -11,7 +10,7 @@ describe('QueryAnalyzerService & PrismaService EXPLAIN Guardrail (#388)', () => 
     const prisma = new PrismaService(analyzer);
 
     const highCostExecutor: ExplainExecutor = {
-      runExplainJson: vi.fn().mockReturnValue([
+      runExplainJson: jest.fn().mockReturnValue([
         {
           Plan: {
             'Node Type': 'Seq Scan',
@@ -47,7 +46,7 @@ describe('QueryAnalyzerService & PrismaService EXPLAIN Guardrail (#388)', () => 
     const prodAnalyzer = new QueryAnalyzerService('production');
     const prodPrisma = new PrismaService(prodAnalyzer);
     const executor: ExplainExecutor = {
-      runExplainJson: vi.fn().mockReturnValue([
+      runExplainJson: jest.fn().mockReturnValue([
         {
           Plan: {
             'Node Type': 'Seq Scan',

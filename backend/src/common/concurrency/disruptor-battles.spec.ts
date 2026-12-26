@@ -1,7 +1,6 @@
-import { describe, it, expect } from 'vitest';
-import { DisruptorRingBuffer } from '../../../backend/src/common/concurrency/disruptor-ring-buffer';
-import { BattlesGateway } from '../../../backend/src/modules/battles/battles.gateway';
-import { BattlesService } from '../../../backend/src/modules/battles/battles.service';
+import { DisruptorRingBuffer } from './disruptor-ring-buffer';
+import { BattlesGateway } from '../../modules/battles/battles.gateway';
+import { BattlesService } from '../../modules/battles/battles.service';
 
 describe('DisruptorRingBuffer, BattlesGateway & BattlesService (#530)', () => {
   it('supports BusySpin, Yielding, and Sleeping wait strategies with power-of-two capacity', () => {
@@ -22,7 +21,7 @@ describe('DisruptorRingBuffer, BattlesGateway & BattlesService (#530)', () => {
 
   it('ingests 100,000 events with zero drops, dispatches batches to BattlesService, and achieves >=80% IOPS reduction', async () => {
     const totalEvents = 100_000;
-    const service = new BattlesService();
+    const service = new BattlesService({ writeBatch: () => {} });
     const gateway = new BattlesGateway(131_072, 'Yielding', {
       dispatchBatch: async (roomId, slots) => {
         await service.persistEventBatch(roomId, slots);

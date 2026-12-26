@@ -1,11 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, it, expect, vi } from 'vitest';
-import { PrismaService } from '../../../backend/src/prisma/prisma.service';
+import { PrismaService } from './prisma.service';
 
 describe('PostgreSQL FDW Setup & Federated Queries (#383)', () => {
   it('defines postgres_fdw servers, isolated schemas, IMPORT FOREIGN SCHEMA, and planner cost options', () => {
-    const sqlPath = path.resolve(process.cwd(), 'backend/prisma/migrations/postgres_fdw.sql');
+    const sqlPath = path.resolve(process.cwd(), 'prisma/migrations/postgres_fdw.sql');
     const sql = fs.readFileSync(sqlPath, 'utf8');
 
     expect(sql).toContain('CREATE EXTENSION IF NOT EXISTS postgres_fdw');
@@ -18,7 +17,7 @@ describe('PostgreSQL FDW Setup & Federated Queries (#383)', () => {
 
   it('builds parameterized cross-schema federated join queries with pushed-down filters', async () => {
     const mockRunner = {
-      queryRaw: vi.fn().mockResolvedValue([
+      queryRaw: jest.fn().mockResolvedValue([
         {
           user_id: 'usr-1',
           user_email: 'lead@codepulse.dev',

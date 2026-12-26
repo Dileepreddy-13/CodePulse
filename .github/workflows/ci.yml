@@ -94,3 +94,6 @@ jobs:
 
       - name: Verify notification outbox transactions and replay
         run: npm run test:notification-outbox
+
+      - name: Run tests moved from frontend
+        run: npx jest postgres-fdw query-analyzer disruptor-battles
