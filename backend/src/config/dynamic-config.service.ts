@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
   Injectable,
   OnModuleInit,
@@ -287,6 +288,6 @@ export class DynamicConfigService implements OnModuleInit, OnModuleDestroy {
   }
 
   private generateAuditId(): string {
-    return `audit_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+    return `audit_${Date.now()}_${randomBytes(4).toString('hex')}`;
   }
 }
