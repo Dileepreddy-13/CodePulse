@@ -81,7 +81,12 @@ export class CloudEventsProvider {
    */
   deserialize<T = Record<string, unknown>>(payload: Uint8Array | string): CloudEvent<T> {
     const raw = typeof payload === 'string' ? payload : Buffer.from(payload).toString('utf-8');
-    const parsed = JSON.parse(raw);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new Error('Invalid CloudEvents 1.0 payload format');
+    }
     if (!this.validateEvent(parsed)) {
       throw new Error('Invalid CloudEvents 1.0 payload format');
     }
