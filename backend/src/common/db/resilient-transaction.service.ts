@@ -6,6 +6,8 @@
  * Applies exponential backoff with randomized jitter and retries up to maxRetries times.
  */
 
+import { randomInt } from 'node:crypto';
+
 export type IsolationLevel = 'ReadCommitted' | 'RepeatableRead' | 'Serializable';
 
 export interface ResilientTransactionOptions {
@@ -64,7 +66,8 @@ export class ResilientTransactionService {
   private calculateJitterDelay(attempt: number, initialDelay: number, maxDelay: number): number {
     // Full jitter exponential backoff: Uniform(0, min(maxDelay, initialDelay * 2^attempt))
     const backoff = Math.min(maxDelay, initialDelay * Math.pow(2, attempt));
-    return Math.floor(initialDelay + Math.random() * (backoff - initialDelay + 1));
+    const span = Math.floor(backoff - initialDelay) + 1;
+    return Math.floor(initialDelay) + (span > 0 ? randomInt(0, span) : 0);
   }
 
   public async executeTransaction<T>(
