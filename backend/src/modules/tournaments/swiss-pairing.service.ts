@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 
 export interface Participant {
   id: string;
@@ -198,13 +198,13 @@ export class SwissPairingService {
     participants: Map<string, Participant>,
   ): SwissMatch {
     if (match.isBye || !match.player2Id) {
-      throw new Error(`Cannot forfeit bye match ${match.matchId}`);
+      throw new BadRequestException(`Cannot forfeit bye match ${match.matchId}`);
     }
     if (match.winnerId || match.isDraw || match.isForfeit) {
-      throw new Error(`Match ${match.matchId} has already been resolved`);
+      throw new ConflictException(`Match ${match.matchId} has already been resolved`);
     }
     if (match.player1Id !== forfeitingPlayerId && match.player2Id !== forfeitingPlayerId) {
-      throw new Error(`Player ${forfeitingPlayerId} is not in match ${match.matchId}`);
+      throw new BadRequestException(`Player ${forfeitingPlayerId} is not in match ${match.matchId}`);
     }
 
     const winningPlayerId =

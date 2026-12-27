@@ -7,6 +7,7 @@ import {
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type {
   BullyElectionConfig,
   BullyMessage,
@@ -48,8 +49,15 @@ export class LeaderElectionService implements OnModuleInit, OnModuleDestroy {
   // Pluggable transport hook for messaging / test harness
   private messageSender?: (message: BullyMessage) => Promise<boolean>;
 
-  constructor(@Optional() config?: BullyElectionConfig) {
-    this.localNodeId = config?.localNodeId ?? process.env.POD_NAME ?? `tourney-node-${randomUUID()}`;
+  constructor(
+    @Optional() config?: BullyElectionConfig,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
+    this.localNodeId =
+      config?.localNodeId ??
+      this.configService?.get<string>('POD_NAME') ??
+      process.env.POD_NAME ??
+      `tourney-node-${randomUUID()}`;
     this.priority = config?.priority ?? randomInt(1, 1001);
     this.heartbeatIntervalMs = config?.heartbeatIntervalMs ?? 100;
     this.leaseDurationMs = config?.leaseDurationMs ?? 400;

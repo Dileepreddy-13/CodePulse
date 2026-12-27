@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 /**
  * Architecture Service: Optimistic Locking Version Validator
  * Subsystem: Database Scalability, Integrity & Analytics [DB-DATA-48]
@@ -15,7 +17,7 @@ export class OptimisticLockingVersionValidatorService {
     expectedVersion: number;
   } {
     if (typeof currentVersion !== 'number' || currentVersion < 0) {
-      throw new Error('Invalid version field provided for optimistic locking');
+      throw new BadRequestException('Invalid version field provided for optimistic locking');
     }
 
     const nextVersion = currentVersion + 1;

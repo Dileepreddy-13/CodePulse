@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 
 /**
@@ -16,7 +17,7 @@ export class MerkleAntiEntropySyncService {
 
   constructor(bucketCount = 16) {
     if (bucketCount < 1) {
-      throw new Error('bucketCount must be at least 1');
+      throw new BadRequestException('bucketCount must be at least 1');
     }
     this.bucketCount = bucketCount;
   }
