@@ -3,7 +3,7 @@ export interface OutboxEvent {
   aggregateType: string;
   aggregateId: string;
   eventType: string;
-  payload: any;
+  payload: unknown;
   createdAt: number;
   dispatched: boolean;
 }
