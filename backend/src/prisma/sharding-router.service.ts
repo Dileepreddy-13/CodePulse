@@ -78,7 +78,11 @@ export class ShardingRouterService implements OnModuleInit, OnModuleDestroy {
     destroyClient: async (client: PrismaClient) => {
       try {
         await client.$disconnect();
-      } catch {}
+      } catch (err) {
+        this.logger.warn(
+          `Failed to disconnect shard PrismaClient: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
     },
   };
 
