@@ -1,7 +1,7 @@
 export interface DlqJob {
   id: string;
   queueName: string;
-  data: any;
+  data: unknown;
   failedReason: string;
   stacktrace?: string[];
   attemptsMade: number;
