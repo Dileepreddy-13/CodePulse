@@ -106,7 +106,7 @@ export function WelcomeHeroBanner({ user, rating, className }: WelcomeHeroBanner
             <span className="text-slate-500 flex items-center gap-1">
               <Zap className="w-3 h-3 text-amber-400" /> {xpToNextLevel - xp} XP to level up
             </span>
-            <button className="text-purple-400 hover:text-purple-300 font-semibold flex items-center gap-1 transition-colors">
+            <button type="button" className="text-purple-400 hover:text-purple-300 font-semibold flex items-center gap-1 transition-colors">
               View details <ArrowRight className="w-3 h-3" />
             </button>
           </div>
