@@ -1,3 +1,5 @@
+import { NotFoundException } from '@nestjs/common';
+
 /**
  * Architecture Service: Prisma Multi-Schema Isolation Support
  * Subsystem: Database Scalability, Integrity & Analytics [DB-DATA-45]
@@ -22,7 +24,7 @@ export class PrismaMultiSchemaRouterService {
   public resolveSchemaForModel(modelName: string): string {
     const schema = this.schemaMap.get(modelName);
     if (!schema) {
-      throw new Error(`Unknown model '${modelName}'; schema mapping not found`);
+      throw new NotFoundException(`Unknown model '${modelName}'; schema mapping not found`);
     }
     return schema;
   }
