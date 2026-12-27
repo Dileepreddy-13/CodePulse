@@ -1,8 +1,9 @@
+import { BadRequestException } from '@nestjs/common';
 import { SlaEvaluation } from '../../types/tenancy';
 
 export class SlaUptimeCalculator {
   evaluateMonthlySla(tenantId: string, month: string, totalMinutesInMonth: number, downtimeMinutes: number): SlaEvaluation {
-    if (totalMinutesInMonth <= 0) throw new Error('totalMinutesInMonth must be positive');
+    if (totalMinutesInMonth <= 0) throw new BadRequestException('totalMinutesInMonth must be positive');
     const uptimeMinutes = Math.max(0, totalMinutesInMonth - downtimeMinutes);
     const uptimePercentage = Number(((uptimeMinutes / totalMinutesInMonth) * 100).toFixed(4));
     const slaMet = uptimePercentage >= 99.9;
