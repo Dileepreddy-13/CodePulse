@@ -140,7 +140,7 @@ export default function RepositoryDeepAnalysisPage() {
         <Code className="w-16 h-16 text-muted-foreground" />
         <h2 className="text-2xl font-bold text-white">Repository not found</h2>
         <p className="text-muted-foreground">We could not find a repository named &quot;{repoName}&quot;.</p>
-        <button onClick={() => router.push("/repositories")} className="mt-4 px-6 py-3 rounded-xl bg-primary text-white font-medium hover:bg-primary/90 transition-colors">
+        <button type="button" onClick={() => router.push("/repositories")} className="mt-4 px-6 py-3 rounded-xl bg-primary text-white font-medium hover:bg-primary/90 transition-colors">
           ← Back to Repositories
         </button>
       </div>
