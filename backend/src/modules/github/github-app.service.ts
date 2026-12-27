@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 
 export interface GithubInstallation {
@@ -18,8 +19,15 @@ export interface CachedInstallationToken {
 @Injectable()
 export class GithubAppService {
   private readonly logger = new Logger(GithubAppService.name);
-  private readonly appId = process.env.GITHUB_APP_ID || '123456';
+  private readonly appId: string;
   private tokenCache: Map<number, CachedInstallationToken> = new Map();
+
+  constructor(@Optional() private readonly configService?: ConfigService) {
+    this.appId =
+      this.configService?.get<string>('GITHUB_APP_ID') ||
+      process.env.GITHUB_APP_ID ||
+      '123456';
+  }
 
   /**
    * Generates a signed RS256 JWT for authenticating as the GitHub App
