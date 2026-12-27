@@ -1,4 +1,5 @@
 import { Injectable, Logger, ConflictException } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 
 export interface VersionedEntity {
   id: string;
@@ -58,7 +59,7 @@ export class OptimisticLockCoordinatorService {
       if (attempt <= maxRetries) {
         // Exponential backoff with full jitter: 10ms * (2^attempt) + jitter
         const baseDelay = 10 * Math.pow(2, attempt);
-        const jitter = Math.random() * baseDelay;
+        const jitter = (randomInt(0, 1_000_000) / 1_000_000) * baseDelay;
         const delay = Math.round(baseDelay + jitter);
         this.logger.warn(`Version conflict on entity ${entityId} (expected v${expectedVersion}). Retrying attempt ${attempt}/${maxRetries} after ${delay}ms...`);
         await new Promise((r) => setTimeout(r, delay));
