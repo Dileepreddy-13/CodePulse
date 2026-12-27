@@ -649,8 +649,18 @@ export class PasskeyService implements OnModuleInit, OnModuleDestroy {
           }
 
           if (raw) {
-            const parsed = JSON.parse(raw) as PendingWebAuthnChallenge;
-            return parsed.expiresAt >= now ? parsed : null;
+            const parsed: unknown = JSON.parse(raw);
+            if (
+              !parsed ||
+              typeof parsed !== 'object' ||
+              Array.isArray(parsed) ||
+              typeof (parsed as { expiresAt?: unknown }).expiresAt !== 'number' ||
+              typeof (parsed as { challenge?: unknown }).challenge !== 'string'
+            ) {
+              return null;
+            }
+            const record = parsed as PendingWebAuthnChallenge;
+            return record.expiresAt >= now ? record : null;
           }
         } catch {
           // Fall through to in-memory map
