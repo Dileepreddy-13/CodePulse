@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, ForbiddenException, NotFoundException, Optional, Inject } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException, ForbiddenException, NotFoundException, Optional, Inject } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
@@ -225,7 +225,7 @@ export class BattlesService {
       }
     }
 
-    throw new Error(`Exceeded maximum retries (${maxRetries}) updating ratings with OCC`);
+    throw new ConflictException(`Exceeded maximum retries (${maxRetries}) updating ratings with OCC`);
   }
 
   async getActiveBattles() {

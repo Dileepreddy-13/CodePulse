@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import {
   BETA,
   DEFAULT_MU,
@@ -56,7 +56,7 @@ export class TrueSkill2Service {
    */
   applyInactivityDecay(playerId: string, inactiveDays: number): GaussianRating {
     if (!Number.isFinite(inactiveDays) || inactiveDays < 0) {
-      throw new Error('inactiveDays must be a finite non-negative number');
+      throw new BadRequestException('inactiveDays must be a finite non-negative number');
     }
     const player = this.getOrCreateRating(playerId);
     const decayedSigma = GaussianMath.decayInactivity(player.sigma, inactiveDays, TAU);
@@ -74,20 +74,20 @@ export class TrueSkill2Service {
     rankedPlayerIds: string[],
   ): MultiParticipantMatchResult[] {
     if (!Array.isArray(rankedPlayerIds)) {
-      throw new Error('rankedPlayerIds must be an array');
+      throw new BadRequestException('rankedPlayerIds must be an array');
     }
     const n = rankedPlayerIds.length;
     if (n < 2) {
-      throw new Error('At least 2 participants required for TrueSkill update');
+      throw new BadRequestException('At least 2 participants required for TrueSkill update');
     }
 
     const seen = new Set<string>();
     for (const id of rankedPlayerIds) {
       if (typeof id !== 'string' || id.trim().length === 0) {
-        throw new Error('All participant IDs must be non-empty strings');
+        throw new BadRequestException('All participant IDs must be non-empty strings');
       }
       if (seen.has(id)) {
-        throw new Error(`Duplicate participant ID '${id}' is not allowed in match`);
+        throw new ConflictException(`Duplicate participant ID '${id}' is not allowed in match`);
       }
       seen.add(id);
     }

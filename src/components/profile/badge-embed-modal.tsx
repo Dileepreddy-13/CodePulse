@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { Copy, Check, ShieldCheck, X, Download, QrCode } from 'lucide-react';
 import { normalizeGithubUsername } from '@/app/api/github/developer/cache-policy';
@@ -19,6 +19,15 @@ export const BadgeEmbedModal: React.FC<BadgeEmbedModalProps> = ({
   const [theme, setTheme] = useState<'dark' | 'cyberpunk' | 'light'>('dark');
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   if (!isOpen) return null;
 
@@ -28,8 +37,14 @@ export const BadgeEmbedModal: React.FC<BadgeEmbedModalProps> = ({
 
   const handleCopy = () => {
     navigator.clipboard.writeText(markdownSnippet);
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+    }
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    copyTimerRef.current = setTimeout(() => {
+      setCopied(false);
+      copyTimerRef.current = null;
+    }, 2000);
   };
 
   return (

@@ -1,5 +1,5 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Logger } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { BattlesService } from './battles.service';
 
@@ -21,6 +21,6 @@ export class BattlesLifecycleWorker extends WorkerHost {
       }
       return result;
     }
-    throw new Error(`Unknown battle lifecycle job: ${job.name}`);
+    throw new BadRequestException(`Unknown battle lifecycle job: ${job.name}`);
   }
 }

@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { RedisService } from '../../../common/redis/redis.service';
 import { RedisKeys } from '../../../common/redis/redis-keys';
@@ -138,7 +138,7 @@ export class DistributedLeaderElectionService implements OnModuleDestroy {
     ...args: (string | number)[]
   ): Promise<unknown> {
     if (typeof client.evalsha !== 'function') {
-      throw new Error('Redis client does not support evalsha');
+      throw new ServiceUnavailableException('Redis client does not support evalsha');
     }
     try {
       return await client.evalsha(sha1, numKeys, ...args);

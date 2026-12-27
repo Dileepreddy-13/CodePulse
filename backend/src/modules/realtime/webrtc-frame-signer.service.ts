@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 
 export interface SignedFrame {
@@ -22,7 +22,7 @@ export class WebrtcFrameSignerService {
 
   public signFrame(sessionId: string, payload: string): SignedFrame {
     const secret = this.sessionSecrets.get(sessionId);
-    if (!secret) throw new Error(`Session ${sessionId} not initialized`);
+    if (!secret) throw new NotFoundException(`Session ${sessionId} not initialized`);
 
     const seq = (this.sessionSequences.get(sessionId) || 0) + 1;
     this.sessionSequences.set(sessionId, seq);

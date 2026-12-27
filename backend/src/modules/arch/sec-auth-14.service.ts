@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 /**
  * Architecture Service: Zero-Trust SPIFFE/SPIRE SVID Authenticator
  * Subsystem: Identity, Authentication & Cryptographic Security [SEC-AUTH-14]
@@ -18,7 +20,7 @@ export class SpiffeSvidAuthenticatorService {
   public parseSpiffeId(uri: string): SpiffeId {
     const match = uri.match(/^spiffe:\/\/([a-zA-Z0-9.-]+)(\/.*)$/);
     if (!match) {
-      throw new Error(`Invalid SPIFFE ID format: '${uri}'`);
+      throw new BadRequestException(`Invalid SPIFFE ID format: '${uri}'`);
     }
 
     return {

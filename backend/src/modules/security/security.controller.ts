@@ -9,6 +9,7 @@ import {
   Query,
   Res,
   Optional,
+  ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -274,7 +275,7 @@ export class SecurityController {
     @Body() advisory: VulnerabilityAdvisory,
   ) {
     if (!this.patchSynthesizerService) {
-      throw new Error('PatchSynthesizerService unavailable');
+      throw new ServiceUnavailableException('PatchSynthesizerService unavailable');
     }
     return this.patchSynthesizerService.synthesizeSecurityPatch(advisory);
   }
@@ -289,7 +290,7 @@ export class SecurityController {
     @Body('cveId') cveId: string,
   ) {
     if (!this.patchSynthesizerService) {
-      throw new Error('PatchSynthesizerService unavailable');
+      throw new ServiceUnavailableException('PatchSynthesizerService unavailable');
     }
     return this.patchSynthesizerService.createPullRequest(cveId);
   }

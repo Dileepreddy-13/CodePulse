@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  InternalServerErrorException,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
@@ -80,8 +81,10 @@ export function resolveWakatimeEncryptionKey(configService?: ConfigService): Buf
     configured && configured.trim().length > 0 ? configured.trim() : null;
 
   if (!secret) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error(
+    const nodeEnv =
+      configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+    if (nodeEnv === 'production') {
+      throw new InternalServerErrorException(
         'WAKATIME_ENCRYPTION_KEY, ENCRYPTION_KEY, or JWT_SECRET must be set in production.',
       );
     }

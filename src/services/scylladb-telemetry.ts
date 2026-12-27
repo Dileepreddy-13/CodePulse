@@ -76,7 +76,7 @@ export class ScyllaDbTelemetryClient {
     const enriched = {
       ...event,
       timestamp: event.timestamp || new Date(),
-      eventId: event.eventId || `evt-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
+      eventId: event.eventId || `evt-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`,
     };
     this.localBuffer.push(enriched);
   }

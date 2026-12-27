@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Monitor,
@@ -92,14 +92,27 @@ export function ActiveSessionsTable({
 }: ActiveSessionsTableProps) {
   const [sessions, setSessions] = useState<DeviceSession[]>(initialSessions);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const revokeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (revokeTimerRef.current) {
+        clearTimeout(revokeTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleRevoke = (session: DeviceSession) => {
     if (session.isCurrent) return;
+    if (revokeTimerRef.current) {
+      clearTimeout(revokeTimerRef.current);
+    }
     setRevokingId(session.id);
 
-    setTimeout(() => {
+    revokeTimerRef.current = setTimeout(() => {
       setSessions((prev) => prev.filter((s) => s.id !== session.id));
       setRevokingId(null);
+      revokeTimerRef.current = null;
       onRevokeSession?.(session.id);
       toast.success(`Session for ${session.deviceName} was revoked!`, {
         description: `IP ${session.ipAddress} has been signed out.`,

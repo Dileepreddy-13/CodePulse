@@ -5,6 +5,7 @@ import {
   OnModuleDestroy,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
 import * as crypto from 'crypto';
 
@@ -89,6 +90,7 @@ export class ShardingRouterService implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Optional() customConfigs?: ShardNodeConfig[],
     @Optional() customAdapter?: IShardClientAdapter,
+    @Optional() private readonly configService?: ConfigService,
   ) {
     if (customAdapter) {
       this.adapter = customAdapter;
@@ -98,25 +100,37 @@ export class ShardingRouterService implements OnModuleInit, OnModuleDestroy {
       {
         shardId: 'shard-global',
         name: 'Global-Shared-Database',
-        databaseUrl: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/codepulse_global',
+        databaseUrl:
+          this.configService?.get<string>('DATABASE_URL') ||
+          process.env.DATABASE_URL ||
+          'postgresql://postgres:postgres@localhost:5432/codepulse_global',
         isGlobal: true,
       },
       {
         shardId: 'shard-us-tenant-1',
         name: 'US-Tenant-Cluster-1',
-        databaseUrl: process.env.SHARD_US_1_URL || 'postgresql://postgres:postgres@localhost:5433/codepulse_shard_1',
+        databaseUrl:
+          this.configService?.get<string>('SHARD_US_1_URL') ||
+          process.env.SHARD_US_1_URL ||
+          'postgresql://postgres:postgres@localhost:5433/codepulse_shard_1',
         weight: 100,
       },
       {
         shardId: 'shard-us-tenant-2',
         name: 'US-Tenant-Cluster-2',
-        databaseUrl: process.env.SHARD_US_2_URL || 'postgresql://postgres:postgres@localhost:5434/codepulse_shard_2',
+        databaseUrl:
+          this.configService?.get<string>('SHARD_US_2_URL') ||
+          process.env.SHARD_US_2_URL ||
+          'postgresql://postgres:postgres@localhost:5434/codepulse_shard_2',
         weight: 100,
       },
       {
         shardId: 'shard-eu-tenant-1',
         name: 'EU-Tenant-Cluster-1',
-        databaseUrl: process.env.SHARD_EU_1_URL || 'postgresql://postgres:postgres@localhost:5435/codepulse_shard_3',
+        databaseUrl:
+          this.configService?.get<string>('SHARD_EU_1_URL') ||
+          process.env.SHARD_EU_1_URL ||
+          'postgresql://postgres:postgres@localhost:5435/codepulse_shard_3',
         weight: 100,
       },
     ];

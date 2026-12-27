@@ -167,7 +167,7 @@ export class DisputeAdjudicationService {
   scrubTimelineAtMs(disputeId: string, timestampMs: number): TimelineSnapshotAtMs {
     const dispute = this.disputes.get(disputeId);
     if (!dispute) {
-      throw new Error(`Dispute ${disputeId} not found`);
+      throw new NotFoundException(`Dispute ${disputeId} not found`);
     }
 
     const clampedMs = Math.max(0, Math.min(dispute.durationMs, timestampMs));
