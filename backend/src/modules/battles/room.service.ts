@@ -88,7 +88,7 @@ export class RoomService {
     const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
     let suffix = '';
     for (let i = 0; i < 3; i++) {
-      suffix += chars.charAt(Math.floor(Math.random() * chars.length));
+      suffix += chars.charAt(crypto.randomInt(0, chars.length));
     }
     return `BTL-${suffix}`;
   }
