@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 export type BracketType = 'WINNERS' | 'LOSERS' | 'FINALS';
 
@@ -197,11 +197,11 @@ export class TournamentBracketService {
   ): TournamentBracketState {
     const match = state.matches.get(matchId);
     if (!match) {
-      throw new Error(`Match ${matchId} not found in tournament bracket`);
+      throw new NotFoundException(`Match ${matchId} not found in tournament bracket`);
     }
 
     if (match.player1Id !== winnerId && match.player2Id !== winnerId) {
-      throw new Error(`Winner ${winnerId} is not a competitor in match ${matchId}`);
+      throw new BadRequestException(`Winner ${winnerId} is not a competitor in match ${matchId}`);
     }
 
     const loserId = match.player1Id === winnerId ? match.player2Id : match.player1Id;
