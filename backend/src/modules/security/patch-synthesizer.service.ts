@@ -655,7 +655,9 @@ ${shim.shimContent}
           where: { cveId },
           data: { status: 'PR_CREATED' },
         });
-      } catch {}
+      } catch (err) {
+        this.logger.debug(`Prisma securityPatch status update skipped: ${(err as Error).message}`);
+      }
     }
 
     return patch;
@@ -708,7 +710,9 @@ ${shim.shimContent}
             createdAt: r.createdAt,
           }));
         }
-      } catch {}
+      } catch (err) {
+        this.logger.debug(`Prisma securityPatch list query skipped: ${(err as Error).message}`);
+      }
     }
 
     return Array.from(this.inMemoryPatches.values());
