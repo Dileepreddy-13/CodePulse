@@ -1,3 +1,5 @@
+import { Logger } from '@nestjs/common';
+
 export interface OutboxEvent {
   id: string;
   aggregateType: string;
@@ -14,6 +16,7 @@ export interface OutboxEvent {
  * then waking workers using PostgreSQL LISTEN/NOTIFY with sub-10ms latency instead of polling.
  */
 export class TransactionalOutboxDispatcherService {
+  private readonly logger = new Logger(TransactionalOutboxDispatcherService.name);
   private readonly outbox = new Map<string, OutboxEvent>();
   private readonly subscribers = new Set<(event: OutboxEvent) => void>();
 
@@ -41,7 +44,10 @@ export class TransactionalOutboxDispatcherService {
       try {
         sub(event);
       } catch (e) {
-        console.error('Outbox subscriber error:', e);
+        this.logger.error(
+          `Outbox subscriber error: ${e instanceof Error ? e.message : String(e)}`,
+          e instanceof Error ? e.stack : undefined,
+        );
       }
     }
   }
