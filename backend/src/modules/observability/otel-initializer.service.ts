@@ -1,4 +1,5 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 
 export interface TraceContext {
@@ -22,13 +23,20 @@ export class OtelInitializerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(OtelInitializerService.name);
   private isInitialized = false;
 
-  private config: OtelConfig = {
-    serviceName: 'codepulse-backend',
-    serviceVersion: '1.0.0',
-    jaegerEndpoint: process.env.JAEGER_ENDPOINT || 'http://localhost:4318/v1/traces',
-    sampleRate: 1.0,
-    alwaysSampleErrors: true,
-  };
+  private config: OtelConfig;
+
+  constructor(@Optional() private readonly configService?: ConfigService) {
+    this.config = {
+      serviceName: 'codepulse-backend',
+      serviceVersion: '1.0.0',
+      jaegerEndpoint:
+        this.configService?.get<string>('JAEGER_ENDPOINT') ||
+        process.env.JAEGER_ENDPOINT ||
+        'http://localhost:4318/v1/traces',
+      sampleRate: 1.0,
+      alwaysSampleErrors: true,
+    };
+  }
 
   onModuleInit() {
     this.initializeTracing();
