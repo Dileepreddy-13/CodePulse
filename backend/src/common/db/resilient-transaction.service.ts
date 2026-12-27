@@ -45,10 +45,11 @@ export class ResilientTransactionService {
     this.defaultIsolationLevel = options.isolationLevel ?? 'ReadCommitted';
   }
 
-  public isRetryableError(error: any): boolean {
-    if (!error) return false;
-    const code = error.code || (error.meta && error.meta.code) || '';
-    const message = (error.message || '').toLowerCase();
+  public isRetryableError(error: unknown): boolean {
+    if (!error || typeof error !== 'object') return false;
+    const errObj = error as { code?: string; meta?: { code?: string }; message?: string };
+    const code = errObj.code || (errObj.meta && errObj.meta.code) || '';
+    const message = (errObj.message || '').toLowerCase();
 
     // 40P01 = PostgreSQL deadlock_detected
     // 40001 = PostgreSQL serialization_failure
