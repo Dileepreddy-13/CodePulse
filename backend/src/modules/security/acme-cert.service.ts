@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -87,20 +88,13 @@ export class AcmeCertService {
   private readonly logger = new Logger(AcmeCertService.name);
 
   // Configuration options
-  private domain = process.env.ACME_DOMAIN || 'codepulse.dev';
-  private contactEmail =
-    process.env.ACME_CONTACT_EMAIL || 'admin@codepulse.dev';
-  private challengeType: AcmeChallengeType =
-    (process.env.ACME_CHALLENGE_TYPE as AcmeChallengeType) || 'http-01';
-  private directoryUrl =
-    process.env.ACME_DIRECTORY_URL ||
-    'https://acme-v02.api.letsencrypt.org/directory';
-  private certStorageDir =
-    process.env.SSL_CERT_DIR || path.resolve(process.cwd(), 'certs');
-  private discordWebhookUrl =
-    process.env.DISCORD_SECURITY_WEBHOOK_URL ||
-    process.env.DISCORD_BATTLE_WEBHOOK_URL;
-  private autoRenewalEnabled = process.env.ACME_AUTO_RENEWAL !== 'false';
+  private domain: string;
+  private contactEmail: string;
+  private challengeType: AcmeChallengeType;
+  private directoryUrl: string;
+  private certStorageDir: string;
+  private discordWebhookUrl: string | undefined;
+  private autoRenewalEnabled: boolean;
 
   // State
   private lastRenewalAttemptAt: string | null = null;
@@ -109,7 +103,39 @@ export class AcmeCertService {
   private activeChallenges = new Map<string, AcmeChallengeRecord>();
   private customAcmeClient: IAcmeProtocolClient | null = null;
 
-  constructor(private readonly tlsReloader: TlsReloaderService) {
+  constructor(
+    private readonly tlsReloader: TlsReloaderService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
+    this.domain =
+      this.configService?.get<string>('ACME_DOMAIN') ||
+      process.env.ACME_DOMAIN ||
+      'codepulse.dev';
+    this.contactEmail =
+      this.configService?.get<string>('ACME_CONTACT_EMAIL') ||
+      process.env.ACME_CONTACT_EMAIL ||
+      'admin@codepulse.dev';
+    this.challengeType =
+      (this.configService?.get<string>('ACME_CHALLENGE_TYPE') as AcmeChallengeType) ||
+      (process.env.ACME_CHALLENGE_TYPE as AcmeChallengeType) ||
+      'http-01';
+    this.directoryUrl =
+      this.configService?.get<string>('ACME_DIRECTORY_URL') ||
+      process.env.ACME_DIRECTORY_URL ||
+      'https://acme-v02.api.letsencrypt.org/directory';
+    this.certStorageDir =
+      this.configService?.get<string>('SSL_CERT_DIR') ||
+      process.env.SSL_CERT_DIR ||
+      path.resolve(process.cwd(), 'certs');
+    this.discordWebhookUrl =
+      this.configService?.get<string>('DISCORD_SECURITY_WEBHOOK_URL') ||
+      this.configService?.get<string>('DISCORD_BATTLE_WEBHOOK_URL') ||
+      process.env.DISCORD_SECURITY_WEBHOOK_URL ||
+      process.env.DISCORD_BATTLE_WEBHOOK_URL;
+    const autoRenewalRaw =
+      this.configService?.get<string>('ACME_AUTO_RENEWAL') ??
+      process.env.ACME_AUTO_RENEWAL;
+    this.autoRenewalEnabled = autoRenewalRaw !== 'false';
     this.ensureStorageDir();
   }
 
