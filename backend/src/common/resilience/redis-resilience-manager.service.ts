@@ -20,7 +20,7 @@ export class RedisResilienceManagerService implements OnModuleDestroy {
   private state: RedisConnectionState = 'ONLINE';
 
   // In-memory LRU fallback cache
-  private readonly fallbackCache = new Map<string, CacheEntry<any>>();
+  private readonly fallbackCache = new Map<string, CacheEntry<unknown>>();
   private readonly MAX_CACHE_ENTRIES = 5000;
   private reconnectTimer?: NodeJS.Timeout;
 
@@ -67,7 +67,7 @@ export class RedisResilienceManagerService implements OnModuleDestroy {
   /**
    * Saves a value into the fallback LRU cache for stale read fallback.
    */
-  public setFallback(key: string, value: any, ttlMs = 300000): void {
+  public setFallback<T = unknown>(key: string, value: T, ttlMs = 300000): void {
     if (this.fallbackCache.size >= this.MAX_CACHE_ENTRIES) {
       // Evict oldest entry
       const oldestKey = this.fallbackCache.keys().next().value;
