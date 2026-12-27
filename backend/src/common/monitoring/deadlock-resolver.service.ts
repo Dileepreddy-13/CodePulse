@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 
 export interface PgLockWaitRow {
   blockedPid: number;
@@ -284,8 +285,8 @@ export class DeadlockResolverService {
         this.recordDeadlockEvent(0);
 
         // Full jitter: uniform random in [0, min(maxDelayMs, baseDelayMs * 2^attempt)]
-        const ceiling = Math.min(maxDelayMs, baseDelayMs * Math.pow(2, attempt));
-        const jitterDelayMs = Math.max(1, Math.floor(Math.random() * ceiling));
+        const ceiling = Math.floor(Math.min(maxDelayMs, baseDelayMs * Math.pow(2, attempt)));
+        const jitterDelayMs = Math.max(1, ceiling > 0 ? randomInt(0, ceiling) : 0);
 
         this.logger.warn(
           `Retrying ${opName} after transient deadlock (${code || '40P01'}) attempt ${attempt}/${maxRetries} in ${jitterDelayMs}ms`,
