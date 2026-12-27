@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export interface BookmarkItem {
   id: string;
   title: string;
@@ -26,7 +28,7 @@ export class OptimisticBookmarkRollbackService {
     mutationVersion: number;
   } {
     if (typeof id !== 'string' || id.trim().length === 0) {
-      throw new Error('Bookmark id must be a non-empty string');
+      throw new BadRequestException('Bookmark id must be a non-empty string');
     }
 
     const existing = this.bookmarks.get(id);
