@@ -517,12 +517,7 @@ export class PrismaService
     fn: (tx: Prisma.TransactionClient) => Promise<T>,
     options?: DeadlockRetryOptions,
   ): Promise<T> {
-    const client = this as unknown as {
-      $transaction: (
-        cb: (tx: Prisma.TransactionClient) => Promise<T>,
-      ) => Promise<T>;
-    };
-    const runTx = (): Promise<T> => client.$transaction((tx) => fn(tx));
+    const runTx = (): Promise<T> => this.$transaction((tx) => fn(tx));
     if (this.deadlockResolver) {
       return this.deadlockResolver.executeWithDeadlockRetry(runTx, options);
     }
