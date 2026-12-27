@@ -242,8 +242,15 @@ export class SessionMeshService implements OnModuleInit, OnModuleDestroy {
           subClient.on?.('message', (channel: string, message: string) => {
             if (channel === this.REVOCATION_CHANNEL) {
               try {
-                const parsed: RevocationMessage = JSON.parse(message);
-                this.applyLocalRevocation(parsed);
+                const parsed: unknown = JSON.parse(message);
+                if (
+                  parsed &&
+                  typeof parsed === 'object' &&
+                  !Array.isArray(parsed) &&
+                  typeof (parsed as { type?: unknown }).type === 'string'
+                ) {
+                  this.applyLocalRevocation(parsed as RevocationMessage);
+                }
               } catch {
                 // ignore
               }
