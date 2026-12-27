@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
     AlertTriangle,
@@ -46,6 +46,15 @@ export default function CodeReviewDrawer({
 }: CodeReviewDrawerProps) {
     const [hideCosmetic, setHideCosmetic] = useState(true);
     const [copiedCommit, setCopiedCommit] = useState(false);
+    const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (copyTimerRef.current) {
+                clearTimeout(copyTimerRef.current);
+            }
+        };
+    }, []);
 
     const { data: report, isLoading, error } = useQuery<SemanticDiffReport>({
         queryKey: ['semantic-diff', files],
@@ -73,7 +82,13 @@ export default function CodeReviewDrawer({
         const text = `${report.commitTitle}\n\n${report.commitBullets.map((b) => `- ${b}`).join('\n')}`;
         await navigator.clipboard.writeText(text);
         setCopiedCommit(true);
-        setTimeout(() => setCopiedCommit(false), 2000);
+        if (copyTimerRef.current) {
+            clearTimeout(copyTimerRef.current);
+        }
+        copyTimerRef.current = setTimeout(() => {
+            setCopiedCommit(false);
+            copyTimerRef.current = null;
+        }, 2000);
     };
 
     if (!isOpen) return null;
