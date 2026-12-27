@@ -209,7 +209,7 @@ export default function SecurityCodeReviewDrawer({
                                                         <a
                                                             href={prReceipt.prUrl}
                                                             target="_blank"
-                                                            rel="noreferrer"
+                                                            rel="noopener noreferrer"
                                                             className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/50 bg-cyan-950/40 px-3 py-1.5 font-semibold text-cyan-300 hover:bg-cyan-900/50"
                                                         >
                                                             <GitPullRequest className="h-3.5 w-3.5" />
