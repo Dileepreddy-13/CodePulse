@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 export interface TraceSpanSummary {
   traceId: string;
   durationMs: number;
@@ -10,7 +12,7 @@ export class AdaptiveTailOtelSampler {
     private readonly baseSampleRate = 0.05,
   ) {}
 
-  shouldSample(span: TraceSpanSummary, randomValue = Math.random()): boolean {
+  shouldSample(span: TraceSpanSummary, randomValue = randomInt(0, 1_000_000) / 1_000_000): boolean {
     if (span.hasError || span.durationMs >= this.latencyThresholdMs) {
       return true;
     }
