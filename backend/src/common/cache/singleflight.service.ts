@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import { RedisService } from '../redis/redis.service';
 
 export interface CacheEntry<T = any> {
@@ -84,7 +85,7 @@ export class SingleflightService {
     if (cached) {
       // Evaluate XFetch condition
       // -beta * delta * Math.log(Math.random()) is always positive since Math.log(random <= 1) <= 0
-      const randomValue = Math.max(Math.random(), 0.0001); // Prevent Math.log(0) = -Infinity
+      const randomValue = Math.max(randomInt(0, 1_000_000) / 1_000_000, 0.0001); // Prevent Math.log(0) = -Infinity
       const earlyTrigger = -beta * cached.deltaMs * Math.log(randomValue);
       const isExpired = now >= cached.expiry;
       const shouldRefreshEarly = now + earlyTrigger >= cached.expiry;
