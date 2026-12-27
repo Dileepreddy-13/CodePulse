@@ -273,14 +273,14 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
 
       this.client.on('error', (err) => {
         this.isConnected = false;
-        this.logger.warn(`Redis connection error: ${err.message}`);
+        this.logger.warn(`Redis connection error: ${err instanceof Error ? err.message : String(err)}`);
       });
 
       await this.client.connect().catch((err) => {
-        this.logger.warn(`Redis connect failed: ${err.message}`);
+        this.logger.warn(`Redis connect failed: ${err instanceof Error ? err.message : String(err)}`);
       });
-    } catch (err: any) {
-      this.logger.warn(`Could not initialize Redis client: ${err.message}`);
+    } catch (err: unknown) {
+      this.logger.warn(`Could not initialize Redis client: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
@@ -325,9 +325,9 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
             retryAfterSeconds,
           };
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         this.logger.debug(
-          `Redis token bucket eval failed, falling back to in-memory: ${err.message}`,
+          `Redis token bucket eval failed, falling back to in-memory: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
     }
@@ -374,9 +374,9 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
             retryAfterSeconds,
           };
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         this.logger.debug(
-          `Redis sliding window eval failed, falling back to in-memory: ${err.message}`,
+          `Redis sliding window eval failed, falling back to in-memory: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
     }
@@ -472,9 +472,12 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (elements.length === 0) return 0;
     if (this.client && this.isConnected) {
       try {
-        return await (this.client as any).pfadd(key, ...elements);
-      } catch (err: any) {
-        this.logger.debug(`pfAdd failed, fallback to in-memory: ${err.message}`);
+        const hllClient = this.client as unknown as {
+          pfadd: (k: string, ...els: string[]) => Promise<number>;
+        };
+        return await hllClient.pfadd(key, ...elements);
+      } catch (err: unknown) {
+        this.logger.debug(`pfAdd failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -500,9 +503,12 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (keys.length === 0) return 0;
     if (this.client && this.isConnected) {
       try {
-        return await (this.client as any).pfcount(...keys);
-      } catch (err: any) {
-        this.logger.debug(`pfCount failed, fallback to in-memory: ${err.message}`);
+        const hllClient = this.client as unknown as {
+          pfcount: (...ks: string[]) => Promise<number>;
+        };
+        return await hllClient.pfcount(...keys);
+      } catch (err: unknown) {
+        this.logger.debug(`pfCount failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -523,8 +529,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (this.client && this.isConnected) {
       try {
         return await this.client.zadd(key, score, member);
-      } catch (err: any) {
-        this.logger.debug(`zAdd failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`zAdd failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -549,8 +555,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (this.client && this.isConnected) {
       try {
         return await this.client.zremrangebyscore(key, min, max);
-      } catch (err: any) {
-        this.logger.debug(`zRemRangeByScore failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`zRemRangeByScore failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -575,8 +581,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (this.client && this.isConnected) {
       try {
         return await this.client.zcard(key);
-      } catch (err: any) {
-        this.logger.debug(`zCard failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`zCard failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
     return this.memorySortedSets.get(key)?.size || 0;
@@ -593,8 +599,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (this.client && this.isConnected) {
       try {
         return await this.client.zcount(key, min, max);
-      } catch (err: any) {
-        this.logger.debug(`zCount failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`zCount failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -620,8 +626,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (this.client && this.isConnected) {
       try {
         return await this.client.zrangebyscore(key, min, max);
-      } catch (err: any) {
-        this.logger.debug(`zRangeByScore failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`zRangeByScore failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -666,8 +672,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         pipeline.expire(zsetKey, 7200);
         await pipeline.exec();
         return;
-      } catch (err: any) {
-        this.logger.debug(`batchAddHypeReactions pipeline failed, falling back: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`batchAddHypeReactions pipeline failed, falling back: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -729,8 +735,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (this.client && this.isConnected) {
       try {
         return await this.client.get(key);
-      } catch (err: any) {
-        this.logger.debug(`get failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`get failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
     const item = this.memoryStrings.get(key);
@@ -754,8 +760,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
           await this.client.set(key, value);
         }
         return;
-      } catch (err: any) {
-        this.logger.debug(`set failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`set failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
     const expiresAt =
@@ -770,8 +776,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (this.client && this.isConnected) {
       try {
         return await this.client.del(key);
-      } catch (err: any) {
-        this.logger.debug(`del failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`del failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
     const existed = this.memoryStrings.delete(key);
@@ -789,8 +795,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         if (keys && keys.length > 0) {
           deletedCount = await this.client.del(...keys);
         }
-      } catch (err: any) {
-        this.logger.debug(`delPattern failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`delPattern failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -842,8 +848,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
           }
         }
         return val;
-      } catch (err: any) {
-        this.logger.debug(`incr failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`incr failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
     const item = this.memoryStrings.get(key);
@@ -872,8 +878,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (this.client && this.isConnected) {
       try {
         return await this.client.ttl(key);
-      } catch (err: any) {
-        this.logger.debug(`ttl failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`ttl failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
     const item = this.memoryStrings.get(key) || this.memoryHashes.get(key);
@@ -895,8 +901,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (this.client && this.isConnected) {
       try {
         return await this.client.hset(key, field, value);
-      } catch (err: any) {
-        this.logger.debug(`hset failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`hset failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
     let entry = this.memoryHashes.get(key);
@@ -916,8 +922,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (this.client && this.isConnected) {
       try {
         return await this.client.hmset(key, fields);
-      } catch (err: any) {
-        this.logger.debug(`hmset failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`hmset failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
     let entry = this.memoryHashes.get(key);
@@ -938,8 +944,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (this.client && this.isConnected) {
       try {
         return await this.client.hget(key, field);
-      } catch (err: any) {
-        this.logger.debug(`hget failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`hget failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
     const entry = this.memoryHashes.get(key);
@@ -958,8 +964,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (this.client && this.isConnected) {
       try {
         return await this.client.hgetall(key);
-      } catch (err: any) {
-        this.logger.debug(`hgetall failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`hgetall failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
     const entry = this.memoryHashes.get(key);
@@ -982,8 +988,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (this.client && this.isConnected) {
       try {
         return await this.client.hdel(key, ...fields);
-      } catch (err: any) {
-        this.logger.debug(`hdel failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`hdel failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
     const entry = this.memoryHashes.get(key);
@@ -1002,8 +1008,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (this.client && this.isConnected) {
       try {
         return await this.client.expire(key, ttlSeconds);
-      } catch (err: any) {
-        this.logger.debug(`expire failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`expire failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
     const expiresAt = Date.now() + ttlSeconds * 1000;
@@ -1039,8 +1045,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
           await this.client.set(key, value);
         }
         return 'OK';
-      } catch (err: any) {
-        this.logger.debug(`setBuffer failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`setBuffer failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -1056,8 +1062,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     if (this.client && this.isConnected) {
       try {
         return await this.client.getBuffer(key);
-      } catch (err: any) {
-        this.logger.debug(`getBuffer failed, fallback to in-memory: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`getBuffer failed, fallback to in-memory: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -1082,10 +1088,13 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     const fullKey = `lock:${lockKey}`;
     if (this.client && this.isConnected) {
       try {
-        const res = await (this.client as any).set(fullKey, ownerToken, 'PX', ttlMs, 'NX');
+        const lockClient = this.client as unknown as {
+          set: (k: string, v: string, mode: string, ttl: number, flag: string) => Promise<string | null>;
+        };
+        const res = await lockClient.set(fullKey, ownerToken, 'PX', ttlMs, 'NX');
         return res === 'OK';
-      } catch (err: any) {
-        this.logger.debug(`Redis lock acquire failed, using in-memory lock: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`Redis lock acquire failed, using in-memory lock: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -1114,8 +1123,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
           ownerToken,
         );
         return Number(deleted) === 1;
-      } catch (err: any) {
-        this.logger.debug(`Redis lock release failed, using in-memory lock: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`Redis lock release failed, using in-memory lock: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
