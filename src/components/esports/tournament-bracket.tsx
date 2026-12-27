@@ -614,7 +614,7 @@ export function TournamentBracket({
                 <a
                   href={selectedMatch.streamUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs uppercase tracking-wider transition-colors shadow-lg shadow-rose-600/30"
                 >
                   <Radio className="w-4 h-4 animate-pulse" />
