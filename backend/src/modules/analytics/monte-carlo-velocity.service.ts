@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 export interface HistoricalSprintDay {
@@ -177,7 +178,7 @@ export class MonteCarloVelocityService {
     let state =
       typeof params.seed === 'number'
         ? params.seed >>> 0
-        : (Math.random() * 0xffffffff) >>> 0;
+        : randomInt(0, 0x100000000) >>> 0;
     const nextRand = () => {
       state = (state + 0x6d2b79f5) | 0;
       let t = Math.imul(state ^ (state >>> 15), 1 | state);
