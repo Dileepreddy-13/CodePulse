@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
@@ -42,6 +43,7 @@ export interface ExtractedTraceContext {
 }
 
 export class OtelTracerService {
+  private readonly logger = new Logger(OtelTracerService.name);
   private static instance: OtelTracerService;
   private sdk: NodeSDK | null = null;
   private tracerProvider: TracerProvider | null = null;
@@ -141,7 +143,9 @@ export class OtelTracerService {
       this.isInitialized = true;
       this.tracer = trace.getTracer('codepulse-tracer', '1.0.0');
     } catch (err) {
-      console.warn('Failed to start OpenTelemetry NodeSDK:', err);
+      this.logger.warn(
+        `Failed to start OpenTelemetry NodeSDK: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 
@@ -154,7 +158,9 @@ export class OtelTracerService {
         await this.sdk.shutdown();
         this.isInitialized = false;
       } catch (err) {
-        console.warn('Error during OpenTelemetry SDK shutdown:', err);
+        this.logger.warn(
+          `Error during OpenTelemetry SDK shutdown: ${err instanceof Error ? err.message : String(err)}`,
+        );
       }
     }
   }
