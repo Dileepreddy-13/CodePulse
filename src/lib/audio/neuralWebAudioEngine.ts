@@ -83,8 +83,14 @@ export class NeuralWebAudioEngine {
         const bufferSize = this.ctx.sampleRate * 2;
         const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
         const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) {
-            data[i] = (Math.random() * 2 - 1) * 0.6;
+        const chunk = new Uint32Array(16384);
+        for (let offset = 0; offset < bufferSize; offset += chunk.length) {
+            const len = Math.min(chunk.length, bufferSize - offset);
+            const slice = len === chunk.length ? chunk : chunk.subarray(0, len);
+            crypto.getRandomValues(slice);
+            for (let i = 0; i < len; i++) {
+                data[offset + i] = ((slice[i] / 0x100000000) * 2 - 1) * 0.6;
+            }
         }
 
         const noise = this.ctx.createBufferSource();
