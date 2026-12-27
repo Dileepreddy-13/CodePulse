@@ -1,3 +1,5 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+
 /**
  * Persistent Two-Phase Commit (2PC) Coordinator [DIST-ENGINE-05]
  * Coordinates atomic distributed transactions across participants with
@@ -18,7 +20,7 @@ export class TwoPhaseCommitLogService {
 
   public begin(txId: string, participants: string[]): DistributedTxRecord {
     if (participants.length === 0) {
-      throw new Error('Transaction requires at least one participant');
+      throw new BadRequestException('Transaction requires at least one participant');
     }
     const record: DistributedTxRecord = {
       txId,
@@ -32,7 +34,7 @@ export class TwoPhaseCommitLogService {
 
   public recordPrepareVote(txId: string, participant: string, commitVote: boolean): TxState {
     const tx = this.txs.get(txId);
-    if (!tx) throw new Error(`Unknown transaction: ${txId}`);
+    if (!tx) throw new NotFoundException(`Unknown transaction: ${txId}`);
     if (tx.state === 'COMMITTED' || tx.state === 'ABORTED') return tx.state;
 
     tx.votes[participant] = commitVote;
@@ -50,7 +52,7 @@ export class TwoPhaseCommitLogService {
 
   public finalize(txId: string): TxState {
     const tx = this.txs.get(txId);
-    if (!tx) throw new Error(`Unknown transaction: ${txId}`);
+    if (!tx) throw new NotFoundException(`Unknown transaction: ${txId}`);
     tx.state = tx.state === 'PREPARED' ? 'COMMITTED' : 'ABORTED';
     return tx.state;
   }

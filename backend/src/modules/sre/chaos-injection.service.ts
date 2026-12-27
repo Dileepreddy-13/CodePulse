@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import { LatencyInjectorService, NetemRule } from './latency-injector.service';
 
@@ -52,7 +53,8 @@ export class ChaosInjectionService {
   private readonly latencyInjector: LatencyInjectorService;
 
   constructor(
-    @Optional() latencyInjector?: LatencyInjectorService
+    @Optional() latencyInjector?: LatencyInjectorService,
+    @Optional() private readonly configService?: ConfigService,
   ) {
     this.latencyInjector = latencyInjector || new LatencyInjectorService();
   }
@@ -67,7 +69,9 @@ export class ChaosInjectionService {
     const experimentId = randomUUID();
 
     // 1. Production Safety Blast Radius Guard
-    if (process.env.NODE_ENV === 'production') {
+    const nodeEnv =
+      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+    if (nodeEnv === 'production') {
       this.logger.warn(`Chaos experiment aborted: Execution forbidden in production environment.`);
       return {
         experimentId,

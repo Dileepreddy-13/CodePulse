@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
 export interface SealedEnvelope {
@@ -24,7 +25,7 @@ export class AesGcmEnvelopeSealService {
   ): SealedEnvelope {
     this.assertValidKek(kek);
     if (!keyId) {
-      throw new Error('keyId must not be empty');
+      throw new BadRequestException('keyId must not be empty');
     }
 
     const dek = randomBytes(AesGcmEnvelopeSealService.KEY_BYTES);
@@ -60,7 +61,7 @@ export class AesGcmEnvelopeSealService {
   public unseal(envelope: SealedEnvelope, kek: Buffer, aad?: string | Buffer): Buffer {
     this.assertValidKek(kek);
     if (envelope.algorithm !== AesGcmEnvelopeSealService.ALGORITHM) {
-      throw new Error(`Unsupported algorithm: ${String(envelope.algorithm)}`);
+      throw new BadRequestException(`Unsupported algorithm: ${String(envelope.algorithm)}`);
     }
 
     const kekDecipher = createDecipheriv(

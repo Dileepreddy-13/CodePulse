@@ -256,8 +256,10 @@ export class SoundSynthesizer {
     const bufferSize = Math.floor(this.ctx.sampleRate * (type === 'snare' ? 0.15 : 0.04));
     const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
     const data = noiseBuffer.getChannelData(0);
+    const randBuf = new Uint32Array(1);
     for (let i = 0; i < bufferSize; i++) {
-      data[i] = Math.random() * 2 - 1;
+      crypto.getRandomValues(randBuf);
+      data[i] = (randBuf[0] / 2 ** 32) * 2 - 1;
     }
 
     const noise = this.ctx.createBufferSource();

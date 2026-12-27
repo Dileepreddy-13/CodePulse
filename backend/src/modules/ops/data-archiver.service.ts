@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import * as path from 'path';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -47,7 +48,10 @@ export class DataArchiverService {
   private totalBytesSaved = 0;
   private totalRunsCompleted = 0;
 
-  constructor(@Optional() private readonly prisma?: PrismaService) {}
+  constructor(
+    @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {}
 
   /**
    * Identifies cold records older than 90 days, converts to Parquet columnar buffers,
@@ -57,7 +61,11 @@ export class DataArchiverService {
     const olderThanDays = options.olderThanDays ?? 90;
     const batchSize = options.batchSize ?? 500;
     const dryRun = options.dryRun ?? false;
-    const s3Bucket = options.s3Bucket ?? process.env.ARCHIVAL_S3_BUCKET ?? 'codepulse-cold-storage';
+    const s3Bucket =
+      options.s3Bucket ??
+      this.configService?.get<string>('ARCHIVAL_S3_BUCKET') ??
+      process.env.ARCHIVAL_S3_BUCKET ??
+      'codepulse-cold-storage';
     const s3Prefix = options.s3Prefix ?? 'battles';
 
     const cutoffDate = new Date();

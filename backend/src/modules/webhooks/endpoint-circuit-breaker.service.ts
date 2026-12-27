@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 
 export type EndpointHealthStatus = 'ACTIVE' | 'DEGRADED' | 'SUSPENDED';
 
@@ -26,10 +26,10 @@ export class EndpointCircuitBreakerService {
 
   public registerEndpoint(endpointId: string, url: string): EndpointStateRecord {
     if (typeof endpointId !== 'string' || endpointId.trim().length === 0) {
-      throw new Error('endpointId must be a non-empty string');
+      throw new BadRequestException('endpointId must be a non-empty string');
     }
     if (typeof url !== 'string' || url.trim().length === 0) {
-      throw new Error('url must be a non-empty string');
+      throw new BadRequestException('url must be a non-empty string');
     }
 
     const existing = this.endpoints.get(endpointId);
@@ -58,10 +58,10 @@ export class EndpointCircuitBreakerService {
    */
   public recordAttempt(endpointId: string, statusCode: number): EndpointHealthStatus {
     if (typeof endpointId !== 'string' || endpointId.trim().length === 0) {
-      throw new Error('endpointId must be a non-empty string');
+      throw new BadRequestException('endpointId must be a non-empty string');
     }
     if (!Number.isInteger(statusCode) || statusCode < 100 || statusCode > 599) {
-      throw new Error('statusCode must be a valid HTTP status code integer between 100 and 599');
+      throw new BadRequestException('statusCode must be a valid HTTP status code integer between 100 and 599');
     }
 
     let endpoint = this.endpoints.get(endpointId);

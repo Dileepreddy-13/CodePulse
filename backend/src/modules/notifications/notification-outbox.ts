@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export const NOTIFICATION_TYPES = [
   'ACHIEVEMENT',
   'CHALLENGE',
@@ -43,7 +45,7 @@ export function enqueueNotification(
     !event.userId ||
     !NOTIFICATION_TYPES.includes(event.type)
   ) {
-    throw new Error('Invalid notification event');
+    throw new BadRequestException('Invalid notification event');
   }
   return tx.notificationOutbox.upsert({
     where: {

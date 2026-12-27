@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional, Inject } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, Optional, Inject } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
 import { Prisma } from '@prisma/client';
@@ -166,7 +166,7 @@ export class MaterializedViewRefreshService {
     viewName: AllowedLeaderboardView = 'mv_leaderboard_global',
   ): Promise<RefreshResult> {
     if (!READONLY_ALLOWED_VIEWS.has(viewName)) {
-      throw new Error(`Disallowed materialized view: ${String(viewName)}`);
+      throw new BadRequestException(`Disallowed materialized view: ${String(viewName)}`);
     }
     if (this.isRefreshing) {
       return {

@@ -65,7 +65,9 @@ export function clamp(value: number, min: number, max: number): number {
 }
 
 export function randomBetween(min: number, max: number): number {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return Math.floor((buf[0] / 2 ** 32) * (max - min + 1)) + min;
 }
 
 export function getPercentageChange(current: number, previous: number): number {

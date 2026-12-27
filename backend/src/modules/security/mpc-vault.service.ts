@@ -6,6 +6,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -141,7 +142,10 @@ export function evalPolynomial(coefficients: number[], x: number): number {
 export class MpcVaultService {
   private readonly logger = new Logger(MpcVaultService.name);
 
-  constructor(@Optional() private readonly prisma?: PrismaService) {}
+  constructor(
+    @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {}
 
   /**
    * Splits arbitrary secret into N shares with threshold K over GF(256).
@@ -737,7 +741,10 @@ export class MpcVaultService {
   ): Promise<any> {
     const timestamp = Date.now();
     const payload = `${secretId}:${action}:${performedBy}:${thresholdMet}:${participatingShares.join(',')}:${timestamp}`;
-    const hmacKey = process.env.MPC_AUDIT_HMAC_KEY || 'codepulse-mpc-vault-audit-secret-2026';
+    const hmacKey =
+      this.configService?.get<string>('MPC_AUDIT_HMAC_KEY') ||
+      process.env.MPC_AUDIT_HMAC_KEY ||
+      'codepulse-mpc-vault-audit-secret-2026';
     const proofSignature = crypto.createHmac('sha256', hmacKey).update(payload).digest('hex');
 
     return this.prisma!.mpcAuditProof.create({

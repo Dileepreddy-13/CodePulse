@@ -1,5 +1,6 @@
 import {
   Injectable,
+  InternalServerErrorException,
   Optional,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -54,7 +55,7 @@ export class GithubOAuthStateService {
       return configured.trim();
     }
     if (this.getConfig('NODE_ENV') === 'production') {
-      throw new Error(
+      throw new InternalServerErrorException(
         'GITHUB_OAUTH_STATE_SECRET or JWT_SECRET must be configured in production.',
       );
     }

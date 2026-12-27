@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 export interface AcmeChallenge {
   id: string;
@@ -116,7 +117,7 @@ export class AcmeClientService {
   public async finalizeOrderAndIssueCert(orderId: string, primaryDomain: string): Promise<CertificateBundle> {
     const order = this.activeOrders.get(orderId);
     if (!order) {
-      throw new Error(`ACME order ${orderId} not found`);
+      throw new NotFoundException(`ACME order ${orderId} not found`);
     }
 
     order.status = 'VALID';

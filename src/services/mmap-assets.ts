@@ -163,7 +163,7 @@ export class MmapAssetsClientService {
         assetKey: asset.key,
         data,
         contentType: asset.contentType || 'application/javascript',
-        etag: `"${Math.floor(Math.random() * 100000).toString(16)}"`,
+        etag: `"${crypto.randomUUID().replace(/-/g, '').slice(0, 8)}"`,
         storageEngine: 'Memory-Mapped-File-ZeroCopy',
         advisoryFlags: 'MADV_WILLNEED | MADV_SEQUENTIAL',
         pageCount: Math.ceil(data.byteLength / 4096) || 1,

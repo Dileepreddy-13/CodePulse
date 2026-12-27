@@ -35,7 +35,7 @@ export class CryptoMpcVaultService {
     }
 
     if (r > 1n) {
-      throw new Error('Element is not invertible modulo PRIME_MODULUS');
+      throw new BadRequestException('Element is not invertible modulo PRIME_MODULUS');
     }
     return ((t % p) + p) % p;
   }
