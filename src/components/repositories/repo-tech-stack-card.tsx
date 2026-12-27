@@ -107,7 +107,7 @@ export const RepoTechStackCard: React.FC<DependencyCardProps> = ({ report }) => 
                       <a
                         href={dep.advisoryUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="text-primary hover:underline"
                       >
                         Details
