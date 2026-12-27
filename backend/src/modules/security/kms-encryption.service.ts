@@ -368,7 +368,7 @@ export class KmsEncryptionService {
       const parsed = JSON.parse(jsonStr);
 
       if (!this.isValidEnvelope(parsed)) {
-        throw new Error('Missing required envelope cryptographic fields');
+        throw new BadRequestException('Missing required envelope cryptographic fields');
       }
       return parsed;
     } catch (err: any) {
