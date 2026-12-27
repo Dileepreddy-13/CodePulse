@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   BountyCalculatorService,
   DynamicBountyCalculation,
@@ -66,7 +66,7 @@ export class RewardMultiplierService {
   public getChallengeBounty(challengeId: string, now = Date.now()): DynamicBountyCalculation {
     const record = this.challengeRegistry.get(challengeId);
     if (!record) {
-      throw new Error(`Challenge ${challengeId} not found`);
+      throw new NotFoundException(`Challenge ${challengeId} not found`);
     }
 
     const unsolvedDays = record.solvedAt

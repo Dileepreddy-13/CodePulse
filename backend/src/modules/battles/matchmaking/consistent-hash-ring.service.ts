@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 
 export interface VirtualNode {
@@ -77,7 +77,7 @@ export class ConsistentHashRingService {
    */
   public getNode(key: string): string {
     if (this.ring.length === 0) {
-      throw new Error('Consistent hash ring is empty. Add nodes before routing keys.');
+      throw new ServiceUnavailableException('Consistent hash ring is empty. Add nodes before routing keys.');
     }
 
     const keyHash = this.hash(key);
