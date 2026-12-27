@@ -56,23 +56,23 @@ export class LoggerService implements INestLogger {
     return LoggerService.instance;
   }
 
-  log(message: any, ...optionalParams: any[]) {
+  log(message: unknown, ...optionalParams: unknown[]) {
     this.printLog('log', message, optionalParams);
   }
 
-  error(message: any, ...optionalParams: any[]) {
+  error(message: unknown, ...optionalParams: unknown[]) {
     this.printLog('error', message, optionalParams);
   }
 
-  warn(message: any, ...optionalParams: any[]) {
+  warn(message: unknown, ...optionalParams: unknown[]) {
     this.printLog('warn', message, optionalParams);
   }
 
-  debug?(message: any, ...optionalParams: any[]) {
+  debug?(message: unknown, ...optionalParams: unknown[]) {
     this.printLog('debug', message, optionalParams);
   }
 
-  verbose?(message: any, ...optionalParams: any[]) {
+  verbose?(message: unknown, ...optionalParams: unknown[]) {
     this.printLog('verbose', message, optionalParams);
   }
 
@@ -81,8 +81,8 @@ export class LoggerService implements INestLogger {
    */
   public formatLog(
     level: LogLevel,
-    message: any,
-    optionalParams: any[],
+    message: unknown,
+    optionalParams: unknown[],
   ): FormattedLogEntry {
     const timestamp = new Date().toISOString();
     let context: string | undefined;
@@ -113,9 +113,10 @@ export class LoggerService implements INestLogger {
       optionalParams.length > 0 &&
       optionalParams[0] &&
       typeof optionalParams[0] === 'object' &&
-      typeof optionalParams[0].requestId === 'string'
+      'requestId' in optionalParams[0] &&
+      typeof (optionalParams[0] as { requestId?: unknown }).requestId === 'string'
     ) {
-      requestId = optionalParams[0].requestId;
+      requestId = (optionalParams[0] as { requestId: string }).requestId;
     }
 
     const service = process.env.SERVICE_NAME?.trim() || 'codepulse-backend';
@@ -132,7 +133,7 @@ export class LoggerService implements INestLogger {
     };
   }
 
-  private printLog(level: LogLevel, message: any, optionalParams: any[]) {
+  private printLog(level: LogLevel, message: unknown, optionalParams: unknown[]) {
     const minLevel = resolveConfiguredLogLevel();
     if (!shouldEmitLog(level, minLevel)) {
       return;
