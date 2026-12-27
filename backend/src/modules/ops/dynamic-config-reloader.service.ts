@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { EtcdWatcherService, EtcdWatchEvent } from './etcd-watcher.service';
 
 export interface RateLimitParam {
@@ -94,7 +94,7 @@ export class DynamicConfigReloaderService implements OnModuleInit {
 
     try {
       if (event.type === 'DELETE') {
-        throw new Error(`Critical config path ${event.key} cannot be deleted`);
+        throw new BadRequestException(`Critical config path ${event.key} cannot be deleted`);
       }
 
       // 1. Syntax & JSON parse validation
@@ -102,7 +102,7 @@ export class DynamicConfigReloaderService implements OnModuleInit {
       try {
         parsedPayload = JSON.parse(event.value);
       } catch (jsonErr: any) {
-        throw new Error(`Config JSON syntax error: ${jsonErr.message}`);
+        throw new BadRequestException(`Config JSON syntax error: ${jsonErr.message}`);
       }
 
       // 2. Schema integrity validation
@@ -169,14 +169,14 @@ export class DynamicConfigReloaderService implements OnModuleInit {
    */
   public validateConfigSchema(payload: any): void {
     if (!payload || typeof payload !== 'object') {
-      throw new Error('Config payload must be a non-null object');
+      throw new BadRequestException('Config payload must be a non-null object');
     }
 
     // Validate feature flags
     if (payload.featureFlags) {
       for (const [k, v] of Object.entries(payload.featureFlags)) {
         if (typeof v !== 'boolean') {
-          throw new Error(`Feature flag '${k}' must be a boolean`);
+          throw new BadRequestException(`Feature flag '${k}' must be a boolean`);
         }
       }
     }
@@ -185,10 +185,10 @@ export class DynamicConfigReloaderService implements OnModuleInit {
     if (payload.rateLimits) {
       for (const [service, limit] of Object.entries(payload.rateLimits) as [string, any][]) {
         if (!limit || typeof limit.rpm !== 'number' || limit.rpm <= 0) {
-          throw new Error(`Rate limit for '${service}' must define positive rpm`);
+          throw new BadRequestException(`Rate limit for '${service}' must define positive rpm`);
         }
         if (typeof limit.burst !== 'number' || limit.burst < 0) {
-          throw new Error(`Rate limit for '${service}' must define non-negative burst`);
+          throw new BadRequestException(`Rate limit for '${service}' must define non-negative burst`);
         }
       }
     }
@@ -198,12 +198,12 @@ export class DynamicConfigReloaderService implements OnModuleInit {
       let sum = 0;
       for (const [dimension, weight] of Object.entries(payload.scoringWeights) as [string, any][]) {
         if (typeof weight !== 'number' || weight < 0) {
-          throw new Error(`Scoring weight for '${dimension}' must be positive number`);
+          throw new BadRequestException(`Scoring weight for '${dimension}' must be positive number`);
         }
         sum += weight;
       }
       if (Math.abs(sum - 1.0) > 0.05) {
-        throw new Error(`Scoring weights must sum to 1.0 (got ${sum})`);
+        throw new BadRequestException(`Scoring weights must sum to 1.0 (got ${sum})`);
       }
     }
   }
