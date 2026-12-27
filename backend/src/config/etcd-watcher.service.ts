@@ -170,7 +170,7 @@ export class EtcdWatcherService
     const validation = keySchema.safeParse(rawValue);
     if (!validation.success) {
       const issues = validation.error.issues
-        .map((i: any) => `${i.path.join('.') || key}: ${i.message}`)
+        .map((i) => `${i.path.join('.') || key}: ${i.message}`)
         .join('; ');
       const err = `Schema validation failed for "${key}": ${issues}`;
 
