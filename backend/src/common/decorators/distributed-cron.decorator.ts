@@ -10,13 +10,13 @@ const lockStore = new Map<string, { nodeId: string; expiresAt: number }>();
  */
 export function DistributedCron(jobName: string, ttlMs = 60000) {
   return function (
-    target: any,
+    target: object,
     propertyKey: string,
     descriptor: PropertyDescriptor
   ) {
     const originalMethod = descriptor.value;
 
-    descriptor.value = async function (...args: any[]) {
+    descriptor.value = async function (...args: unknown[]) {
       const nodeId = `node_${process.pid}_${randomUUID()}`;
       const lockKey = `cron:lock:${jobName}`;
       const now = Date.now();
