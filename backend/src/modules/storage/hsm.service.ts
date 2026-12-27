@@ -542,7 +542,11 @@ export class HsmService {
     if (fs.existsSync(record.storageLocation)) {
       try {
         await fs.promises.unlink(record.storageLocation);
-      } catch {}
+      } catch (err) {
+        this.logger.warn(
+          `Failed to delete hot SSD copy at ${record.storageLocation}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
     }
 
     const originalBytes = record.originalBytes || rawBuffer.length;
@@ -626,7 +630,11 @@ export class HsmService {
     if (fs.existsSync(record.storageLocation)) {
       try {
         await fs.promises.unlink(record.storageLocation);
-      } catch {}
+      } catch (err) {
+        this.logger.warn(
+          `Failed to remove source tier file at ${record.storageLocation}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
     }
 
     const originalBytes = record.originalBytes || rawBuffer.length;
