@@ -315,19 +315,28 @@ export class CrdtCollabService implements OnModuleInit, OnModuleDestroy {
    * Decodes compressed binary update back into operations
    */
   public decodeBinaryUpdate(compressed: Buffer | string, docId = 'default'): CrdtBinaryUpdate[] {
-    const buffer = Buffer.isBuffer(compressed) ? compressed : Buffer.from(compressed, 'base64');
-    const decompressed = zlib.inflateRawSync(buffer);
-    const compact = JSON.parse(decompressed.toString('utf8'));
-    return compact.map((c: any) => ({
-      id: c[0],
-      docId,
-      clientId: c[1],
-      clock: c[2],
-      type: c[3] === 1 ? 'insert' : 'delete',
-      position: c[4],
-      char: c[5] || undefined,
-      timestamp: Date.now(),
-    }));
+    try {
+      const buffer = Buffer.isBuffer(compressed) ? compressed : Buffer.from(compressed, 'base64');
+      const decompressed = zlib.inflateRawSync(buffer);
+      const compact: unknown = JSON.parse(decompressed.toString('utf8'));
+      if (!Array.isArray(compact)) {
+        return [];
+      }
+      return compact
+        .filter((c): c is unknown[] => Array.isArray(c) && c.length >= 5)
+        .map((c) => ({
+          id: String(c[0]),
+          docId,
+          clientId: Number(c[1]),
+          clock: Number(c[2]),
+          type: c[3] === 1 ? 'insert' : 'delete',
+          position: Number(c[4]),
+          char: c[5] ? String(c[5]) : undefined,
+          timestamp: Date.now(),
+        }));
+    } catch {
+      return [];
+    }
   }
 
   /**
@@ -389,8 +398,12 @@ export class CrdtCollabService implements OnModuleInit, OnModuleDestroy {
       try {
         const data = await this.redisClient.get(RedisKeys.crdtCheckpoint(docId));
         if (data) {
-          const parsed = JSON.parse(data);
-          return parsed.snapshot || null;
+          const parsed: unknown = JSON.parse(data);
+          if (parsed && typeof parsed === 'object' && 'snapshot' in parsed) {
+            const snap = (parsed as { snapshot?: unknown }).snapshot;
+            return typeof snap === 'string' ? snap : null;
+          }
+          return null;
         }
       } catch (err: any) {
         this.logger.warn(`Redis get checkpoint failed: ${err.message}`);
