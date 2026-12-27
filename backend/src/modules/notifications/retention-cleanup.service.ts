@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -38,11 +39,17 @@ function parsePositiveInt(raw: string | undefined, fallback: number): number {
 export class RetentionCleanupService {
   private readonly logger = new Logger(RetentionCleanupService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {}
 
   @Cron(CronExpression.EVERY_DAY_AT_3AM)
   async handleScheduledCleanup(): Promise<RetentionCleanupResult> {
-    const dryRun = process.env.RETENTION_DRY_RUN === 'true';
+    const dryRunRaw =
+      this.configService?.get<string>('RETENTION_DRY_RUN') ??
+      process.env.RETENTION_DRY_RUN;
+    const dryRun = dryRunRaw === 'true';
     return this.runCleanup({ dryRun });
   }
 
@@ -53,18 +60,24 @@ export class RetentionCleanupService {
     const activityRetentionDays =
       options.activityRetentionDays ??
       parsePositiveInt(
-        process.env.ACTIVITY_RETENTION_DAYS,
+        this.configService?.get<string>('ACTIVITY_RETENTION_DAYS') ??
+          process.env.ACTIVITY_RETENTION_DAYS,
         DEFAULT_ACTIVITY_RETENTION_DAYS,
       );
     const notificationRetentionDays =
       options.notificationRetentionDays ??
       parsePositiveInt(
-        process.env.NOTIFICATION_RETENTION_DAYS,
+        this.configService?.get<string>('NOTIFICATION_RETENTION_DAYS') ??
+          process.env.NOTIFICATION_RETENTION_DAYS,
         DEFAULT_NOTIFICATION_RETENTION_DAYS,
       );
     const batchSize =
       options.batchSize ??
-      parsePositiveInt(process.env.RETENTION_BATCH_SIZE, DEFAULT_BATCH_SIZE);
+      parsePositiveInt(
+        this.configService?.get<string>('RETENTION_BATCH_SIZE') ??
+          process.env.RETENTION_BATCH_SIZE,
+        DEFAULT_BATCH_SIZE,
+      );
     const dryRun = Boolean(options.dryRun);
 
     const activityCutoff = new Date(
