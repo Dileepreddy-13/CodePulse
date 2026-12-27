@@ -1,4 +1,5 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 
 export interface RateLimitRule {
   refillRatePerSec: number;
@@ -50,9 +51,15 @@ export class EbpfSidecarService implements OnModuleInit, OnModuleDestroy {
   private droppedBlacklist = 0;
   private malformedPackets = 0;
 
+  constructor(@Optional() private readonly configService?: ConfigService) {}
+
   onModuleInit(): void {
     // Automatically bind to default cluster ingress interface if present
-    this.attachXdpHook(process.env.EBPF_INTERFACE || 'eth0');
+    const iface =
+      this.configService?.get<string>('EBPF_INTERFACE') ||
+      process.env.EBPF_INTERFACE ||
+      'eth0';
+    this.attachXdpHook(iface);
   }
 
   onModuleDestroy(): void {
