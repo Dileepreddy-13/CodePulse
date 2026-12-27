@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 
 export type RedisConnectionState = 'ONLINE' | 'RECONNECTING' | 'OFFLINE_FALLBACK';
@@ -37,7 +38,7 @@ export class RedisResilienceManagerService implements OnModuleDestroy {
   public computeNextBackoffMs(): number {
     const min = this.baseBackoffMs;
     const max = this.currentBackoffMs * 3;
-    const randomBetween = min + Math.random() * (max - min);
+    const randomBetween = min + (randomInt(0, 1_000_000) / 1_000_000) * (max - min);
     this.currentBackoffMs = Math.min(this.maxBackoffMs, Math.round(randomBetween));
     return this.currentBackoffMs;
   }
