@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 /**
  * Bounded Circular Ring-Buffer Log Spooler [TELEMETRY-PIPE-06]
  * Stores the most recent N log entries in fixed O(1) memory with drop-oldest backpressure.
@@ -11,7 +13,7 @@ export class RingBufferLogSpoolerService<T = string> {
   private dropped = 0;
 
   constructor(capacity = 256) {
-    if (capacity < 1) throw new Error('Capacity must be >= 1');
+    if (capacity < 1) throw new BadRequestException('Capacity must be >= 1');
     this.capacity = capacity;
     this.buffer = new Array<T | undefined>(capacity);
   }
