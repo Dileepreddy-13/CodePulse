@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   Optional,
+  ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
@@ -96,7 +97,7 @@ export class ExecutionController {
   @HttpCode(HttpStatus.OK)
   async executeGrpc(@Body() request: ExecuteRequest): Promise<ExecuteResponse> {
     if (!this.grpcExecutionClient) {
-      throw new Error('GrpcExecutionClient is not initialized');
+      throw new ServiceUnavailableException('GrpcExecutionClient is not initialized');
     }
     return this.grpcExecutionClient.execute(request);
   }
@@ -126,7 +127,7 @@ export class ExecutionController {
     @Query('samples') samples?: string,
   ): BenchmarkResult {
     if (!this.grpcExecutionClient) {
-      throw new Error('GrpcExecutionClient is not initialized');
+      throw new ServiceUnavailableException('GrpcExecutionClient is not initialized');
     }
     const count = samples ? parseInt(samples, 10) : 1000;
     return this.grpcExecutionClient.benchmarkSerialization(isNaN(count) ? 1000 : count);
