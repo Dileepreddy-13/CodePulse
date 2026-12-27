@@ -211,7 +211,9 @@ export class TokenBucketRateLimitGuard implements CanActivate {
    * - Free User: authenticated user
    * - Anonymous: public/unauthenticated request
    */
-  public resolveUserTier(req: any): UserTier {
+  public resolveUserTier(
+    req: Request & { user?: { id?: string; plan?: string; role?: string } },
+  ): UserTier {
     if (req.user?.plan === 'ENTERPRISE' || req.user?.role === 'ENTERPRISE') {
       return UserTier.ENTERPRISE;
     }
@@ -231,7 +233,9 @@ export class TokenBucketRateLimitGuard implements CanActivate {
   /**
    * Resolves tracking identifier: User ID if authenticated, else IP address.
    */
-  public resolveClientIdentifier(req: any): string {
+  public resolveClientIdentifier(
+    req: Request & { user?: { id?: string; plan?: string; role?: string } },
+  ): string {
     if (req.user?.id) {
       return `user:${req.user.id}`;
     }
