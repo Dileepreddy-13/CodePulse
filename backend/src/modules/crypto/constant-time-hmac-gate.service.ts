@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 export type HmacRejectionReason =
@@ -41,7 +42,7 @@ export class ConstantTimeHmacGateService {
 
   public sign(payload: string | Buffer, timestampMs: number, secret: string): string {
     if (!secret) {
-      throw new Error('HMAC secret must not be empty');
+      throw new BadRequestException('HMAC secret must not be empty');
     }
     if (!Number.isFinite(timestampMs) || timestampMs < 0) {
       throw new RangeError('timestampMs must be a non-negative finite number');
