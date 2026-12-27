@@ -1,9 +1,11 @@
+import { BadRequestException } from '@nestjs/common';
+
 export class RedisNamespacedClient {
   private tenantId: string;
   private inMemoryStore: Map<string, string> = new Map();
 
   constructor(tenantId: string) {
-    if (!tenantId) throw new Error('Tenant ID required');
+    if (!tenantId) throw new BadRequestException('Tenant ID required');
     this.tenantId = tenantId.replace(/[^a-zA-Z0-9_-]/g, '');
   }
 
