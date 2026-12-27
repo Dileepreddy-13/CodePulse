@@ -1,7 +1,10 @@
 import { TenantQueryValidation } from '../../types/security';
 
 export class TenantLeakageFirewallService {
-  public validateQuery(query: { model: string; action: string; args: any }, expectedTenantId: string): TenantQueryValidation {
+  public validateQuery(
+    query: { model: string; action: string; args?: { where?: { tenantId?: unknown } } },
+    expectedTenantId: string
+  ): TenantQueryValidation {
     const where = query.args?.where;
 
     if (!where) {
@@ -14,7 +17,7 @@ export class TenantLeakageFirewallService {
     if (where.tenantId !== expectedTenantId) {
       return {
         isSafe: false,
-        violation: `Tenant boundary violation: expected tenantId "${expectedTenantId}", found "${where.tenantId || 'NONE'}"`
+        violation: `Tenant boundary violation: expected tenantId "${expectedTenantId}", found "${where.tenantId ? String(where.tenantId) : 'NONE'}"`
       };
     }
 
