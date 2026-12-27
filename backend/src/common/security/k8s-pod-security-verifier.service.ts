@@ -1,7 +1,25 @@
 import { PodSecurityAuditResult } from '../../types/security';
 
+export interface K8sPodManifest {
+  spec?: {
+    securityContext?: {
+      runAsNonRoot?: boolean;
+    };
+    containers?: Array<{
+      name?: string;
+      securityContext?: {
+        readOnlyRootFilesystem?: boolean;
+        allowPrivilegeEscalation?: boolean;
+        capabilities?: {
+          drop?: string[];
+        };
+      };
+    }>;
+  };
+}
+
 export class K8sPodSecurityVerifierService {
-  public auditPodSecurityContext(manifest: any): PodSecurityAuditResult {
+  public auditPodSecurityContext(manifest: K8sPodManifest | null | undefined): PodSecurityAuditResult {
     const violations: string[] = [];
     const podSecurityContext = manifest?.spec?.securityContext || {};
     const containers = manifest?.spec?.containers || [];
