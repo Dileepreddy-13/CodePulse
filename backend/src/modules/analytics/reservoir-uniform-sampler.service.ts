@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 /**
  * Algorithm-R Reservoir Uniform Sampler [ANALYTICS-ENG-18]
  * Maintains a uniformly random subset of size K over an arbitrarily long stream.
@@ -12,7 +14,7 @@ export class ReservoirUniformSamplerService<T = unknown> {
     this.capacity = capacity;
   }
 
-  public offer(item: T, randomUnit = Math.random()): void {
+  public offer(item: T, randomUnit = randomInt(0, 1_000_000) / 1_000_000): void {
     this.seen += 1;
     if (this.reservoir.length < this.capacity) {
       this.reservoir.push(item);
