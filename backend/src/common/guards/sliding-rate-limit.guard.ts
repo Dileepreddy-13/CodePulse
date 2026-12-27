@@ -26,15 +26,15 @@ export class SlidingRateLimitGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     const http = context.switchToHttp();
-    const req = http.getRequest<Request>();
+    const req = http.getRequest<Request & { user?: { id?: string; role?: string; tier?: string } }>();
     const res = http.getResponse<Response>();
 
     const ip = req.ip || req.socket.remoteAddress || '127.0.0.1';
-    const userRole = (req as any).user?.role;
-    const userTier = (req as any).user?.tier;
+    const userRole = req.user?.role;
+    const userTier = req.user?.tier;
 
     const limit = this.getQuotaForRole(userRole, userTier);
-    const key = RedisKeys.rateLimitUser((req as any).user?.id || ip);
+    const key = RedisKeys.rateLimitUser(req.user?.id || ip);
 
     const now = Date.now();
     const windowStart = now - this.windowMs;
