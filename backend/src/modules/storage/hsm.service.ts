@@ -1,5 +1,6 @@
 import {
   Injectable,
+  InternalServerErrorException,
   Logger,
   NotFoundException,
   BadRequestException,
@@ -533,7 +534,7 @@ export class HsmService {
     if (verifySha256 !== sourceChecksums.sha256) {
       // Abort migration and keep hot source file
       if (fs.existsSync(warmPath)) await fs.promises.unlink(warmPath);
-      throw new Error(
+      throw new InternalServerErrorException(
         `Integrity verification failed for ${record.commitSha}: checksum mismatch post-compression`,
       );
     }
@@ -621,7 +622,7 @@ export class HsmService {
     const verifySha256 = crypto.createHash('sha256').update(verifyBuffer).digest('hex');
     if (verifySha256 !== sourceChecksums.sha256) {
       if (fs.existsSync(coldPath)) await fs.promises.unlink(coldPath);
-      throw new Error(
+      throw new InternalServerErrorException(
         `Integrity verification failed for ${record.commitSha} during Glacier cold migration`,
       );
     }
