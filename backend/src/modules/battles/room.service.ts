@@ -444,16 +444,28 @@ export class RoomService {
           hostId: hashData.hostId,
           hostUsername: hashData.hostUsername,
           difficulty: (hashData.difficulty as RoomDifficulty) || 'Medium',
-          allowedLanguages: hashData.allowedLanguages
-            ? JSON.parse(hashData.allowedLanguages)
-            : ['typescript', 'python', 'go', 'rust'],
+          allowedLanguages: this.parseJsonWithFallback(
+            hashData.allowedLanguages,
+            ['typescript', 'python', 'go', 'rust'],
+            (v): v is string[] => Array.isArray(v),
+          ),
           timeLimitSeconds: parseInt(hashData.timeLimitSeconds, 10) || 900,
           maxSpectators: parseInt(hashData.maxSpectators, 10) || 50,
           passcodeHash: hashData.passcodeHash || null,
           hasPasscode: hashData.hasPasscode === 'true',
           status: (hashData.status as RoomStatus) || 'WAITING',
-          players: hashData.players ? JSON.parse(hashData.players) : {},
-          spectators: hashData.spectators ? JSON.parse(hashData.spectators) : {},
+          players: this.parseJsonWithFallback(
+            hashData.players,
+            {},
+            (v): v is PrivateRoomState['players'] =>
+              Boolean(v) && typeof v === 'object' && !Array.isArray(v),
+          ),
+          spectators: this.parseJsonWithFallback(
+            hashData.spectators,
+            {},
+            (v): v is PrivateRoomState['spectators'] =>
+              Boolean(v) && typeof v === 'object' && !Array.isArray(v),
+          ),
           battleId: hashData.battleId || null,
           createdAt: parseInt(hashData.createdAt, 10) || Date.now(),
           updatedAt: parseInt(hashData.updatedAt, 10) || Date.now(),
@@ -524,6 +536,20 @@ export class RoomService {
       await this.redisService.expire(redisKey, RoomService.ROOM_TTL_SECONDS);
     } catch (err: any) {
       this.logger.debug(`Could not write room hash to Redis: ${err?.message}`);
+    }
+  }
+
+  private parseJsonWithFallback<T>(
+    raw: string | undefined,
+    fallback: T,
+    validate: (value: unknown) => value is T,
+  ): T {
+    if (!raw) return fallback;
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return validate(parsed) ? parsed : fallback;
+    } catch {
+      return fallback;
     }
   }
 }
