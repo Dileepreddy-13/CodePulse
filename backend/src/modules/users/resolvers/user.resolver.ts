@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, Optional } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 
 export interface UserEntity {
@@ -98,7 +98,7 @@ class MicrotaskBatchLoader<K, V> {
     try {
       const results = await this.batchFn(batch.map((item) => item.key));
       if (results.length !== batch.length) {
-        throw new Error(
+        throw new InternalServerErrorException(
           `Batch loader returned ${results.length} results for ${batch.length} keys`,
         );
       }
