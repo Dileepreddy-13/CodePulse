@@ -42,7 +42,9 @@ export class TokenRotationService {
   ) {
     const configured =
       this.configService?.get<string>('JWT_SECRET') || process.env.JWT_SECRET;
-    if (!configured && process.env.NODE_ENV !== 'test') {
+    const nodeEnv =
+      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+    if (!configured && nodeEnv !== 'test') {
       if (this.configService) {
         this.configService.getOrThrow<string>('JWT_SECRET');
       }
@@ -64,7 +66,9 @@ export class TokenRotationService {
     if (configured) {
       return configured;
     }
-    if (process.env.NODE_ENV === 'test' && this.ephemeralTestSecret) {
+    const nodeEnv =
+      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+    if (nodeEnv === 'test' && this.ephemeralTestSecret) {
       return this.ephemeralTestSecret;
     }
     throw new Error('JWT_SECRET must be configured for TokenRotationService.');
