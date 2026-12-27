@@ -107,10 +107,25 @@ export function parseCookieHeader(cookieHeader?: string): Record<string, string>
   return cookies;
 }
 
+export interface CsrfRequestLike {
+  cookies?: Record<string, string | undefined>;
+  headers?: {
+    cookie?: string;
+    origin?: string;
+    referer?: string;
+    host?: string;
+    'x-csrf-token'?: string | string[];
+    'x-xsrf-token'?: string | string[];
+    'csrf-token'?: string | string[];
+    [key: string]: string | string[] | undefined;
+  };
+  body?: { _csrf?: unknown };
+}
+
 /**
  * Extracts CSRF token from request cookies (__Host-csrf-token, csrf-token, XSRF-TOKEN).
  */
-export function extractCsrfCookie(req: any): string | null {
+export function extractCsrfCookie(req: CsrfRequestLike | null | undefined): string | null {
   if (!req) return null;
 
   // 1. Check pre-parsed cookies
@@ -135,7 +150,7 @@ export function extractCsrfCookie(req: any): string | null {
 /**
  * Extracts CSRF token from request headers (x-csrf-token, x-xsrf-token, etc.).
  */
-export function extractCsrfHeader(req: any): string | null {
+export function extractCsrfHeader(req: CsrfRequestLike | null | undefined): string | null {
   if (!req || !req.headers) return null;
 
   const headerVal =
@@ -161,7 +176,7 @@ export function extractCsrfHeader(req: any): string | null {
  * Validates request Origin and Referer to reject untrusted cross-origin form submissions.
  */
 export function validateRequestOrigin(
-  req: any,
+  req: CsrfRequestLike,
   allowedOrigins: string[] = [],
 ): boolean {
   const origin = req.headers?.origin;
