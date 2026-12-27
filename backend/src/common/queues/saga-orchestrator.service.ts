@@ -1,3 +1,5 @@
+import { Logger } from '@nestjs/common';
+
 export type SagaState = 'STARTED' | 'EXECUTING' | 'COMPENSATING' | 'COMPLETED' | 'FAILED';
 
 export interface SagaStep<T = unknown> {
@@ -12,6 +14,8 @@ export interface SagaStep<T = unknown> {
  * Coordinates forward steps and automatically executes reverse compensating transactions
  * if any step fails or times out (> 10s watchdog).
  */
+export class DistributedSagaOrchestrator<T = any> {
+  private readonly logger = new Logger(DistributedSagaOrchestrator.name);
 export class DistributedSagaOrchestrator<T = unknown> {
   private readonly steps: SagaStep<T>[] = [];
   private state: SagaState = 'STARTED';
@@ -54,7 +58,10 @@ export class DistributedSagaOrchestrator<T = unknown> {
         await step.compensate(context);
       } catch (compErr) {
         // Log compensation error without breaking chain
-        console.error(`Failed to compensate step ${step.name}:`, compErr);
+        this.logger.error(
+          `Failed to compensate step ${step.name}: ${compErr instanceof Error ? compErr.message : String(compErr)}`,
+          compErr instanceof Error ? compErr.stack : undefined,
+        );
       }
     }
   }
