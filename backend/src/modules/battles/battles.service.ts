@@ -1,4 +1,5 @@
 import { Injectable, BadRequestException, ForbiddenException, NotFoundException, Optional, Inject } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -218,7 +219,8 @@ export class BattlesService {
           throw err;
         }
         // Exponential backoff with random jitter (e.g. 25ms - 150ms)
-        const jitter = Math.floor(Math.random() * (baseDelayMs * Math.pow(2, attempt)));
+        const maxJitter = Math.floor(baseDelayMs * Math.pow(2, attempt));
+        const jitter = maxJitter > 0 ? randomInt(0, maxJitter) : 0;
         await new Promise((resolve) => setTimeout(resolve, jitter));
       }
     }
