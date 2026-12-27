@@ -264,9 +264,14 @@ export class DeadlockResolverService {
           this.totalRetryRecoveries += 1;
         }
         return result;
-      } catch (err: any) {
-        const code = String(err?.code || err?.meta?.code || '');
-        const msg = String(err?.message || '');
+      } catch (err: unknown) {
+        const errObj = (err && typeof err === 'object' ? err : {}) as {
+          code?: unknown;
+          meta?: { code?: unknown };
+          message?: unknown;
+        };
+        const code = String(errObj.code || errObj.meta?.code || '');
+        const msg = err instanceof Error ? err.message : String(errObj.message || '');
         const isDeadlockOrContention =
           RETRYABLE_PG_CODES.has(code) ||
           /deadlock detected|40P01|could not serialize access|lock timeout/i.test(msg);
