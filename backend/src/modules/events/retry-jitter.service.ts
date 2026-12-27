@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 
 export type CircuitBreakerState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';
 
@@ -54,8 +55,8 @@ export class RetryJitterService {
    * sleep = random_between(0, min(cap, base * 2^attempt))
    */
   public calculateFullJitter(attempt: number, baseMs = 100, capMs = 10000): number {
-    const exponential = Math.min(capMs, baseMs * Math.pow(2, attempt));
-    return Math.floor(Math.random() * exponential);
+    const exponential = Math.floor(Math.min(capMs, baseMs * Math.pow(2, attempt)));
+    return exponential > 0 ? randomInt(0, exponential) : 0;
   }
 
   /**
@@ -65,7 +66,8 @@ export class RetryJitterService {
   public calculateDecorrelatedJitter(prevSleepMs: number, baseMs = 100, capMs = 10000): number {
     const minVal = baseMs;
     const maxVal = Math.max(minVal, prevSleepMs * 3);
-    const randomized = Math.floor(minVal + Math.random() * (maxVal - minVal));
+    const span = Math.floor(maxVal - minVal);
+    const randomized = Math.floor(minVal) + (span > 0 ? randomInt(0, span) : 0);
     return Math.min(capMs, randomized);
   }
 
