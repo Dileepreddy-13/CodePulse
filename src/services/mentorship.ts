@@ -33,7 +33,67 @@ export interface MentorshipRequestInput {
   projectGoals: string;
   expectedHours: number;
   message: string;
+  menteeId?: string;
   menteeUsername?: string;
+}
+
+export const MIN_MENTORSHIP_MESSAGE_LENGTH = 10;
+export const MAX_MENTORSHIP_MESSAGE_LENGTH = 1000;
+
+export class MentorshipRequestValidationError extends Error {
+  readonly status = 400;
+  readonly code = 'MENTORSHIP_VALIDATION_ERROR';
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'MentorshipRequestValidationError';
+  }
+}
+
+export type MentorshipValidationResult =
+  | { valid: true }
+  | { valid: false; status: 400; error: string };
+
+export function validateMentorshipRequest(
+  data: MentorshipRequestInput,
+): MentorshipValidationResult {
+  const mentorUsername = data.mentorUsername.trim().toLowerCase();
+  const menteeUsername = (data.menteeUsername ?? '').trim().toLowerCase();
+  const mentorId = data.mentorId.trim();
+  const menteeId = (data.menteeId ?? '').trim();
+
+  if (
+    (menteeUsername && mentorUsername && menteeUsername === mentorUsername) ||
+    (menteeId && mentorId && menteeId === mentorId)
+  ) {
+    return {
+      valid: false,
+      status: 400,
+      error: 'You cannot send a mentorship request to yourself.',
+    };
+  }
+
+  const trimmedMessage = data.message.trim();
+  if (
+    trimmedMessage.length < MIN_MENTORSHIP_MESSAGE_LENGTH ||
+    trimmedMessage.length > MAX_MENTORSHIP_MESSAGE_LENGTH
+  ) {
+    return {
+      valid: false,
+      status: 400,
+      error: `Mentorship message must be between ${MIN_MENTORSHIP_MESSAGE_LENGTH} and ${MAX_MENTORSHIP_MESSAGE_LENGTH} characters.`,
+    };
+  }
+
+  if (!data.projectGoals.trim()) {
+    return {
+      valid: false,
+      status: 400,
+      error: 'Project goals are required.',
+    };
+  }
+
+  return { valid: true };
 }
 
 export interface MentorshipRequestResponse {
@@ -211,6 +271,11 @@ export async function fetchMentors(params?: { search?: string; language?: string
 export async function submitMentorshipRequest(
   data: MentorshipRequestInput
 ): Promise<MentorshipRequestResponse> {
+  const validation = validateMentorshipRequest(data);
+  if (!validation.valid) {
+    throw new MentorshipRequestValidationError(validation.error);
+  }
+
   const response = await apiClient.post<MentorshipRequestResponse>(
     '/api/v1/mentorship/request',
     data,

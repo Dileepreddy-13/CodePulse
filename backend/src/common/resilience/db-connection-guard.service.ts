@@ -9,7 +9,7 @@ export interface QueuedQuery<T> {
   submittedAt: number;
   execute: () => Promise<T>;
   resolve: (value: T | PromiseLike<T>) => void;
-  reject: (reason?: any) => void;
+  reject: (reason?: unknown) => void;
 }
 
 export interface PoolStats {
@@ -31,9 +31,9 @@ export class DbConnectionGuardService {
   private totalServed = 0;
 
   // Priority queues
-  private readonly criticalQueue: Array<QueuedQuery<any>> = [];
-  private readonly userFacingQueue: Array<QueuedQuery<any>> = [];
-  private readonly backgroundQueue: Array<QueuedQuery<any>> = [];
+  private readonly criticalQueue: Array<QueuedQuery<unknown>> = [];
+  private readonly userFacingQueue: Array<QueuedQuery<unknown>> = [];
+  private readonly backgroundQueue: Array<QueuedQuery<unknown>> = [];
 
   constructor(@Optional() maxLimit = 10) {
     this.maxConnections = maxLimit;
@@ -52,12 +52,12 @@ export class DbConnectionGuardService {
   ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       const queryId = `query-${Date.now()}-${randomUUID()}`;
-      const item: QueuedQuery<T> = {
+      const item: QueuedQuery<unknown> = {
         id: queryId,
         priority,
         submittedAt: Date.now(),
-        execute: action,
-        resolve,
+        execute: action as () => Promise<unknown>,
+        resolve: resolve as (value: unknown) => void,
         reject,
       };
 
@@ -81,7 +81,7 @@ export class DbConnectionGuardService {
     const utilization = this.activeConnections / this.maxConnections;
 
     // Throttle background queries if pool utilization exceeds 85%
-    let nextItem: QueuedQuery<any> | undefined;
+    let nextItem: QueuedQuery<unknown> | undefined;
     if (this.criticalQueue.length > 0) {
       nextItem = this.criticalQueue.shift();
     } else if (this.userFacingQueue.length > 0) {

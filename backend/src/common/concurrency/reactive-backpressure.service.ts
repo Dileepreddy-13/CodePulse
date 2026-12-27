@@ -34,7 +34,13 @@ export class ReactiveBackpressureService implements OnModuleDestroy {
   public onModuleDestroy(): void {
     this.memoryQueue.length = 0;
     if (fs.existsSync(this.spillFilePath)) {
-      try { fs.unlinkSync(this.spillFilePath); } catch {}
+      try {
+        fs.unlinkSync(this.spillFilePath);
+      } catch (err) {
+        this.logger.warn(
+          `Failed to unlink spill file ${this.spillFilePath}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
     }
   }
 

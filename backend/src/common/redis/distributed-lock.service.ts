@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
-import { randomBytes } from 'crypto';
+import { randomBytes, randomInt } from 'crypto';
 import { RedisService } from './redis.service';
 
 export interface RedlockLease {
@@ -164,7 +164,7 @@ export class DistributedLockService implements OnModuleDestroy {
 
       // Backoff with randomized jitter before next retry
       if (attempt < retryCount) {
-        const jitter = Math.floor(Math.random() * 50);
+        const jitter = randomInt(0, 50);
         await new Promise((r) => setTimeout(r, retryDelay + jitter));
       }
     }

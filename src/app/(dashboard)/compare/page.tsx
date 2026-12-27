@@ -868,12 +868,13 @@ function CompareDashboard() {
             >
               <AlertCircle className="w-4 h-4 shrink-0" />
               <p>{error}</p>
-              <button onClick={() => setError("")} className="ml-auto hover:opacity-70"><X className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setError("")} className="ml-auto hover:opacity-70"><X className="w-4 h-4" /></button>
             </motion.div>
           )}
 
           <div className="max-w-2xl mx-auto mt-4 flex flex-col items-center">
             <button 
+              type="button"
               onClick={() => setShowTokenInput(!showTokenInput)}
               className="text-xs text-[#A1A1AA] hover:text-white flex items-center gap-1.5 transition-colors"
             >
@@ -1044,6 +1045,7 @@ function CompareDashboard() {
                     {isTwoDevMode && (
                       <>
                         <button
+                          type="button"
                           onClick={() => setIsRadarExportOpen(true)}
                           className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow-lg transition-all"
                         >
@@ -1051,6 +1053,7 @@ function CompareDashboard() {
                           <span>Export Skill Radar</span>
                         </button>
                         <button
+                          type="button"
                           onClick={() => setIsShareModalOpen(true)}
                           className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-lg transition-all"
                         >

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 
 @Injectable()
 export class ChaosLatencyPacketLossInjectorService {
@@ -11,7 +12,7 @@ export class ChaosLatencyPacketLossInjectorService {
     this.delayMs = delayMs;
   }
 
-  public intercept(syntheticRand = Math.random()): 'DROP' | 'DELAY' | 'PASS' {
+  public intercept(syntheticRand = randomInt(0, 1_000_000) / 1_000_000): 'DROP' | 'DELAY' | 'PASS' {
     if (syntheticRand < this.dropRate) return 'DROP';
     if (this.delayMs > 0) return 'DELAY';
     return 'PASS';

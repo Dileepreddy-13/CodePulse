@@ -40,7 +40,7 @@ export class PiiMaskerService {
     const startTime = process.hrtime.bigint();
     let fieldsCount = 0;
 
-    const traverse = (val: any): any => {
+    const traverse = (val: unknown): unknown => {
       if (val === null || val === undefined) return val;
 
       if (typeof val === 'string') {
@@ -54,7 +54,7 @@ export class PiiMaskerService {
       }
 
       if (typeof val === 'object') {
-        const copy: Record<string, any> = {};
+        const copy: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(val)) {
           const lowerK = k.toLowerCase().replace(/[^a-z0-9]/g, '');
           if (PiiMaskerService.SENSITIVE_KEYS.has(lowerK)) {

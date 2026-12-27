@@ -491,7 +491,7 @@ export default function LandingPage() {
             <Link
               href="https://github.com/code-with-abhi-i5/CodePulse"
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               aria-label="CodePulse on GitHub"
               className="hover:text-sky-400 transition-colors rounded p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
             >
@@ -507,7 +507,7 @@ export default function LandingPage() {
               <Link
                 href="https://github.com/code-with-abhi-i5"
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 aria-label="Abhijeet on GitHub"
                 className="text-sky-400 hover:text-sky-300 font-medium transition-colors rounded px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               >

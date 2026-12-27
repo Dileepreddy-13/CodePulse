@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { OTLPTraceExporter as OTLPGrpcTraceExporter } from '@opentelemetry/exporter-trace-otlp-grpc';
@@ -52,6 +53,7 @@ export type BusinessBottleneckType =
   | string;
 
 export class OpenTelemetryTracerManager {
+  private readonly logger = new Logger(OpenTelemetryTracerManager.name);
   private static instance: OpenTelemetryTracerManager;
   private sdk: NodeSDK | null = null;
   private tracerProvider: TracerProvider | null = null;
@@ -115,7 +117,7 @@ export class OpenTelemetryTracerManager {
     const grpcEndpoint = process.env.OTEL_EXPORTER_OTLP_GRPC_ENDPOINT || process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
     const httpEndpoint = process.env.OTEL_EXPORTER_OTLP_HTTP_ENDPOINT || 'http://localhost:4318/v1/traces';
 
-    let traceExporter: any;
+    let traceExporter: OTLPGrpcTraceExporter | OTLPHttpTraceExporter;
     try {
       if (grpcEndpoint && !grpcEndpoint.includes('4318')) {
         traceExporter = new OTLPGrpcTraceExporter({
@@ -162,7 +164,9 @@ export class OpenTelemetryTracerManager {
       this.isInitialized = true;
       this.tracer = trace.getTracer('codepulse-tracer', '1.0.0');
     } catch (err) {
-      console.warn('Failed to start OpenTelemetry NodeSDK:', err);
+      this.logger.warn(
+        `Failed to start OpenTelemetry NodeSDK: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 
@@ -175,7 +179,9 @@ export class OpenTelemetryTracerManager {
         await this.sdk.shutdown();
         this.isInitialized = false;
       } catch (err) {
-        console.warn('Error during OpenTelemetry SDK shutdown:', err);
+        this.logger.warn(
+          `Error during OpenTelemetry SDK shutdown: ${err instanceof Error ? err.message : String(err)}`,
+        );
       }
     }
   }
@@ -266,12 +272,13 @@ export class OpenTelemetryTracerManager {
         const result = await fn(span);
         span.setStatus({ code: SpanStatusCode.OK });
         return result;
-      } catch (error: any) {
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
         span.setStatus({
           code: SpanStatusCode.ERROR,
-          message: error?.message || 'Span execution error',
+          message: message || 'Span execution error',
         });
-        span.recordException(error);
+        span.recordException(error instanceof Error ? error : new Error(message));
         throw error;
       } finally {
         span.end();

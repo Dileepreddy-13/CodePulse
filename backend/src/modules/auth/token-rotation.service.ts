@@ -225,12 +225,25 @@ export class TokenRotationService {
         return { valid: false, error: 'Invalid cryptographic signature' };
       }
 
-      const decodedPayload = JSON.parse(Buffer.from(payload, 'base64url').toString('utf-8'));
-      if (decodedPayload.exp && decodedPayload.exp < Math.floor(Date.now() / 1000)) {
+      const decodedPayload: unknown = JSON.parse(
+        Buffer.from(payload, 'base64url').toString('utf-8'),
+      );
+      if (
+        !decodedPayload ||
+        typeof decodedPayload !== 'object' ||
+        Array.isArray(decodedPayload)
+      ) {
+        return { valid: false, error: 'Malformed token payload' };
+      }
+      const record = decodedPayload as Record<string, unknown>;
+      if (
+        typeof record.exp === 'number' &&
+        record.exp < Math.floor(Date.now() / 1000)
+      ) {
         return { valid: false, error: 'Token expired' };
       }
 
-      return { valid: true, payload: decodedPayload };
+      return { valid: true, payload: record };
     } catch (e: any) {
       return { valid: false, error: e?.message || 'Verification failed' };
     }

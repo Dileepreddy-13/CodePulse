@@ -95,17 +95,17 @@ export class RedisStreamsService implements OnModuleInit, OnModuleDestroy {
       });
 
       this.client.on('error', (err) => {
-        this.logger.warn(`RedisStreamsService connection warning: ${err.message}`);
+        this.logger.warn(`RedisStreamsService connection warning: ${err instanceof Error ? err.message : String(err)}`);
       });
 
       await this.client.connect().catch((err) => {
         this.logger.warn(
-          `Redis instance not reachable for RedisStreamsService (${err.message}). In-memory mode / graceful degradation activated.`,
+          `Redis instance not reachable for RedisStreamsService (${err instanceof Error ? err.message : String(err)}). In-memory mode / graceful degradation activated.`,
         );
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.logger.warn(
-        `Failed to initialize Redis client in RedisStreamsService: ${err.message}`,
+        `Failed to initialize Redis client in RedisStreamsService: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
   }
@@ -165,13 +165,13 @@ export class RedisStreamsService implements OnModuleInit, OnModuleDestroy {
       await this.client.xgroup('CREATE', stream, group, startId, 'MKSTREAM');
       this.logger.log(`Created consumer group '${group}' on stream '${stream}'`);
       return true;
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err.message && err.message.includes('BUSYGROUP')) {
         // Consumer group already exists - expected and safe
         return true;
       }
       this.logger.error(
-        `Failed to create consumer group '${group}' on '${stream}': ${err.message}`,
+        `Failed to create consumer group '${group}' on '${stream}': ${err instanceof Error ? err.message : String(err)}`,
       );
       throw err;
     }
@@ -249,15 +249,18 @@ export class RedisStreamsService implements OnModuleInit, OnModuleDestroy {
     args.push('STREAMS', ...streams, ...ids);
 
     try {
-      const rawResult = (await (this.client as any).xreadgroup(...args)) as any;
+      const streamsClient = this.client as unknown as {
+        xreadgroup: (...a: Array<string | number>) => Promise<Array<[string, Array<[string, string[]]>]> | null>;
+      };
+      const rawResult = await streamsClient.xreadgroup(...args);
       if (!rawResult || !Array.isArray(rawResult)) {
         return [];
       }
 
-      return rawResult.map(([streamName, rawMessages]: [string, any[]]) => ({
+      return rawResult.map(([streamName, rawMessages]) => ({
         stream: streamName,
-        messages: (rawMessages || []).map(([msgId, rawFields]: [string, string[]]) => {
-          const parsedData: Record<string, any> = {};
+        messages: (rawMessages || []).map(([msgId, rawFields]) => {
+          const parsedData: Record<string, unknown> = {};
           for (let i = 0; i < rawFields.length; i += 2) {
             const key = rawFields[i];
             const rawVal = rawFields[i + 1];
@@ -273,9 +276,9 @@ export class RedisStreamsService implements OnModuleInit, OnModuleDestroy {
           };
         }),
       }));
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.logger.error(
-        `XREADGROUP error for group '${group}', consumer '${consumer}': ${err.message}`,
+        `XREADGROUP error for group '${group}', consumer '${consumer}': ${err instanceof Error ? err.message : String(err)}`,
       );
       throw err;
     }
@@ -319,13 +322,22 @@ export class RedisStreamsService implements OnModuleInit, OnModuleDestroy {
 
     try {
       // XPENDING <stream> <group> <start> <end> <count>
-      const rawPending = (await (this.client as any).xpending(
+      const streamsClient = this.client as unknown as {
+        xpending: (
+          stream: string,
+          group: string,
+          start: string,
+          end: string,
+          count: number,
+        ) => Promise<Array<[string, string, number | string, number | string]> | null>;
+      };
+      const rawPending = await streamsClient.xpending(
         stream,
         group,
         start,
         end,
         count,
-      )) as any[];
+      );
 
       if (!rawPending || !Array.isArray(rawPending)) {
         return [];
@@ -338,8 +350,8 @@ export class RedisStreamsService implements OnModuleInit, OnModuleDestroy {
         idleTimeMs: Number(item[2]),
         deliveryCount: Number(item[3]),
       }));
-    } catch (err: any) {
-      this.logger.warn(`XPENDING failed on ${stream}/${group}: ${err.message}`);
+    } catch (err: unknown) {
+      this.logger.warn(`XPENDING failed on ${stream}/${group}: ${err instanceof Error ? err.message : String(err)}`);
       return [];
     }
   }
@@ -366,20 +378,23 @@ export class RedisStreamsService implements OnModuleInit, OnModuleDestroy {
 
     try {
       // XCLAIM <stream> <group> <consumer> <min-idle-time> <ID-1> <ID-2> ...
-      const rawClaimed = (await (this.client as any).xclaim(
+      const streamsClient = this.client as unknown as {
+        xclaim: (...a: Array<string | number>) => Promise<Array<[string, string[]]> | null>;
+      };
+      const rawClaimed = await streamsClient.xclaim(
         stream,
         group,
         claimingConsumer,
         minIdleTimeMs,
         ...messageIds,
-      )) as any[];
+      );
 
       if (!rawClaimed || !Array.isArray(rawClaimed)) {
         return [];
       }
 
-      return rawClaimed.map(([msgId, rawFields]: [string, string[]]) => {
-        const parsedData: Record<string, any> = {};
+      return rawClaimed.map(([msgId, rawFields]) => {
+        const parsedData: Record<string, unknown> = {};
         for (let i = 0; i < rawFields.length; i += 2) {
           const key = rawFields[i];
           const rawVal = rawFields[i + 1];
@@ -394,9 +409,9 @@ export class RedisStreamsService implements OnModuleInit, OnModuleDestroy {
           data: parsedData as T,
         };
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.logger.error(
-        `XCLAIM failed for consumer '${claimingConsumer}' on ${stream}: ${err.message}`,
+        `XCLAIM failed for consumer '${claimingConsumer}' on ${stream}: ${err instanceof Error ? err.message : String(err)}`,
       );
       throw err;
     }
@@ -455,17 +470,20 @@ export class RedisStreamsService implements OnModuleInit, OnModuleDestroy {
     }
 
     try {
-      const groupsInfo = (await (this.client as any).xinfo('GROUPS', stream)) as any[];
+      const streamsClient = this.client as unknown as {
+        xinfo: (subcommand: string, stream: string) => Promise<Array<Array<string | number> | Record<string, unknown>> | null>;
+      };
+      const groupsInfo = await streamsClient.xinfo('GROUPS', stream);
       if (!groupsInfo || !Array.isArray(groupsInfo)) {
         return null;
       }
 
       for (const rawGroup of groupsInfo) {
         // xinfo GROUPS returns array of key-value pairs or object depending on redis version/client
-        const groupObj: Record<string, any> = {};
+        const groupObj: Record<string, unknown> = {};
         if (Array.isArray(rawGroup)) {
           for (let i = 0; i < rawGroup.length; i += 2) {
-            groupObj[rawGroup[i]] = rawGroup[i + 1];
+            groupObj[String(rawGroup[i])] = rawGroup[i + 1];
           }
         } else if (typeof rawGroup === 'object') {
           Object.assign(groupObj, rawGroup);
@@ -489,8 +507,8 @@ export class RedisStreamsService implements OnModuleInit, OnModuleDestroy {
       }
 
       return null;
-    } catch (err: any) {
-      this.logger.warn(`Could not fetch stream metrics for ${stream}/${group}: ${err.message}`);
+    } catch (err: unknown) {
+      this.logger.warn(`Could not fetch stream metrics for ${stream}/${group}: ${err instanceof Error ? err.message : String(err)}`);
       return null;
     }
   }

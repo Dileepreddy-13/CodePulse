@@ -1104,11 +1104,11 @@ export default function SettingsPage() {
               <div className="glass-card rounded-[20px] p-6">
                 <h2 className="text-lg font-semibold mb-4">Security</h2>
                 <div className="space-y-3">
-                  <button className="flex items-center gap-2 w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-sm hover:bg-white/10 transition-colors">
+                  <button type="button" className="flex items-center gap-2 w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-sm hover:bg-white/10 transition-colors">
                     <Key className="w-4 h-4 text-muted-foreground" />
                     <span>Change Password</span>
                   </button>
-                  <button className="flex items-center gap-2 w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-sm hover:bg-white/10 transition-colors">
+                  <button type="button" className="flex items-center gap-2 w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-sm hover:bg-white/10 transition-colors">
                     <Smartphone className="w-4 h-4 text-muted-foreground" />
                     <span>Two-Factor Authentication</span>
                   </button>

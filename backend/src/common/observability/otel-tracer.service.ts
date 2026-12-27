@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
@@ -42,6 +43,7 @@ export interface ExtractedTraceContext {
 }
 
 export class OtelTracerService {
+  private readonly logger = new Logger(OtelTracerService.name);
   private static instance: OtelTracerService;
   private sdk: NodeSDK | null = null;
   private tracerProvider: TracerProvider | null = null;
@@ -141,7 +143,9 @@ export class OtelTracerService {
       this.isInitialized = true;
       this.tracer = trace.getTracer('codepulse-tracer', '1.0.0');
     } catch (err) {
-      console.warn('Failed to start OpenTelemetry NodeSDK:', err);
+      this.logger.warn(
+        `Failed to start OpenTelemetry NodeSDK: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 
@@ -154,7 +158,9 @@ export class OtelTracerService {
         await this.sdk.shutdown();
         this.isInitialized = false;
       } catch (err) {
-        console.warn('Error during OpenTelemetry SDK shutdown:', err);
+        this.logger.warn(
+          `Error during OpenTelemetry SDK shutdown: ${err instanceof Error ? err.message : String(err)}`,
+        );
       }
     }
   }
@@ -235,12 +241,13 @@ export class OtelTracerService {
         const result = await fn(span);
         span.setStatus({ code: SpanStatusCode.OK });
         return result;
-      } catch (error: any) {
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
         span.setStatus({
           code: SpanStatusCode.ERROR,
-          message: error?.message || 'Span execution error',
+          message: message || 'Span execution error',
         });
-        span.recordException(error);
+        span.recordException(error instanceof Error ? error : new Error(message));
         throw error;
       } finally {
         span.end();
@@ -271,7 +278,7 @@ export class OtelTracerService {
         const res = await fn();
         span.setAttribute('code.duration_ms', Date.now() - start);
         return res;
-      } catch (err: any) {
+      } catch (err: unknown) {
         span.setAttribute('code.duration_ms', Date.now() - start);
         span.setAttribute('code.error', true);
         throw err;
@@ -282,7 +289,7 @@ export class OtelTracerService {
   /**
    * Injects trace context into BullMQ job payload data.
    */
-  public injectJobTraceData<D extends Record<string, any>>(jobData: D): D & { _traceContext: TraceContextCarrier } {
+  public injectJobTraceData<D extends Record<string, unknown>>(jobData: D): D & { _traceContext: TraceContextCarrier } {
     const carrier: TraceContextCarrier = {};
     this.injectContext(context.active(), carrier);
     return {

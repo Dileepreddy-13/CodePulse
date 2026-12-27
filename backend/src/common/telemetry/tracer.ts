@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
   trace,
   context,
@@ -81,12 +82,8 @@ export function formatW3CTraceparent(traceId: string, spanId: string, sampled = 
  * Generates random hexadecimal IDs conforming to W3C specifications
  */
 export function generateRandomHex(length: number): string {
-  const hexChars = '0123456789abcdef';
-  let result = '';
-  for (let i = 0; i < length; i++) {
-    result += hexChars[Math.floor(Math.random() * 16)];
-  }
-  return result;
+  if (length <= 0) return '';
+  return randomBytes(Math.ceil(length / 2)).toString('hex').slice(0, length);
 }
 
 /**

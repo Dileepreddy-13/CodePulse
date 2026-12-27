@@ -3,7 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 @Injectable()
 export class RbacCacheInvalidationGuardService {
   private readonly logger = new Logger(RbacCacheInvalidationGuardService.name);
-  private cache = new Map<string, any>();
+  private cache = new Map<string, unknown>();
   private childToParents = new Map<string, Set<string>>();
 
   public registerRelation(childRole: string, parentRole: string): void {
@@ -13,7 +13,7 @@ export class RbacCacheInvalidationGuardService {
     this.childToParents.get(childRole)!.add(parentRole);
   }
 
-  public setCache(key: string, val: any): void {
+  public setCache(key: string, val: unknown): void {
     this.cache.set(key, val);
   }
 

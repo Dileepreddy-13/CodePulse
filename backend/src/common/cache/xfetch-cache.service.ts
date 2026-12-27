@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import { CacheEntry, XFetchMetrics } from './xfetch-cache.types';
 
 @Injectable()
@@ -44,7 +45,8 @@ export class XFetchCacheService implements OnModuleDestroy {
     } else {
       // XFetch algorithm evaluation
       const expiry = entry.expiresAt;
-      const xfetchThreshold = now - entry.deltaMs * this.beta * Math.log(Math.random());
+      const rand = Math.max(randomInt(0, 1_000_000) / 1_000_000, 1e-10);
+      const xfetchThreshold = now - entry.deltaMs * this.beta * Math.log(rand);
 
       if (xfetchThreshold >= expiry) {
         shouldRefresh = true;

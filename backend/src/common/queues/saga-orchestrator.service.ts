@@ -2,9 +2,9 @@ import { Logger } from '@nestjs/common';
 
 export type SagaState = 'STARTED' | 'EXECUTING' | 'COMPENSATING' | 'COMPLETED' | 'FAILED';
 
-export interface SagaStep<T = any> {
+export interface SagaStep<T = unknown> {
   name: string;
-  execute: (context: T) => Promise<any>;
+  execute: (context: T) => Promise<unknown>;
   compensate: (context: T) => Promise<void>;
   timeoutMs?: number;
 }
@@ -16,6 +16,7 @@ export interface SagaStep<T = any> {
  */
 export class DistributedSagaOrchestrator<T = any> {
   private readonly logger = new Logger(DistributedSagaOrchestrator.name);
+export class DistributedSagaOrchestrator<T = unknown> {
   private readonly steps: SagaStep<T>[] = [];
   private state: SagaState = 'STARTED';
   private readonly executedSteps: SagaStep<T>[] = [];
@@ -37,12 +38,12 @@ export class DistributedSagaOrchestrator<T = any> {
         const timeoutMs = step.timeoutMs || 10000;
         await this.runWithTimeout(step.execute(context), timeoutMs, step.name);
         this.executedSteps.push(step);
-      } catch (err: any) {
+      } catch (err: unknown) {
         // Step failed or timed out: initiate compensation in LIFO order
         this.state = 'COMPENSATING';
         await this.compensate(context);
         this.state = 'FAILED';
-        return { success: false, state: this.state, error: err.message };
+        return { success: false, state: this.state, error: err instanceof Error ? err.message : String(err) };
       }
     }
 

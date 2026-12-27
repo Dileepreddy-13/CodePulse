@@ -40,7 +40,7 @@ export const BadgeEmbedModal: React.FC<BadgeEmbedModalProps> = ({
             <ShieldCheck className="w-5 h-5 text-primary" />
             <h3 className="font-bold text-foreground text-base">GitHub README Badge Embed</h3>
           </div>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
+          <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -70,6 +70,7 @@ export const BadgeEmbedModal: React.FC<BadgeEmbedModalProps> = ({
           <div className="flex items-center gap-2">
             {(['dark', 'cyberpunk', 'light'] as const).map(t => (
               <button
+                type="button"
                 key={t}
                 onClick={() => setTheme(t)}
                 className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition ${
@@ -92,6 +93,7 @@ export const BadgeEmbedModal: React.FC<BadgeEmbedModalProps> = ({
               {markdownSnippet}
             </pre>
             <button
+              type="button"
               onClick={handleCopy}
               className="absolute right-2 top-2 p-1.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground text-xs flex items-center gap-1 shadow"
             >
@@ -105,6 +107,7 @@ export const BadgeEmbedModal: React.FC<BadgeEmbedModalProps> = ({
         <div className="pt-2 border-t border-border/50 space-y-2">
           <div className="flex gap-2">
             <button
+              type="button"
               onClick={() => setShowQr(!showQr)}
               className="flex-1 py-2.5 px-4 rounded-xl border border-border bg-secondary hover:bg-secondary/80 text-foreground text-xs font-semibold flex items-center justify-center gap-2 transition"
             >
@@ -112,6 +115,7 @@ export const BadgeEmbedModal: React.FC<BadgeEmbedModalProps> = ({
               <span>{showQr ? "Hide QR Code" : "Show Embedded QR"}</span>
             </button>
             <button
+              type="button"
               onClick={() => {
                 const vcPayload = {
                   "@context": [

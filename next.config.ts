@@ -1,7 +1,16 @@
 import type { NextConfig } from "next";
 import { GITHUB_CACHE_PROFILES } from "./src/lib/cache/github-cache-config";
+import { API_SECURITY_HEADERS } from "./src/lib/security/api-security-headers";
 
 const nextConfig: NextConfig = {
+  async headers() {
+    return [
+      {
+        source: "/api/:path*",
+        headers: [...API_SECURITY_HEADERS],
+      },
+    ];
+  },
   turbopack: {},
   cacheLife: {
     githubDeveloper: {

@@ -95,7 +95,7 @@ export class MicroFlushBufferService<T = any> {
         this.totalFlushed += batch.length;
         this.totalBatches++;
         this.lastFlushTimestamp = Date.now();
-      } catch (err: any) {
+      } catch (err: unknown) {
         this.totalRetries++;
         if (attempts >= this.maxRetryAttempts) {
           this.totalDropped += batch.length;

@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Header,
   HttpCode,
@@ -438,7 +439,26 @@ export class AuthController {
     return engine.evaluate(input);
   }
 
+  private resolveAuthenticatedTwoFactorUserId(
+    req: Request,
+    requestedUserId?: string,
+  ): string {
+    const reqUser = (req as { user?: { id?: string; sub?: string } }).user;
+    const authUserId = reqUser?.id || reqUser?.sub;
+    if (!authUserId) {
+      throw new UnauthorizedException('Authenticated user context is required');
+    }
+    if (requestedUserId && requestedUserId !== authUserId) {
+      throw new ForbiddenException(
+        'Cannot manage two-factor authentication for another user',
+      );
+    }
+    return authUserId;
+  }
+
   @Post('2fa/generate')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
@@ -448,20 +468,20 @@ export class AuthController {
     @Body() body: TwoFactorGenerateDto,
     @Req() req: Request,
   ) {
-    const userId =
-      body.userId || (req as any).user?.id || (req as any).user?.sub;
+    const userId = this.resolveAuthenticatedTwoFactorUserId(req, body.userId);
     return this.authService.generateTwoFactorSecret(userId);
   }
 
   @Post('2fa/enable')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
       'Verify 6-digit TOTP code and activate 2FA with 10 single-use emergency backup recovery codes',
   })
   async enableTwoFactor(@Body() body: TwoFactorEnableDto, @Req() req: Request) {
-    const userId =
-      body.userId || (req as any).user?.id || (req as any).user?.sub;
+    const userId = this.resolveAuthenticatedTwoFactorUserId(req, body.userId);
     return this.authService.enableTwoFactor(userId, body.code);
   }
 
@@ -482,6 +502,8 @@ export class AuthController {
   }
 
   @Post('2fa/disable')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Disable two-factor authentication on user account',
@@ -490,8 +512,7 @@ export class AuthController {
     @Body() body: TwoFactorDisableDto,
     @Req() req: Request,
   ) {
-    const userId =
-      body.userId || (req as any).user?.id || (req as any).user?.sub;
+    const userId = this.resolveAuthenticatedTwoFactorUserId(req, body.userId);
     return this.authService.disableTwoFactor(userId, body.code);
   }
 

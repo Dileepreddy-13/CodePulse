@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -588,8 +589,8 @@ ${shim.shimContent}
         branchName,
         title: prTitle,
         body: prBody,
-        prNumber: Math.floor(1000 + Math.random() * 9000),
-        url: `https://github.com/code-with-abhi-i5/CodePulse/pull/${Math.floor(1000 + Math.random() * 9000)}`,
+        prNumber: randomInt(1000, 10000),
+        url: `https://github.com/code-with-abhi-i5/CodePulse/pull/${randomInt(1000, 10000)}`,
       },
       status: 'SYNTHESIZED',
       createdAt: new Date(),
@@ -655,7 +656,9 @@ ${shim.shimContent}
           where: { cveId },
           data: { status: 'PR_CREATED' },
         });
-      } catch {}
+      } catch (err) {
+        this.logger.debug(`Prisma securityPatch status update skipped: ${(err as Error).message}`);
+      }
     }
 
     return patch;
@@ -708,7 +711,9 @@ ${shim.shimContent}
             createdAt: r.createdAt,
           }));
         }
-      } catch {}
+      } catch (err) {
+        this.logger.debug(`Prisma securityPatch list query skipped: ${(err as Error).message}`);
+      }
     }
 
     return Array.from(this.inMemoryPatches.values());

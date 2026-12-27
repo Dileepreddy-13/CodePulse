@@ -15,15 +15,15 @@ export interface AuditLogEntry {
   targetId?: string | null;
   targetType?: string | null;
   targetResource?: string | null;
-  metadata?: any;
+  metadata?: unknown;
   ipAddress?: string | null;
   userAgent?: string | null;
   createdAt: Date;
 }
 
 export interface PaginatedAuditLogs {
-  data: any[];
-  items: any[];
+  data: AuditLogEntry[];
+  items: AuditLogEntry[];
   total: number;
   page: number;
   limit: number;
@@ -60,9 +60,9 @@ export class AuditLogService {
     action?: string,
     targetResource?: string,
     targetId?: string,
-    metadata?: Record<string, any>,
+    metadata?: Record<string, unknown>,
     ipAddress?: string,
-  ): Promise<any> {
+  ): Promise<AuditLogEntry> {
     let dto: CreateAuditLogDto;
 
     if (typeof dtoOrActorId === 'object' && dtoOrActorId !== null) {
@@ -124,7 +124,13 @@ export class AuditLogService {
     const limit = Math.min(100, Math.max(1, query.limit || 20));
     const skip = (page - 1) * limit;
 
-    const where: any = {};
+    const where: {
+      action?: string;
+      actorId?: string;
+      targetId?: string;
+      targetType?: string;
+      createdAt?: { gte?: Date; lte?: Date };
+    } = {};
 
     if (query.action) {
       where.action = query.action.toUpperCase().trim();
@@ -162,7 +168,7 @@ export class AuditLogService {
       }),
     ]);
 
-    const mappedData = data.map((item: any) => ({
+    const mappedData = data.map((item) => ({
       ...item,
       targetResource: item.targetType,
     }));
@@ -180,7 +186,7 @@ export class AuditLogService {
   /**
    * Retrieves a single audit log entry by ID.
    */
-  async getAuditLogById(id: string): Promise<any> {
+  async getAuditLogById(id: string): Promise<AuditLogEntry> {
     const log = await this.prisma.auditLog.findUnique({
       where: { id },
     });
@@ -216,7 +222,7 @@ export class AuditLogService {
   /**
    * Recursively masks sensitive fields such as passwords and secret tokens.
    */
-  private maskSensitiveFields(obj: any): any {
+  private maskSensitiveFields(obj: unknown): unknown {
     if (!obj || typeof obj !== 'object') {
       return obj;
     }
@@ -225,7 +231,7 @@ export class AuditLogService {
       return obj.map((item) => this.maskSensitiveFields(item));
     }
 
-    const masked: Record<string, any> = {};
+    const masked: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(obj)) {
       const lower = key.toLowerCase();
       if (

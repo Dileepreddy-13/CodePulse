@@ -59,14 +59,23 @@ export class IdempotencyService {
       if (client) {
         const raw = await client.get(redisKey);
         if (raw) {
-          const parsed = JSON.parse(raw) as StoredIdempotencyRecord;
-          if (parsed.payloadHash !== payloadHash) {
-            return { state: 'PAYLOAD_MISMATCH', record: parsed };
+          const parsed: unknown = JSON.parse(raw);
+          if (
+            parsed &&
+            typeof parsed === 'object' &&
+            !Array.isArray(parsed) &&
+            typeof (parsed as { payloadHash?: unknown }).payloadHash === 'string' &&
+            typeof (parsed as { state?: unknown }).state === 'string'
+          ) {
+            const record = parsed as StoredIdempotencyRecord;
+            if (record.payloadHash !== payloadHash) {
+              return { state: 'PAYLOAD_MISMATCH', record };
+            }
+            if (record.state === 'IN_FLIGHT') {
+              return { state: 'IN_FLIGHT', record };
+            }
+            return { state: 'COMPLETED', record };
           }
-          if (parsed.state === 'IN_FLIGHT') {
-            return { state: 'IN_FLIGHT', record: parsed };
-          }
-          return { state: 'COMPLETED', record: parsed };
         }
 
         // Key not found: acquire mutex in Redis
