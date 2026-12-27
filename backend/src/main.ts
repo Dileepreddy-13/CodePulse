@@ -6,7 +6,7 @@ void initTracer();
 
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { ValidationPipe } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { SwaggerModule } from '@nestjs/swagger';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { MmapAssetsService } from './modules/storage/mmap-assets.service';
@@ -78,8 +78,10 @@ async function bootstrap() {
     SwaggerModule.setup('api/docs', app, document as never);
   }
 
+  const logger = new Logger('Bootstrap');
+
   if (isSpecExportOnly) {
-    console.log(`Exported OpenAPI 3.1.0 schema to ${specPath}`);
+    logger.log(`Exported OpenAPI 3.1.0 schema to ${specPath}`);
     process.exit(0);
   }
 
@@ -91,7 +93,7 @@ async function bootstrap() {
 
   const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3001;
   await app.listen(port, '0.0.0.0');
-  console.log(`Application is running on: http://0.0.0.0:${port}/api/v1`);
-  console.log(`Swagger OpenAPI 3.1 docs available at: http://0.0.0.0:${port}/api/docs`);
+  logger.log(`Application is running on: http://0.0.0.0:${port}/api/v1`);
+  logger.log(`Swagger OpenAPI 3.1 docs available at: http://0.0.0.0:${port}/api/docs`);
 }
 void bootstrap();
