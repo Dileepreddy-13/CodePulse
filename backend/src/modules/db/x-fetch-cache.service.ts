@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import { XFetchCacheEntry } from '../../types/database';
 
 @Injectable()
@@ -7,7 +8,7 @@ export class XFetchCacheService {
 
   shouldRecompute(deltaMs: number, beta: number, ttlRemainingMs: number): boolean {
     if (ttlRemainingMs <= 0) return true;
-    const rand = Math.random();
+    const rand = Math.max(randomInt(0, 1_000_000) / 1_000_000, 1e-10);
     const threshold = -beta * deltaMs * Math.log(rand);
     return threshold >= ttlRemainingMs;
   }
