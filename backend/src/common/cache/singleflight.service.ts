@@ -167,9 +167,18 @@ export class SingleflightService {
         if (client) {
           const data = await client.get(key);
           if (data) {
-            const parsed = JSON.parse(data) as CacheEntry<T>;
-            this.localCache.set(key, parsed);
-            return parsed;
+            const parsed: unknown = JSON.parse(data);
+            if (
+              parsed &&
+              typeof parsed === 'object' &&
+              !Array.isArray(parsed) &&
+              typeof (parsed as { expiry?: unknown }).expiry === 'number' &&
+              typeof (parsed as { deltaMs?: unknown }).deltaMs === 'number'
+            ) {
+              const entry = parsed as CacheEntry<T>;
+              this.localCache.set(key, entry);
+              return entry;
+            }
           }
         }
       } catch {
