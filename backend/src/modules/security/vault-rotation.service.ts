@@ -1,9 +1,14 @@
 import {
+  BadGatewayException,
+  BadRequestException,
   Injectable,
+  InternalServerErrorException,
   Logger,
   OnModuleDestroy,
   OnModuleInit,
   Optional,
+  ServiceUnavailableException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import axios, { AxiosInstance } from 'axios';
 import * as crypto from 'crypto';
@@ -215,7 +220,7 @@ export class VaultRotationService implements OnModuleInit, OnModuleDestroy {
       }
 
       if (!this.config.roleId || !this.config.secretId) {
-        throw new Error('Vault AppRole requires VAULT_ROLE_ID and VAULT_SECRET_ID');
+        throw new InternalServerErrorException('Vault AppRole requires VAULT_ROLE_ID and VAULT_SECRET_ID');
       }
 
       const res = await this.httpClient.post('/v1/auth/approle/login', {
@@ -225,7 +230,7 @@ export class VaultRotationService implements OnModuleInit, OnModuleDestroy {
 
       const authData = res.data?.auth;
       if (!authData || !authData.client_token) {
-        throw new Error('Vault AppRole login failed: missing client_token');
+        throw new ServiceUnavailableException('Vault AppRole login failed: missing client_token');
       }
 
       this.clientToken = authData.client_token;
@@ -270,7 +275,7 @@ export class VaultRotationService implements OnModuleInit, OnModuleDestroy {
 
       const { data, lease_id, lease_duration } = res.data;
       if (!data?.username || !data?.password) {
-        throw new Error('Invalid Vault database credential response');
+        throw new BadGatewayException('Invalid Vault database credential response');
       }
 
       const leaseDurationSeconds = lease_duration || 3600;
@@ -607,7 +612,7 @@ export class VaultRotationService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    throw lastError || new Error('Invalid JWT token signature');
+    throw lastError || new UnauthorizedException('Invalid JWT token signature');
   }
 
   getJwtState(): JwtDualKeyRotationState {
@@ -716,7 +721,7 @@ export class VaultRotationService implements OnModuleInit, OnModuleDestroy {
   public decryptLocalSecret(encryptedPayload: string): string {
     const parts = encryptedPayload.split(':');
     if (parts.length !== 3) {
-      throw new Error('Invalid encrypted payload format (expected iv:authTag:cipherHex)');
+      throw new BadRequestException('Invalid encrypted payload format (expected iv:authTag:cipherHex)');
     }
 
     const [ivHex, authTagHex, cipherHex] = parts;
