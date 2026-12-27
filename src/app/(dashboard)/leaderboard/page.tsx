@@ -645,7 +645,7 @@ export default function LeaderboardPage() {
                 <a 
                   href={`https://github.com/${selectedUser.username}`}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   aria-label={`View GitHub profile for ${selectedUser.username} in a new tab`}
                   className="px-4 py-2 bg-white/10 text-white hover:bg-white/15 font-medium rounded-lg transition-colors text-xs flex items-center gap-2 focus:outline-none focus:ring-2 focus:ring-white/50"
                 >
