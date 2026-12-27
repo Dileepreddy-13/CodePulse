@@ -260,11 +260,14 @@ export class ThreatDetectorService implements OnModuleInit, OnModuleDestroy {
     this.discordWebhookUrl =
       options?.discordWebhookUrl ??
       this.configService?.get<string>('DISCORD_SECURITY_WEBHOOK_URL') ??
+      this.configService?.get<string>('DISCORD_BATTLE_WEBHOOK_URL') ??
       process.env.DISCORD_SECURITY_WEBHOOK_URL ??
       process.env.DISCORD_BATTLE_WEBHOOK_URL;
 
+    const nodeEnv =
+      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
     this.disableRedis =
-      options?.disableRedis ?? process.env.NODE_ENV === 'test';
+      options?.disableRedis ?? nodeEnv === 'test';
 
     this.trainBaselineIsolationForest();
   }

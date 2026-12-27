@@ -1,5 +1,6 @@
 import {
   Injectable,
+  InternalServerErrorException,
   Logger,
   UnauthorizedException,
   Optional,
@@ -46,7 +47,7 @@ export class TokenRotationService {
       if (this.configService) {
         this.configService.getOrThrow<string>('JWT_SECRET');
       }
-      throw new Error(
+      throw new InternalServerErrorException(
         'JWT_SECRET must be configured; hardcoded TokenRotationService fallback secrets are disabled.',
       );
     }
@@ -67,7 +68,7 @@ export class TokenRotationService {
     if (process.env.NODE_ENV === 'test' && this.ephemeralTestSecret) {
       return this.ephemeralTestSecret;
     }
-    throw new Error('JWT_SECRET must be configured for TokenRotationService.');
+    throw new InternalServerErrorException('JWT_SECRET must be configured for TokenRotationService.');
   }
 
   private hashToken(rawToken: string): string {

@@ -52,6 +52,15 @@ export function ShareAchievementDialog({
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousActiveElementRef = useRef<HTMLElement | null>(null);
+  const copyLinkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyMarkdownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyLinkTimerRef.current) clearTimeout(copyLinkTimerRef.current);
+      if (copyMarkdownTimerRef.current) clearTimeout(copyMarkdownTimerRef.current);
+    };
+  }, []);
 
   // Close handler with callback
   const handleClose = useCallback(() => {
@@ -171,9 +180,13 @@ export function ShareAchievementDialog({
       if (navigator?.clipboard?.writeText) {
         await navigator.clipboard.writeText(shareUrl);
       }
+      if (copyLinkTimerRef.current) clearTimeout(copyLinkTimerRef.current);
       setCopiedLink(true);
       toast.success("Share link copied to clipboard!");
-      setTimeout(() => setCopiedLink(false), 2000);
+      copyLinkTimerRef.current = setTimeout(() => {
+        setCopiedLink(false);
+        copyLinkTimerRef.current = null;
+      }, 2000);
     } catch {
       toast.error("Failed to copy link");
     }
@@ -184,9 +197,13 @@ export function ShareAchievementDialog({
       if (navigator?.clipboard?.writeText) {
         await navigator.clipboard.writeText(markdownSnippet);
       }
+      if (copyMarkdownTimerRef.current) clearTimeout(copyMarkdownTimerRef.current);
       setCopiedMarkdown(true);
       toast.success("GitHub Markdown embed copied!");
-      setTimeout(() => setCopiedMarkdown(false), 2000);
+      copyMarkdownTimerRef.current = setTimeout(() => {
+        setCopiedMarkdown(false);
+        copyMarkdownTimerRef.current = null;
+      }, 2000);
     } catch {
       toast.error("Failed to copy markdown snippet");
     }

@@ -7,6 +7,7 @@ import {
   UsePipes,
   ValidationPipe,
   Optional,
+  ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
@@ -36,7 +37,7 @@ export class EsportsController {
   @ApiResponse({ status: 201, description: 'Highlight generated successfully' })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   async generateHighlight(@Body() dto: GenerateHighlightDto): Promise<HighlightMetadata> {
-    if (!this.highlightService) throw new Error('Highlight service not configured');
+    if (!this.highlightService) throw new ServiceUnavailableException('Highlight service not configured');
     return this.highlightService.generateVideoHighlight(dto.battleId, dto.format);
   }
 
@@ -47,7 +48,7 @@ export class EsportsController {
   @ApiResponse({ status: 200, description: 'Highlight metadata found' })
   @ApiResponse({ status: 404, description: 'Highlight not found' })
   async getHighlight(@Param('id') id: string): Promise<HighlightMetadata> {
-    if (!this.highlightService) throw new Error('Highlight service not configured');
+    if (!this.highlightService) throw new ServiceUnavailableException('Highlight service not configured');
     return this.highlightService.getHighlightById(id);
   }
 
@@ -64,13 +65,13 @@ export class EsportsController {
       outcomes: Record<string, string>;
     },
   ) {
-    if (!this.predictionMarket) throw new Error('Prediction market service not configured');
+    if (!this.predictionMarket) throw new ServiceUnavailableException('Prediction market service not configured');
     return this.predictionMarket.createPredictionPool(body);
   }
 
   @Get('predictions/pools/:battleId')
   getPool(@Param('battleId') battleId: string) {
-    if (!this.predictionMarket) throw new Error('Prediction market service not configured');
+    if (!this.predictionMarket) throw new ServiceUnavailableException('Prediction market service not configured');
     return this.predictionMarket.enforceSpoilerLockIfExpired(battleId);
   }
 
@@ -78,7 +79,7 @@ export class EsportsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   getWallet(@Param('userId') userId: string) {
-    if (!this.predictionMarket) throw new Error('Prediction market service not configured');
+    if (!this.predictionMarket) throw new ServiceUnavailableException('Prediction market service not configured');
     return {
       userId,
       currency: 'PulseBits',
@@ -99,7 +100,7 @@ export class EsportsController {
       stakeBits: number;
     },
   ) {
-    if (!this.predictionMarket) throw new Error('Prediction market service not configured');
+    if (!this.predictionMarket) throw new ServiceUnavailableException('Prediction market service not configured');
     return this.predictionMarket.placePrediction(body);
   }
 
@@ -111,7 +112,7 @@ export class EsportsController {
     @Param('battleId') battleId: string,
     @Body() body: { winningOutcome: string; verifiedByJudge: boolean },
   ) {
-    if (!this.predictionMarket) throw new Error('Prediction market service not configured');
+    if (!this.predictionMarket) throw new ServiceUnavailableException('Prediction market service not configured');
     return this.predictionMarket.resolveMarket({
       battleId,
       winningOutcome: body.winningOutcome,

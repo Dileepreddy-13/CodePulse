@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   Injectable,
+  InternalServerErrorException,
   Logger,
   Optional,
   Post,
@@ -163,7 +164,7 @@ export class EntityDataLoader<K, V> {
     try {
       const results = await this.batchFn(batch.map((item) => item.key));
       if (results.length !== batch.length) {
-        throw new Error(
+        throw new InternalServerErrorException(
           `DataLoader batch function returned ${results.length} results for ${batch.length} keys`,
         );
       }

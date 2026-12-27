@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { WasmConfig } from '../../../src/types/backend';
 
 export interface SandboxInstance {
@@ -23,7 +23,7 @@ export class WasmSandboxService {
 
   public instantiateSandbox(moduleId: string, config?: Partial<WasmConfig>): SandboxInstance {
     if (!this.modules.has(moduleId)) {
-      throw new Error(`Wasm module ${moduleId} not found`);
+      throw new NotFoundException(`Wasm module ${moduleId} not found`);
     }
     const instanceId = `wasm-inst-${Date.now()}`;
     const inst: SandboxInstance = {
@@ -39,11 +39,11 @@ export class WasmSandboxService {
   public invokeExport(instanceId: string, funcName: string, args: number[]): { result: number; fuelUsed: number } {
     const inst = this.instances.get(instanceId);
     if (!inst) {
-      throw new Error(`Sandbox instance ${instanceId} not found`);
+      throw new NotFoundException(`Sandbox instance ${instanceId} not found`);
     }
     const fuelCost = Math.max(10, args.length * 5 + 50);
     if (inst.fuelRemaining < fuelCost) {
-      throw new Error('Out of fuel in wasm sandbox');
+      throw new UnprocessableEntityException('Out of fuel in wasm sandbox');
     }
     inst.fuelRemaining -= fuelCost;
     const mockResult = args.reduce((acc, curr) => acc + curr, 0);

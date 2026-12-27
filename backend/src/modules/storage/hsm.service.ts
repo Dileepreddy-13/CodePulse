@@ -1,10 +1,12 @@
 import {
   Injectable,
+  InternalServerErrorException,
   Logger,
   NotFoundException,
   BadRequestException,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as zlib from 'zlib';
@@ -153,10 +155,14 @@ export class HsmService {
     @Optional() private readonly prisma?: PrismaService,
     @Optional() customStorageRoot?: string,
     @Optional() customS3Adapter?: IS3GlacierAdapter,
+    @Optional() private readonly configService?: ConfigService,
   ) {
     this.storageRoot =
       customStorageRoot || path.resolve(process.cwd(), 'data', 'hsm');
-    this.s3Bucket = process.env.AWS_S3_HSM_BUCKET || 'codepulse-hsm-archives';
+    this.s3Bucket =
+      this.configService?.get<string>('AWS_S3_HSM_BUCKET') ||
+      process.env.AWS_S3_HSM_BUCKET ||
+      'codepulse-hsm-archives';
 
     if (customS3Adapter) {
       this.s3Adapter = customS3Adapter;
@@ -533,7 +539,7 @@ export class HsmService {
     if (verifySha256 !== sourceChecksums.sha256) {
       // Abort migration and keep hot source file
       if (fs.existsSync(warmPath)) await fs.promises.unlink(warmPath);
-      throw new Error(
+      throw new InternalServerErrorException(
         `Integrity verification failed for ${record.commitSha}: checksum mismatch post-compression`,
       );
     }
@@ -621,7 +627,7 @@ export class HsmService {
     const verifySha256 = crypto.createHash('sha256').update(verifyBuffer).digest('hex');
     if (verifySha256 !== sourceChecksums.sha256) {
       if (fs.existsSync(coldPath)) await fs.promises.unlink(coldPath);
-      throw new Error(
+      throw new InternalServerErrorException(
         `Integrity verification failed for ${record.commitSha} during Glacier cold migration`,
       );
     }

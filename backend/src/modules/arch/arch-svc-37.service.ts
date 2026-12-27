@@ -1,3 +1,5 @@
+import { NotFoundException } from '@nestjs/common';
+
 /**
  * Architecture Service 37: Distributed Task Work-Stealing Scheduler
  * Subsystem: Heterogeneous Worker Nodes
@@ -12,7 +14,7 @@ export class WorkStealingSchedulerService {
 
   public enqueueTask(workerId: string, taskId: string): void {
     const queue = this.workerQueues.get(workerId);
-    if (!queue) throw new Error('Unregistered worker');
+    if (!queue) throw new NotFoundException('Unregistered worker');
     queue.push(taskId);
   }
 

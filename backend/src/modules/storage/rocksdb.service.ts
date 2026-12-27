@@ -4,6 +4,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -284,7 +285,7 @@ export class RocksDbService implements OnModuleInit, OnModuleDestroy {
    */
   async put(key: string, value: any): Promise<void> {
     if (this.isClosed) {
-      throw new Error('RocksDbService is closed');
+      throw new ServiceUnavailableException('RocksDbService is closed');
     }
 
     const rawBuffer = Buffer.isBuffer(value)

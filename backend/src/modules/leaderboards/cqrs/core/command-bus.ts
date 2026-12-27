@@ -1,4 +1,4 @@
-import { Injectable, Logger, Type } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, Logger, Type } from '@nestjs/common';
 import { ICommand, ICommandHandler } from './cqrs.types';
 
 @Injectable()
@@ -26,7 +26,7 @@ export class CommandBus {
     const handler = this.handlers.get(commandName);
 
     if (!handler) {
-      throw new Error(`No CommandHandler registered for command: ${commandName}`);
+      throw new InternalServerErrorException(`No CommandHandler registered for command: ${commandName}`);
     }
 
     return handler.execute(command);

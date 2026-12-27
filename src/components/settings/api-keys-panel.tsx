@@ -119,7 +119,7 @@ export function ApiKeysPanel({
       return;
     }
 
-    const randomSecret = `cp_live_${Math.random().toString(16).substring(2, 10)}${Math.random().toString(16).substring(2, 10)}`;
+    const randomSecret = `cp_live_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
     const maskedPrefix = `${randomSecret.slice(0, 11)}...${randomSecret.slice(-4)}`;
 
     const newKey: ApiKeyItem = {

@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { BadGatewayException, Injectable, InternalServerErrorException, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
@@ -313,7 +313,7 @@ export class AcmeCertService {
       // Hot-reload into active HTTPS listeners with zero downtime
       const reloadResult = this.tlsReloader.reload(order.certPem, order.keyPem);
       if (!reloadResult.success) {
-        throw new Error(`TLS hot-reload failed: ${reloadResult.error}`);
+        throw new InternalServerErrorException(`TLS hot-reload failed: ${reloadResult.error}`);
       }
 
       this.lastRenewalSuccessAt = new Date().toISOString();
@@ -361,7 +361,7 @@ export class AcmeCertService {
     // 2. Order creation
     const { orderUrl, authorizations } = await client.createOrder(this.domain);
     if (!authorizations.length) {
-      throw new Error('ACME order returned no authorization URLs');
+      throw new BadGatewayException('ACME order returned no authorization URLs');
     }
 
     // 3. Challenge resolution for each auth URL
@@ -370,7 +370,7 @@ export class AcmeCertService {
 
       if (this.challengeType === 'http-01') {
         if (!auth.http01) {
-          throw new Error('ACME server did not offer HTTP-01 challenge');
+          throw new BadGatewayException('ACME server did not offer HTTP-01 challenge');
         }
 
         // Store HTTP challenge token for /.well-known/acme-challenge/:token
@@ -382,14 +382,14 @@ export class AcmeCertService {
 
         const result = await client.triggerChallengeValidation(auth.http01.url);
         if (result.status !== 'valid') {
-          throw new Error(
+          throw new BadGatewayException(
             `HTTP-01 challenge validation failed for ${this.domain} with status: ${result.status}`,
           );
         }
       } else {
         // DNS-01 challenge
         if (!auth.dns01) {
-          throw new Error('ACME server did not offer DNS-01 challenge');
+          throw new BadGatewayException('ACME server did not offer DNS-01 challenge');
         }
 
         const dnsRecordName = `_acme-challenge.${this.domain}`;
@@ -416,7 +416,7 @@ export class AcmeCertService {
             dnsRecordValue,
             `DNS-01 verification failed with status: ${result.status}`,
           );
-          throw new Error(
+          throw new BadGatewayException(
             `DNS-01 challenge validation failed for ${this.domain} (TXT record: ${dnsRecordName})`,
           );
         }

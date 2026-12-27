@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, UnprocessableEntityException } from '@nestjs/common';
 
 export interface WasmRunnerOptions {
   maxGas?: number; // Default 100M instructions
@@ -104,7 +104,7 @@ export class WasmRunnerService {
           return 0;
         },
         abort: () => {
-          throw new Error('Wasm execution aborted');
+          throw new UnprocessableEntityException('Wasm execution aborted');
         },
       },
       wasi_snapshot_preview1: {
@@ -126,7 +126,7 @@ export class WasmRunnerService {
 
       const exportedFn = instance.exports[exportName] as ((...a: number[]) => number) | undefined;
       if (!exportedFn) {
-        throw new Error(`Exported function '${exportName}' not found in WASM module.`);
+        throw new BadRequestException(`Exported function '${exportName}' not found in WASM module.`);
       }
 
       // Default baseline instruction count for invocation

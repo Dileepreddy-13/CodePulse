@@ -1,3 +1,5 @@
+import { NotFoundException } from '@nestjs/common';
+
 /**
  * Architecture Service 36: Domain Event Versioning Migration Middleware
  * Subsystem: Automated Schema Upgrading
@@ -25,7 +27,7 @@ export class DomainEventVersioningService {
     while (currentVersion < targetVersion) {
       const upcaster = this.upcasters.get(event.eventType + ':' + currentVersion);
       if (!upcaster) {
-        throw new Error('No upcaster found for ' + event.eventType + ' from version ' + currentVersion);
+        throw new NotFoundException('No upcaster found for ' + event.eventType + ' from version ' + currentVersion);
       }
       payload = upcaster(payload);
       currentVersion++;
