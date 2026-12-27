@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 
 export type EdgeRegionId =
   | 'us-east-va'
@@ -247,7 +248,7 @@ export class GlobalEdgeMeshSignalingService implements OnModuleInit, OnModuleDes
     for (const pop of this.edgePoPs.values()) {
       // Simulate sub-millisecond edge health check
       pop.healthy = true;
-      pop.avgRttMs = Math.round(pop.avgRttMs * 0.95 + (Math.random() * 5 + 10) * 0.05);
+      pop.avgRttMs = Math.round(pop.avgRttMs * 0.95 + ((randomInt(0, 1_000_000) / 1_000_000) * 5 + 10) * 0.05);
     }
   }
 
