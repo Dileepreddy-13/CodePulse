@@ -3,7 +3,7 @@ import { Injectable, Logger, ConflictException } from '@nestjs/common';
 export interface VersionedEntity {
   id: string;
   version: number;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 export interface OptimisticMutationResult<T extends VersionedEntity> {
