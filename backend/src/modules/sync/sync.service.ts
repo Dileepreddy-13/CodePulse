@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { GithubService } from '../github/github.service';
 import { KmsEncryptionService } from '../security/kms-encryption.service';
@@ -13,6 +14,7 @@ export class SyncService {
     private readonly prisma: PrismaService,
     private readonly github: GithubService,
     @Optional() private readonly kmsEncryptionService?: KmsEncryptionService,
+    @Optional() private readonly configService?: ConfigService,
   ) {}
 
   async syncUser(userId: string) {
@@ -23,7 +25,10 @@ export class SyncService {
       return;
     }
 
-    let token = process.env.GITHUB_TOKEN || '';
+    let token =
+      this.configService?.get<string>('GITHUB_TOKEN') ||
+      process.env.GITHUB_TOKEN ||
+      '';
     const userSettings = (user.settings as Record<string, any>) || {};
     const storedToken = userSettings.encryptedGithubToken || (user as any).githubAccessToken;
 
