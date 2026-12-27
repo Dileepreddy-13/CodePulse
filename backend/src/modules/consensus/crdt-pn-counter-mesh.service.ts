@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 /**
  * State-Based PN-Counter CRDT Merge Engine [DIST-ENGINE-09]
  * Supports commutative, associative, and idempotent distributed increments
@@ -13,13 +15,13 @@ export class CrdtPnCounterMeshService {
   private readonly state: PnCounterState = { p: {}, n: {} };
 
   public increment(nodeId: string, amount = 1): number {
-    if (amount < 0) throw new Error('Use decrement() for negative deltas');
+    if (amount < 0) throw new BadRequestException('Use decrement() for negative deltas');
     this.state.p[nodeId] = (this.state.p[nodeId] ?? 0) + amount;
     return this.value();
   }
 
   public decrement(nodeId: string, amount = 1): number {
-    if (amount < 0) throw new Error('Amount must be non-negative');
+    if (amount < 0) throw new BadRequestException('Amount must be non-negative');
     this.state.n[nodeId] = (this.state.n[nodeId] ?? 0) + amount;
     return this.value();
   }

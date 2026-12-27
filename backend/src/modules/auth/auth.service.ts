@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  InternalServerErrorException,
   Logger,
   Optional,
   ServiceUnavailableException,
@@ -479,7 +480,7 @@ export class AuthService {
     const host = this.configService.get<string>('SMTP_HOST');
     const from = this.configService.get<string>('MAIL_FROM');
     if (!host || !from) {
-      throw new Error('SMTP_HOST and MAIL_FROM must be configured.');
+      throw new InternalServerErrorException('SMTP_HOST and MAIL_FROM must be configured.');
     }
 
     const port = Number(this.configService.get<string>('SMTP_PORT') || '1025');

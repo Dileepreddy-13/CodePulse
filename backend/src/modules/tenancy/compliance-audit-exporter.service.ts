@@ -1,9 +1,10 @@
+import { BadRequestException } from '@nestjs/common';
 import { AuditRecord } from '../../types/tenancy';
 
 export class ComplianceAuditExporter {
   serializeToParquetBatch(records: AuditRecord[]): { batchId: string; rowCount: number; s3Key: string; schemaVersion: string } {
     if (!records || records.length === 0) {
-      throw new Error('Audit batch cannot be empty');
+      throw new BadRequestException('Audit batch cannot be empty');
     }
     const tenantId = records[0].tenantId;
     const now = new Date();

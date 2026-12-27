@@ -1,9 +1,13 @@
 import {
+  BadGatewayException,
+  BadRequestException,
   Injectable,
+  InternalServerErrorException,
   Logger,
   OnModuleInit,
   OnModuleDestroy,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import axios, { AxiosInstance } from 'axios';
 import {
@@ -136,7 +140,7 @@ export class VaultService implements OnModuleInit, OnModuleDestroy {
       }
 
       if (!this.config.roleId || !this.config.secretId) {
-        throw new Error(
+        throw new InternalServerErrorException(
           'Vault AppRole requires VAULT_ROLE_ID and VAULT_SECRET_ID',
         );
       }
@@ -148,7 +152,7 @@ export class VaultService implements OnModuleInit, OnModuleDestroy {
 
       const authData = res.data?.auth;
       if (!authData || !authData.client_token) {
-        throw new Error('Vault AppRole login failed: no client_token returned');
+        throw new ServiceUnavailableException('Vault AppRole login failed: no client_token returned');
       }
 
       this.clientToken = authData.client_token;
@@ -196,7 +200,7 @@ export class VaultService implements OnModuleInit, OnModuleDestroy {
 
       const { data, lease_id, lease_duration } = res.data;
       if (!data?.username || !data?.password) {
-        throw new Error('Invalid Vault database credential response');
+        throw new BadGatewayException('Invalid Vault database credential response');
       }
 
       const leaseDurationSeconds = lease_duration || 3600;
@@ -246,7 +250,7 @@ export class VaultService implements OnModuleInit, OnModuleDestroy {
   ): Promise<{ leaseId: string; leaseDuration: number }> {
     const targetLease = leaseId || this.currentDbCredential?.leaseId;
     if (!targetLease) {
-      throw new Error('No active database lease ID available for renewal');
+      throw new BadRequestException('No active database lease ID available for renewal');
     }
 
     try {

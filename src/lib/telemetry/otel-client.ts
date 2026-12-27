@@ -61,24 +61,14 @@ export class OtelBrowserClient {
    * Generates a 32-character random hex trace ID conforming to W3C TraceContext
    */
   public generateTraceId(): string {
-    const chars = '0123456789abcdef';
-    let id = '';
-    for (let i = 0; i < 32; i++) {
-      id += chars[Math.floor(Math.random() * 16)];
-    }
-    return id;
+    return crypto.randomUUID().replace(/-/g, '');
   }
 
   /**
    * Generates a 16-character random hex span ID conforming to W3C TraceContext
    */
   public generateSpanId(): string {
-    const chars = '0123456789abcdef';
-    let id = '';
-    for (let i = 0; i < 16; i++) {
-      id += chars[Math.floor(Math.random() * 16)];
-    }
-    return id;
+    return crypto.randomUUID().replace(/-/g, '').slice(0, 16);
   }
 
   /**

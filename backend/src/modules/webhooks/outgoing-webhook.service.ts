@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
 import axios from 'axios';
 
@@ -19,7 +19,7 @@ export class OutgoingWebhookService {
 
   async dispatchWebhook(url: string, secret: string, payload: OutgoingWebhookPayload, maxRetries = 3) {
     if (!Number.isInteger(maxRetries) || maxRetries < 1) {
-      throw new Error('maxRetries must be a positive integer');
+      throw new BadRequestException('maxRetries must be a positive integer');
     }
 
     const serialized = JSON.stringify(payload);

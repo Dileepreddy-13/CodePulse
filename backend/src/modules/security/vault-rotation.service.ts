@@ -1,10 +1,16 @@
 import {
+  BadGatewayException,
+  BadRequestException,
   Injectable,
+  InternalServerErrorException,
   Logger,
   OnModuleDestroy,
   OnModuleInit,
   Optional,
+  ServiceUnavailableException,
+  UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import axios, { AxiosInstance } from 'axios';
 import * as crypto from 'crypto';
 import * as jwt from 'jsonwebtoken';
@@ -86,21 +92,37 @@ export class VaultRotationService implements OnModuleInit, OnModuleDestroy {
   private jwtRotationTimer: NodeJS.Timeout | null = null;
 
   // Third-party API Tokens
-  private thirdPartyTokens: ThirdPartyTokens = {
-    githubToken: process.env.GITHUB_TOKEN || '',
-    resendApiKey: process.env.RESEND_API_KEY || '',
-    s3AccessKeyId: process.env.AWS_ACCESS_KEY_ID || '',
-    s3SecretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || '',
-    rotatedAt: new Date(),
-    rotationCount: 0,
-    source: 'fallback',
-  };
+  private thirdPartyTokens: ThirdPartyTokens;
   private thirdPartyRotationTimer: NodeJS.Timeout | null = null;
 
   // Audit Logs (Zero Plaintext Secrets Exposed)
   private auditLogs: SecretAuditLog[] = [];
 
-  constructor(@Optional() customConfig?: Partial<VaultConfig>) {
+  constructor(
+    @Optional() customConfig?: Partial<VaultConfig>,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
+    this.thirdPartyTokens = {
+      githubToken:
+        this.configService?.get<string>('GITHUB_TOKEN') ||
+        process.env.GITHUB_TOKEN ||
+        '',
+      resendApiKey:
+        this.configService?.get<string>('RESEND_API_KEY') ||
+        process.env.RESEND_API_KEY ||
+        '',
+      s3AccessKeyId:
+        this.configService?.get<string>('AWS_ACCESS_KEY_ID') ||
+        process.env.AWS_ACCESS_KEY_ID ||
+        '',
+      s3SecretAccessKey:
+        this.configService?.get<string>('AWS_SECRET_ACCESS_KEY') ||
+        process.env.AWS_SECRET_ACCESS_KEY ||
+        '',
+      rotatedAt: new Date(),
+      rotationCount: 0,
+      source: 'fallback',
+    };
     this.config = mergeVaultConfig(customConfig);
     this.httpClient = axios.create({
       baseURL: this.config.endpoint.replace(/\/+$/, ''),
@@ -215,7 +237,7 @@ export class VaultRotationService implements OnModuleInit, OnModuleDestroy {
       }
 
       if (!this.config.roleId || !this.config.secretId) {
-        throw new Error('Vault AppRole requires VAULT_ROLE_ID and VAULT_SECRET_ID');
+        throw new InternalServerErrorException('Vault AppRole requires VAULT_ROLE_ID and VAULT_SECRET_ID');
       }
 
       const res = await this.httpClient.post('/v1/auth/approle/login', {
@@ -225,7 +247,7 @@ export class VaultRotationService implements OnModuleInit, OnModuleDestroy {
 
       const authData = res.data?.auth;
       if (!authData || !authData.client_token) {
-        throw new Error('Vault AppRole login failed: missing client_token');
+        throw new ServiceUnavailableException('Vault AppRole login failed: missing client_token');
       }
 
       this.clientToken = authData.client_token;
@@ -270,7 +292,7 @@ export class VaultRotationService implements OnModuleInit, OnModuleDestroy {
 
       const { data, lease_id, lease_duration } = res.data;
       if (!data?.username || !data?.password) {
-        throw new Error('Invalid Vault database credential response');
+        throw new BadGatewayException('Invalid Vault database credential response');
       }
 
       const leaseDurationSeconds = lease_duration || 3600;
@@ -607,7 +629,7 @@ export class VaultRotationService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    throw lastError || new Error('Invalid JWT token signature');
+    throw lastError || new UnauthorizedException('Invalid JWT token signature');
   }
 
   getJwtState(): JwtDualKeyRotationState {
@@ -716,7 +738,7 @@ export class VaultRotationService implements OnModuleInit, OnModuleDestroy {
   public decryptLocalSecret(encryptedPayload: string): string {
     const parts = encryptedPayload.split(':');
     if (parts.length !== 3) {
-      throw new Error('Invalid encrypted payload format (expected iv:authTag:cipherHex)');
+      throw new BadRequestException('Invalid encrypted payload format (expected iv:authTag:cipherHex)');
     }
 
     const [ivHex, authTagHex, cipherHex] = parts;
@@ -740,11 +762,19 @@ export class VaultRotationService implements OnModuleInit, OnModuleDestroy {
   }
 
   private getFallbackDatabaseCredentials(): DynamicDatabaseCredential {
-    const fallbackDbUrl = process.env.DATABASE_URL;
-    let username = process.env.DATABASE_USER || 'postgres';
+    const nodeEnv =
+      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+    const fallbackDbUrl =
+      this.configService?.get<string>('DATABASE_URL') ??
+      process.env.DATABASE_URL;
+    let username =
+      this.configService?.get<string>('DATABASE_USER') ||
+      process.env.DATABASE_USER ||
+      'postgres';
     let password =
+      this.configService?.get<string>('DATABASE_PASSWORD') ??
       process.env.DATABASE_PASSWORD ??
-      (process.env.NODE_ENV === 'test'
+      (nodeEnv === 'test'
         ? crypto.randomBytes(16).toString('hex')
         : '');
 
@@ -770,9 +800,12 @@ export class VaultRotationService implements OnModuleInit, OnModuleDestroy {
   }
 
   private getFallbackRedisCredentials(): DynamicRedisCredential {
+    const nodeEnv =
+      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
     const password =
+      this.configService?.get<string>('REDIS_PASSWORD') ??
       process.env.REDIS_PASSWORD ??
-      (process.env.NODE_ENV === 'test'
+      (nodeEnv === 'test'
         ? crypto.randomBytes(16).toString('hex')
         : '');
     return {

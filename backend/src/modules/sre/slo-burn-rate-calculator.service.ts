@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { SloWindowMetric, SloBurnRateAlert } from '../../types/sre';
 
 export class SloBurnRateCalculator {
@@ -9,7 +10,7 @@ export class SloBurnRateCalculator {
   ): SloBurnRateAlert {
     const allowedErrorBudgetRate = (100 - targetAvailabilityPercent) / 100;
     if (allowedErrorBudgetRate <= 0) {
-      throw new Error('Invalid SLO target');
+      throw new BadRequestException('Invalid SLO target');
     }
 
     const errorRate1h = metric1h.totalRequests > 0 ? (metric1h.failedRequests / metric1h.totalRequests) : 0;

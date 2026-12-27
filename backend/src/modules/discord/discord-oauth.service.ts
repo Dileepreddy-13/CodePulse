@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  InternalServerErrorException,
   Optional,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -82,7 +83,7 @@ export class DiscordOAuthService {
       return configured.trim();
     }
     if (this.getConfig('NODE_ENV') === 'production') {
-      throw new Error(
+      throw new InternalServerErrorException(
         'DISCORD_OAUTH_STATE_SECRET or JWT_SECRET must be configured in production.',
       );
     }

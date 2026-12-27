@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 
 export interface EncryptedEnvelope {
@@ -50,12 +51,13 @@ export class KmsEncryptionService {
   private readonly masterKeys = new Map<string, MasterKeyMetadata>();
   private primaryKeyId = 'arn:aws:kms:us-east-1:123456789012:key/codepulse-master-2026';
 
-  constructor() {
+  constructor(@Optional() private readonly configService?: ConfigService) {
     this.initializeDefaultMasterKey();
   }
 
   private initializeDefaultMasterKey(): void {
     const rawSecret =
+      this.configService?.get<string>('KMS_MASTER_KEY') ||
       process.env.KMS_MASTER_KEY ||
       'codepulse-enterprise-master-kms-key-secret-seed-32-bytes-long!';
     const derivedKey = crypto.createHash('sha256').update(rawSecret).digest();
@@ -368,7 +370,7 @@ export class KmsEncryptionService {
       const parsed = JSON.parse(jsonStr);
 
       if (!this.isValidEnvelope(parsed)) {
-        throw new Error('Missing required envelope cryptographic fields');
+        throw new BadRequestException('Missing required envelope cryptographic fields');
       }
       return parsed;
     } catch (err: any) {

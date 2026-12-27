@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export interface DagTask<T = any> {
   id: string;
   dependencies: string[];
@@ -27,7 +29,7 @@ export class TaskDagWorkflowExecutorService {
     for (const t of tasks) {
       for (const dep of t.dependencies) {
         if (!adj.has(dep)) {
-          throw new Error(`Unknown dependency task '${dep}' for task '${t.id}'`);
+          throw new BadRequestException(`Unknown dependency task '${dep}' for task '${t.id}'`);
         }
         adj.get(dep)!.push(t.id);
         inDegree.set(t.id, (inDegree.get(t.id) || 0) + 1);
@@ -62,7 +64,7 @@ export class TaskDagWorkflowExecutorService {
   public async executeDag(tasks: DagTask[]): Promise<Map<string, TaskExecutionReport>> {
     const validation = this.validateAcyclic(tasks);
     if (!validation.valid) {
-      throw new Error(`Cycle detected in DAG among tasks: ${validation.cycle?.join(', ')}`);
+      throw new BadRequestException(`Cycle detected in DAG among tasks: ${validation.cycle?.join(', ')}`);
     }
 
     const taskMap = new Map(tasks.map(t => [t.id, t]));

@@ -3,6 +3,7 @@
  * Subsystem: Database Scalability, Integrity & Analytics [DB-DATA-21]
  */
 
+import { BadRequestException } from '@nestjs/common';
 import crypto from 'node:crypto';
 
 export class ColumnLevelEncryptionProviderService {
@@ -25,7 +26,7 @@ export class ColumnLevelEncryptionProviderService {
   public decrypt(cipherPayload: string): string {
     const parts = cipherPayload.split(':');
     if (parts.length !== 3) {
-      throw new Error('Invalid cipher payload format; expected iv:authTag:encryptedData');
+      throw new BadRequestException('Invalid cipher payload format; expected iv:authTag:encryptedData');
     }
 
     const [ivHex, authTagHex, encryptedHex] = parts;

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Send, RefreshCw, AlertTriangle, CheckCircle, Clock, ExternalLink } from "lucide-react";
 
 export interface WebhookDeliveryItem {
@@ -21,6 +21,15 @@ export interface WebhookDeliveryItem {
 export const WebhookDashboardSection: React.FC = () => {
   const [activeTab, setActiveTab] = useState<"subscriptions" | "deliveries" | "dlq">("deliveries");
   const [redeliveringId, setRedeliveringId] = useState<string | null>(null);
+  const redeliverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (redeliverTimerRef.current) {
+        clearTimeout(redeliverTimerRef.current);
+      }
+    };
+  }, []);
 
   // Mock / Default developer telemetry state
   const [deliveries, setDeliveries] = useState<WebhookDeliveryItem[]>([
@@ -66,8 +75,11 @@ export const WebhookDashboardSection: React.FC = () => {
   ]);
 
   const handleRedeliver = (id: string) => {
+    if (redeliverTimerRef.current) {
+      clearTimeout(redeliverTimerRef.current);
+    }
     setRedeliveringId(id);
-    setTimeout(() => {
+    redeliverTimerRef.current = setTimeout(() => {
       setDeliveries((prev) =>
         prev.map((d) =>
           d.id === id
@@ -84,6 +96,7 @@ export const WebhookDashboardSection: React.FC = () => {
         ),
       );
       setRedeliveringId(null);
+      redeliverTimerRef.current = null;
     }, 600);
   };
 
