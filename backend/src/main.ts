@@ -31,7 +31,7 @@ async function bootstrap() {
   app.setGlobalPrefix('api/v1', { exclude: ['metrics'] });
 
   // Security HTTP Headers
-  app.use((_req: any, res: any, next: any) => {
+  app.use((_req: unknown, res: Parameters<typeof applySecurityHeaders>[0], next: () => void) => {
     applySecurityHeaders(res, process.env.NODE_ENV === 'production');
     next();
   });
