@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { DeadlockRetryConfig } from '../../types/db';
 
 export class DeadlockRetryCoordinatorService {
@@ -9,7 +10,7 @@ export class DeadlockRetryCoordinatorService {
     return code === '40P01' || code === '40001' || message.includes('deadlock detected') || message.includes('could not serialize access');
   }
 
-  public calculateBackoff(attempt: number, randomMultiplier: number = Math.random()): number {
+  public calculateBackoff(attempt: number, randomMultiplier: number = randomInt(0, 1_000_000) / 1_000_000): number {
     const base = this.config.initialBackoffMs * Math.pow(2, attempt);
     const clamped = Math.min(base, this.config.maxBackoffMs);
     // Full jitter
