@@ -5,6 +5,7 @@ import {
   BadRequestException,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as zlib from 'zlib';
@@ -153,10 +154,14 @@ export class HsmService {
     @Optional() private readonly prisma?: PrismaService,
     @Optional() customStorageRoot?: string,
     @Optional() customS3Adapter?: IS3GlacierAdapter,
+    @Optional() private readonly configService?: ConfigService,
   ) {
     this.storageRoot =
       customStorageRoot || path.resolve(process.cwd(), 'data', 'hsm');
-    this.s3Bucket = process.env.AWS_S3_HSM_BUCKET || 'codepulse-hsm-archives';
+    this.s3Bucket =
+      this.configService?.get<string>('AWS_S3_HSM_BUCKET') ||
+      process.env.AWS_S3_HSM_BUCKET ||
+      'codepulse-hsm-archives';
 
     if (customS3Adapter) {
       this.s3Adapter = customS3Adapter;
