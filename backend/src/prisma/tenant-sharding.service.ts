@@ -379,7 +379,7 @@ export class TenantShardingService implements OnModuleInit, OnModuleDestroy {
     const validResults: TMap[] = [];
     for (const res of settledResults) {
       if (res !== null) {
-        validResults.push(res as unknown as TMap);
+        validResults.push(res);
       }
     }
 
