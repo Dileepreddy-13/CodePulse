@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 
 export type CircuitState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';
 
@@ -110,7 +111,7 @@ export class AdaptiveCircuitBreakerService {
 
     if (circuit.state === 'HALF_OPEN') {
       // Canary probe failed: double backoff with jitter and revert to OPEN
-      const jitter = Math.random() * 0.3 * circuit.currentResetTimeoutMs;
+      const jitter = (randomInt(0, 1_000_000) / 1_000_000) * 0.3 * circuit.currentResetTimeoutMs;
       circuit.currentResetTimeoutMs = Math.min(
         config.maxResetTimeoutMs,
         circuit.currentResetTimeoutMs * 2 + jitter,
