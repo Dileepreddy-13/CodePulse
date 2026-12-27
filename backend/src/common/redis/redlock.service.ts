@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, randomInt } from 'crypto';
 import { RedisService } from './redis.service';
 
 export interface RedisEvalShaClient {
@@ -280,7 +280,7 @@ export class RedlockService implements OnModuleDestroy {
       }
 
       if (attempt < retryCount) {
-        const jitter = Math.floor(Math.random() * retryJitter);
+        const jitter = retryJitter > 0 ? randomInt(0, retryJitter) : 0;
         await new Promise((r) => setTimeout(r, retryDelay + jitter));
       }
     }
