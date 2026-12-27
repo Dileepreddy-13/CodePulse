@@ -6,7 +6,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createHash } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import Redis from 'ioredis';
 import { RedisKeys } from './redis-keys';
 
@@ -346,7 +346,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     const { limit, windowSec } = options;
     const nowMs = Date.now();
     const redisKey = RedisKeys.rateLimitSlidingWindow(key);
-    const memberId = `${nowMs}-${Math.random().toString(36).substring(2, 7)}`;
+    const memberId = `${nowMs}-${randomBytes(3).toString('hex')}`;
 
     if (this.client && this.isConnected) {
       try {
@@ -666,7 +666,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         pipeline.expire(hllKey, 7200);
 
         for (const r of reactions) {
-          const uniqueMember = `${r.emoji}:${r.userId || 'anon'}:${r.timestamp}:${Math.random().toString(36).slice(2, 6)}`;
+          const uniqueMember = `${r.emoji}:${r.userId || 'anon'}:${r.timestamp}:${randomBytes(2).toString('hex')}`;
           pipeline.zadd(zsetKey, r.timestamp, uniqueMember);
         }
         pipeline.expire(zsetKey, 7200);
@@ -680,7 +680,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     // In-memory fallback
     await this.pfAdd(hllKey, ...userIds);
     for (const r of reactions) {
-      const uniqueMember = `${r.emoji}:${r.userId || 'anon'}:${r.timestamp}:${Math.random().toString(36).slice(2, 6)}`;
+      const uniqueMember = `${r.emoji}:${r.userId || 'anon'}:${r.timestamp}:${randomBytes(2).toString('hex')}`;
       await this.zAdd(zsetKey, r.timestamp, uniqueMember);
     }
   }
