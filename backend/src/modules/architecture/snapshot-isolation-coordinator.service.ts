@@ -1,3 +1,5 @@
+import { NotFoundException } from '@nestjs/common';
+
 export interface SnapshotTx {
   txId: string;
   startTimestamp: number;
@@ -21,7 +23,7 @@ export class SnapshotIsolationCoordinator {
 
   public read(txId: string, rowKey: string): any {
     const tx = this.activeTx.get(txId);
-    if (!tx) throw new Error(`Tx ${txId} not found`);
+    if (!tx) throw new NotFoundException(`Tx ${txId} not found`);
 
     // 1. Read own writes if exists
     if (tx.writes.has(rowKey)) {
@@ -41,13 +43,13 @@ export class SnapshotIsolationCoordinator {
 
   public write(txId: string, rowKey: string, value: any): void {
     const tx = this.activeTx.get(txId);
-    if (!tx) throw new Error(`Tx ${txId} not found`);
+    if (!tx) throw new NotFoundException(`Tx ${txId} not found`);
     tx.writes.set(rowKey, value);
   }
 
   public commit(txId: string): { success: boolean; conflictKey?: string } {
     const tx = this.activeTx.get(txId);
-    if (!tx) throw new Error(`Tx ${txId} not found`);
+    if (!tx) throw new NotFoundException(`Tx ${txId} not found`);
 
     // First-committer-wins validation: check if any written row has been modified after startTimestamp
     for (const rowKey of tx.writes.keys()) {

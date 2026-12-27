@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 
 export interface SessionRevocationAuditEvent {
   eventType: 'GLOBAL_SIGN_OUT';
@@ -43,7 +43,7 @@ export class SessionRevocationService {
     now: Date = new Date(),
   ): Promise<GlobalSignOutResult> {
     if (!userId || !userId.trim()) {
-      throw new Error('Authenticated userId is required for global sign-out');
+      throw new BadRequestException('Authenticated userId is required for global sign-out');
     }
 
     const normalizedUserId = userId.trim();
