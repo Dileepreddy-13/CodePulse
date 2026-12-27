@@ -1,4 +1,5 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -31,7 +32,7 @@ export class EbpfCgroupAccountingService implements OnModuleInit, OnModuleDestro
   private readonly logger = new Logger(EbpfCgroupAccountingService.name);
 
   // cgroup v2 mount root
-  private readonly cgroupV2Root = process.env.CGROUP_V2_ROOT || '/sys/fs/cgroup/codepulse';
+  private readonly cgroupV2Root: string;
   private readonly trackedCgroups = new Map<string, { tenantId: string; orgId: string; executionId: string; path: string }>();
 
   // Ring buffer sample listener callbacks
@@ -42,6 +43,13 @@ export class EbpfCgroupAccountingService implements OnModuleInit, OnModuleDestro
   private totalCpuNanoseconds = BigInt(0);
   private totalDiskReadBytes = BigInt(0);
   private totalDiskWriteBytes = BigInt(0);
+
+  constructor(@Optional() private readonly configService?: ConfigService) {
+    this.cgroupV2Root =
+      this.configService?.get<string>('CGROUP_V2_ROOT') ||
+      process.env.CGROUP_V2_ROOT ||
+      '/sys/fs/cgroup/codepulse';
+  }
 
   // Periodic polling timer for cgroup v2 accounting
   private pollInterval: NodeJS.Timeout | null = null;
