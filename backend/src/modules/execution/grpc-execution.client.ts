@@ -398,7 +398,9 @@ export class GrpcExecutionClient implements OnModuleInit, OnModuleDestroy {
           end: () => {
             try {
               call.end();
-            } catch {}
+            } catch (err) {
+              this.logger.debug(`gRPC bidi stream end skipped: ${err instanceof Error ? err.message : String(err)}`);
+            }
             if (!receivedData) {
               receivedData = true;
               this.emitSimulatedBidiStatus(onStatus);
@@ -603,7 +605,9 @@ export class GrpcExecutionClient implements OnModuleInit, OnModuleDestroy {
           if (typeof client.close === 'function') {
             client.close();
           }
-        } catch {}
+        } catch (err) {
+          this.logger.debug(`gRPC client close skipped: ${err instanceof Error ? err.message : String(err)}`);
+        }
       }
       node.clientPool.length = 0;
     }
