@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 
 export interface DeveloperSnapshot {
@@ -25,9 +26,14 @@ export interface VerifiedCredential {
 
 @Injectable()
 export class CredentialsService {
-  private readonly secretKey =
-    process.env.CREDENTIAL_SIGNING_KEY ||
-    'codepulse-verifiable-credentials-secret-2026';
+  private readonly secretKey: string;
+
+  constructor(@Optional() private readonly configService?: ConfigService) {
+    this.secretKey =
+      this.configService?.get<string>('CREDENTIAL_SIGNING_KEY') ||
+      process.env.CREDENTIAL_SIGNING_KEY ||
+      'codepulse-verifiable-credentials-secret-2026';
+  }
 
   /**
    * Generates a tamper-proof cryptographic developer CV with SHA-256 HMAC signature
