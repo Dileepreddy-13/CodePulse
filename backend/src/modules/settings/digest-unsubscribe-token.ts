@@ -33,7 +33,9 @@ export function resolveDigestUnsubscribeSecret(
     return configured.trim();
   }
 
-  if (process.env.NODE_ENV === 'production') {
+  const nodeEnv =
+    configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+  if (nodeEnv === 'production') {
     throw new Error(
       'DIGEST_UNSUBSCRIBE_SECRET or JWT_SECRET must be configured in production.',
     );
