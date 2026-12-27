@@ -3,6 +3,8 @@
  * Subsystem: Advanced System Performance & Scalability [PERF-SCALE-42]
  */
 
+import { randomInt } from 'node:crypto';
+
 export class ShardedAtomicCounterService {
   private shardsCount: number;
   private shards: Map<string, number[]>;
@@ -31,7 +33,7 @@ export class ShardedAtomicCounterService {
 
     const idx = workerId !== undefined 
       ? this.hashIndex(workerId)
-      : Math.floor(Math.random() * this.shardsCount);
+      : randomInt(0, this.shardsCount);
 
     slots[idx] += delta;
   }
