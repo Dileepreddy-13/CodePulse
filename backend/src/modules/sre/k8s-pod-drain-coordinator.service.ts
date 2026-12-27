@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 
 export type PodDrainPhase = 'HEALTHY' | 'DRAIN_REQUESTED' | 'CHECKPOINTING' | 'SAFE_TO_TERMINATE';
 
@@ -10,7 +10,7 @@ export class K8sPodDrainCoordinatorService {
 
   public registerMatch(matchId: string): void {
     if (this.phase !== 'HEALTHY') {
-      throw new Error(`Cannot accept match ${matchId} while pod is draining`);
+      throw new ServiceUnavailableException(`Cannot accept match ${matchId} while pod is draining`);
     }
     this.activeMatches.add(matchId);
   }
