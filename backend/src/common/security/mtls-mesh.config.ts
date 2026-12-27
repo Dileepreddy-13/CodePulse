@@ -41,15 +41,17 @@ export class MtlsMeshConfig {
         rejectUnauthorized: true,
         minVersion: 'TLSv1.3',
       };
-    } catch (err: any) {
-      this.logger.error(`Failed to configure mTLS mesh: ${err?.message}`);
+    } catch (err: unknown) {
+      this.logger.error(`Failed to configure mTLS mesh: ${err instanceof Error ? err.message : String(err)}`);
       return null;
     }
   }
 
-  public static validatePeerCertificate(cert: any, allowedCnPattern: RegExp = /^runner-worker-.*\.codepulse\.internal$/): boolean {
-    if (!cert || !cert.subject) return false;
-    const cn = cert.subject.CN;
-    return allowedCnPattern.test(cn);
+  public static validatePeerCertificate(
+    cert: { subject?: { CN?: string } } | null | undefined,
+    allowedCnPattern: RegExp = /^runner-worker-.*\.codepulse\.internal$/,
+  ): boolean {
+    if (!cert || !cert.subject || typeof cert.subject.CN !== 'string') return false;
+    return allowedCnPattern.test(cert.subject.CN);
   }
 }
