@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 export interface ChaosConfig {
   latencyMs?: number;
   errorRatePercent?: number;
@@ -41,7 +43,7 @@ export class ChaosEngineeringControllerService {
     }
 
     // Error rate simulation
-    if (this.config.errorRatePercent && Math.random() * 100 < this.config.errorRatePercent) {
+    if (this.config.errorRatePercent && randomInt(0, 100) < this.config.errorRatePercent) {
       throw new Error(`[CHAOS_INJECTION] Simulated catastrophic failure in ${serviceName}`);
     }
 
