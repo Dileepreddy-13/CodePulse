@@ -115,7 +115,7 @@ export class OpenTelemetryTracerManager {
     const grpcEndpoint = process.env.OTEL_EXPORTER_OTLP_GRPC_ENDPOINT || process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
     const httpEndpoint = process.env.OTEL_EXPORTER_OTLP_HTTP_ENDPOINT || 'http://localhost:4318/v1/traces';
 
-    let traceExporter: any;
+    let traceExporter: OTLPGrpcTraceExporter | OTLPHttpTraceExporter;
     try {
       if (grpcEndpoint && !grpcEndpoint.includes('4318')) {
         traceExporter = new OTLPGrpcTraceExporter({
@@ -266,12 +266,13 @@ export class OpenTelemetryTracerManager {
         const result = await fn(span);
         span.setStatus({ code: SpanStatusCode.OK });
         return result;
-      } catch (error: any) {
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
         span.setStatus({
           code: SpanStatusCode.ERROR,
-          message: error?.message || 'Span execution error',
+          message: message || 'Span execution error',
         });
-        span.recordException(error);
+        span.recordException(error instanceof Error ? error : new Error(message));
         throw error;
       } finally {
         span.end();
