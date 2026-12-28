@@ -286,7 +286,16 @@ export class BruteForceService {
               <p>If you did not initiate these login attempts, please change your credentials immediately.</p>
             `,
           }),
-        }).catch((err) => {
+          signal: AbortSignal.timeout(5000),
+        })
+          .then((res) => {
+            if (!res.ok) {
+              this.logger.debug(
+                `Resend API returned status ${res.status} ${res.statusText}`,
+              );
+            }
+          })
+          .catch((err) => {
           this.logger.debug(`Resend API dispatch notice: ${err?.message}`);
         });
       } catch (err: any) {
