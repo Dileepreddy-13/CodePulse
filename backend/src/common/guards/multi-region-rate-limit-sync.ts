@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export interface RegionCounterState {
   regionId: string;
   counters: Record<string, number>;
@@ -7,7 +9,9 @@ export class MultiRegionRateLimitSync {
   private readonly states = new Map<string, Map<string, number>>();
 
   increment(regionId: string, key: string, amount = 1): number {
-    if (amount < 0) throw new Error('amount must be non-negative');
+    if (amount < 0) {
+      throw new BadRequestException('amount must be non-negative');
+    }
     const bucket = this.getOrCreate(regionId);
     const next = (bucket.get(key) ?? 0) + amount;
     bucket.set(key, next);
