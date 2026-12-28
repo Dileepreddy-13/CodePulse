@@ -163,7 +163,10 @@ export class DuckDbWasmService {
       this.commitHashes.clear();
     }
 
-    const existing = (this.tables.get('commits') as unknown as RepositoryCommitRecord[]) ?? [];
+    const rawExisting: unknown = this.tables.get('commits');
+    const existing = Array.isArray(rawExisting)
+      ? (rawExisting as RepositoryCommitRecord[])
+      : [];
     let inserted = 0;
 
     for (let i = 0; i < records.length; i += Math.max(1, batchSize)) {
@@ -181,7 +184,8 @@ export class DuckDbWasmService {
       }
     }
 
-    this.tables.set('commits', existing as unknown as QueryRow[]);
+    const rows: QueryRow[] = existing.map((rec) => ({ ...rec }));
+    this.tables.set('commits', rows);
     return inserted;
   }
 
@@ -283,7 +287,10 @@ export class DuckDbWasmService {
 
   private parseAndRunQuery(sql: string): QueryRow[] {
     const lower = sql.toLowerCase();
-    const commits = (this.tables.get('commits') as unknown as RepositoryCommitRecord[]) ?? [];
+    const rawCommits: unknown = this.tables.get('commits');
+    const commits = Array.isArray(rawCommits)
+      ? (rawCommits as RepositoryCommitRecord[])
+      : [];
 
     // 1. Commits by hour
     if (lower.includes('group by hour_of_day') || lower.includes('by hour')) {
@@ -344,7 +351,7 @@ export class DuckDbWasmService {
     }
 
     // Default select from commits limit 20
-    return (commits as unknown as QueryRow[]).slice(0, 20);
+    return commits.slice(0, 20).map((rec) => ({ ...rec }));
   }
 
   private inferColumns(rows: QueryRow[]): QueryColumnMeta[] {
