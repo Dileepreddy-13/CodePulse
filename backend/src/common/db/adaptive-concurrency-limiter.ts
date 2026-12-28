@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export interface AdaptiveLimiterOptions {
   initialLimit?: number;
   minLimit?: number;
@@ -41,10 +43,12 @@ export class AdaptiveConcurrencyLimiter {
     this.smoothingFactor = options.smoothingFactor ?? 0.2;
 
     if (this.minLimit < 1 || this.maxLimit < this.minLimit) {
-      throw new Error('Invalid minLimit/maxLimit bounds');
+      throw new BadRequestException('Invalid minLimit/maxLimit bounds');
     }
     if (this.limit < this.minLimit || this.limit > this.maxLimit) {
-      throw new Error('initialLimit must be within [minLimit, maxLimit]');
+      throw new BadRequestException(
+        'initialLimit must be within [minLimit, maxLimit]',
+      );
     }
   }
 
