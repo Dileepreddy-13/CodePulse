@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 
 export interface RedactionResult {
@@ -20,8 +21,11 @@ export class PiiRedactorService {
   private readonly salt: string;
   private readonly patterns: SensitivePattern[];
 
-  constructor() {
-    this.salt = process.env.PII_REDACTION_SALT || 'codepulse-static-secret-salt-2026';
+  constructor(@Optional() private readonly configService?: ConfigService) {
+    this.salt =
+      this.configService?.get<string>('PII_REDACTION_SALT') ||
+      process.env.PII_REDACTION_SALT ||
+      'codepulse-static-secret-salt-2026';
 
     // DFA / Regex patterns compiled with 'g' and case flags
     this.patterns = [
