@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { RedisService } from '../../common/redis/redis.service';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -49,6 +50,7 @@ export class BruteForceService {
   constructor(
     private readonly redisService: RedisService,
     @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly configService?: ConfigService,
   ) {}
 
   /**
@@ -264,7 +266,9 @@ export class BruteForceService {
     );
 
     // If Resend API Key is configured in environment, attempt external transmission
-    const resendApiKey = process.env.RESEND_API_KEY;
+    const resendApiKey =
+      this.configService?.get<string>('RESEND_API_KEY') ||
+      process.env.RESEND_API_KEY;
     if (resendApiKey && !resendApiKey.includes('mock')) {
       try {
         // Asynchronous non-blocking dispatch
