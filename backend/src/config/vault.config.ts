@@ -20,22 +20,31 @@ export interface VaultConfig {
   localEncryptionKey: string; // AES-256 key for fallback encrypted secrets
 }
 
+export interface VaultConfigLookup {
+  get<T = string>(key: string): T | undefined;
+}
+
 export function resolveLocalEncryptionKey(
-  rawKey: string | undefined = process.env.VAULT_LOCAL_ENCRYPTION_KEY,
+  rawKey?: string,
+  configLookup?: VaultConfigLookup,
 ): string {
-  if (!rawKey) {
+  const resolvedKey =
+    rawKey ??
+    configLookup?.get<string>('VAULT_LOCAL_ENCRYPTION_KEY') ??
+    process.env.VAULT_LOCAL_ENCRYPTION_KEY;
+  if (!resolvedKey) {
     throw new Error(
       'VAULT_LOCAL_ENCRYPTION_KEY must be configured; fallback encryption keys are disabled.',
     );
   }
 
-  if (Buffer.byteLength(rawKey, 'utf8') !== 32) {
+  if (Buffer.byteLength(resolvedKey, 'utf8') !== 32) {
     throw new Error(
       'VAULT_LOCAL_ENCRYPTION_KEY must be exactly 32 bytes for AES-256 encryption.',
     );
   }
 
-  return rawKey;
+  return resolvedKey;
 }
 
 export function createVaultConfig(
@@ -133,11 +142,18 @@ export function mergeVaultConfig(
  * Resolves the initial JWT signing key from JWT_SECRET, failing closed outside
  * test environments and using an ephemeral per-instance CSPRNG key in tests.
  */
-export function resolveInitialJwtKey(serviceName: string): string {
-  if (process.env.JWT_SECRET) {
-    return process.env.JWT_SECRET;
+export function resolveInitialJwtKey(
+  serviceName: string,
+  configLookup?: VaultConfigLookup,
+): string {
+  const jwtSecret =
+    configLookup?.get<string>('JWT_SECRET') ?? process.env.JWT_SECRET;
+  if (jwtSecret) {
+    return jwtSecret;
   }
-  if (process.env.NODE_ENV === 'test') {
+  const nodeEnv =
+    configLookup?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+  if (nodeEnv === 'test') {
     return crypto.randomBytes(32).toString('hex');
   }
   throw new Error(
