@@ -88,7 +88,16 @@ export default function NeuralCommentaryBooth({
 
                 for (const line of lines) {
                     if (!line.trim()) continue;
-                    const chunk = JSON.parse(line) as CommentaryStreamChunk;
+                    let chunk: CommentaryStreamChunk;
+                    try {
+                        const parsed: unknown = JSON.parse(line);
+                        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                            continue;
+                        }
+                        chunk = parsed as CommentaryStreamChunk;
+                    } catch {
+                        continue;
+                    }
                     setActiveChunk(chunk);
                     audioEngineRef.current?.speakChunk(chunk);
 
