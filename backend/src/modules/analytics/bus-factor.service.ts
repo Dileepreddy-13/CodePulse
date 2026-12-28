@@ -120,12 +120,12 @@ export class BusFactorService {
           summaries = [];
         else throw error;
       }
-      if (!Array.isArray(summaries)) throw new Error('Invalid commit list');
+      if (!Array.isArray(summaries)) throw new BadGatewayException('Invalid commit list');
       const seen = new Set<string>();
       // Reverse GitHub's newest-first response to replay file creation/renames/deletion.
       for (const summary of summaries.slice(0, LIMIT).reverse()) {
         if (!/^[0-9a-f]{40}$/i.test(summary.sha))
-          throw new Error('Invalid commit id');
+          throw new BadGatewayException('Invalid commit id');
         if (seen.has(summary.sha)) continue;
         seen.add(summary.sha);
         const response = await axios.get<CommitDetail>(
@@ -134,7 +134,7 @@ export class BusFactorService {
         );
         const detail = response.data;
         if (!Array.isArray(detail.files) || !Array.isArray(detail.parents))
-          throw new Error('Incomplete commit');
+          throw new BadGatewayException('Incomplete commit');
         // GitHub paginates files at 300. Report incomplete evidence explicitly.
         if (
           response.headers?.link?.includes('rel="next"') ||
@@ -160,7 +160,7 @@ export class BusFactorService {
               typeof f.filename !== 'string' || typeof f.status !== 'string',
           )
         )
-          throw new Error('Invalid file trace');
+          throw new BadGatewayException('Invalid file trace');
         commits.push({
           sha: summary.sha,
           author: identity,
