@@ -96,22 +96,30 @@ export function useOfflineSync(options: UseOfflineSyncOptions = {}): UseOfflineS
             await offlineCache.updateMutationStatus(mutation.id, 'SYNCING');
 
             // POST submission to server with Idempotency Key header
-            const res = await fetch(apiEndpoint, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'Idempotency-Key': mutation.id,
-                'X-Client-Timestamp': String(mutation.payload.clientTimestamp),
-              },
-              body: JSON.stringify({
-                idempotencyKey: mutation.id,
-                problemId: mutation.payload.problemId,
-                battleId: mutation.payload.battleId,
-                code: mutation.payload.code,
-                language: mutation.payload.language,
-                clientTimestamp: mutation.payload.clientTimestamp,
-              }),
-            });
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 10_000);
+            let res: Response;
+            try {
+              res = await fetch(apiEndpoint, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Idempotency-Key': mutation.id,
+                  'X-Client-Timestamp': String(mutation.payload.clientTimestamp),
+                },
+                body: JSON.stringify({
+                  idempotencyKey: mutation.id,
+                  problemId: mutation.payload.problemId,
+                  battleId: mutation.payload.battleId,
+                  code: mutation.payload.code,
+                  language: mutation.payload.language,
+                  clientTimestamp: mutation.payload.clientTimestamp,
+                }),
+                signal: controller.signal,
+              });
+            } finally {
+              clearTimeout(timer);
+            }
 
             if (!res.ok) {
               const message = `Server returned HTTP ${res.status}`;
