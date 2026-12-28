@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 
 export interface PowDifficultyOptions {
@@ -22,7 +23,7 @@ export class AdaptivePowDifficultyScaler {
 
   computeDifficulty(abuseScore: number): number {
     if (!Number.isFinite(abuseScore) || abuseScore < 0) {
-      throw new Error('abuseScore must be a non-negative finite number');
+      throw new BadRequestException('abuseScore must be a non-negative finite number');
     }
 
     if (abuseScore < this.abuseThreshold) {
