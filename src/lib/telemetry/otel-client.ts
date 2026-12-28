@@ -205,10 +205,13 @@ export class OtelBrowserClient {
     headers.set('traceparent', traceparent);
     headers.set('x-trace-id', span.traceId);
 
+    const controller = init.signal ? null : new AbortController();
+    const timer = controller ? setTimeout(() => controller.abort(), 10_000) : null;
     try {
       const response = await fetch(input, {
         ...init,
         headers,
+        signal: init.signal ?? controller?.signal,
       });
 
       span.attributes['http.status_code'] = response.status;
@@ -217,6 +220,8 @@ export class OtelBrowserClient {
     } catch (err) {
       this.endSpan(span, 'ERROR', err instanceof Error ? err.message : String(err));
       throw err;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 
