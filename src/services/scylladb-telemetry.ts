@@ -103,7 +103,7 @@ export class ScyllaDbTelemetryClient {
     }
 
     try {
-      const res = await fetch(`${this.baseUrl}/keystrokes/batch`, {
+      const res = await this.fetchWithTimeout(`${this.baseUrl}/keystrokes/batch`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -146,7 +146,7 @@ export class ScyllaDbTelemetryClient {
       url += `?limit=${limit}`;
     }
 
-    const res = await fetch(url);
+    const res = await this.fetchWithTimeout(url);
     if (!res.ok) {
       throw new Error(`Failed to fetch timeline: HTTP ${res.status}`);
     }
@@ -154,11 +154,25 @@ export class ScyllaDbTelemetryClient {
   }
 
   public async getStats(): Promise<ScyllaEngineStats> {
-    const res = await fetch(`${this.baseUrl}/stats`);
+    const res = await this.fetchWithTimeout(`${this.baseUrl}/stats`);
     if (!res.ok) {
       throw new Error(`Failed to fetch telemetry stats: HTTP ${res.status}`);
     }
     return res.json();
+  }
+
+  private async fetchWithTimeout(
+    input: string,
+    init: RequestInit = {},
+    timeoutMs = 10_000,
+  ): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(input, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   public getBufferSize(): number {
