@@ -4,6 +4,7 @@ import {
   OnApplicationShutdown,
   OnModuleInit,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CloudEvent, CloudEventsProvider, CreateCloudEventOptions } from './cloudevents.provider';
@@ -142,7 +143,9 @@ export class NatsJetStreamService implements OnModuleInit, OnApplicationShutdown
     streamName = 'BATTLES',
   ): Promise<PublishAck> {
     if (this.isDraining) {
-      throw new Error('Service is shutting down; new JetStream publishes rejected.');
+      throw new ServiceUnavailableException(
+        'Service is shutting down; new JetStream publishes rejected.',
+      );
     }
 
     const event: CloudEvent<T> = this.cloudEvents.validateEvent(eventOrOptions)
