@@ -4,6 +4,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomBytes } from 'crypto';
@@ -174,7 +175,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     ...args: Array<string | number>
   ): Promise<unknown> {
     if (!this.client) {
-      throw new Error('Redis client is not initialized');
+      throw new ServiceUnavailableException('Redis client is not initialized');
     }
 
     let sha = this.luaShaCache.get(script);
