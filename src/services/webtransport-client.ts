@@ -41,9 +41,11 @@ export class WebTransportClient {
   }
 
   public async connect(): Promise<boolean> {
+    const rawWtCtor: unknown =
+      typeof window !== 'undefined' ? Reflect.get(window, 'WebTransport') : undefined;
     const wtCtor =
-      typeof window !== 'undefined'
-        ? (window as unknown as { WebTransport?: WebTransportConstructor }).WebTransport
+      typeof rawWtCtor === 'function'
+        ? (rawWtCtor as WebTransportConstructor)
         : undefined;
 
     if (wtCtor) {
