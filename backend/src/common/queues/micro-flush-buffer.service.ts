@@ -1,3 +1,5 @@
+import { ServiceUnavailableException } from '@nestjs/common';
+
 export interface MicroFlushBufferOptions<T> {
   maxBufferSize?: number;
   flushIntervalMs?: number;
@@ -61,7 +63,9 @@ export class MicroFlushBufferService<T = any> {
 
   public async enqueue(item: T | T[]): Promise<void> {
     if (this.isDrained) {
-      throw new Error('MicroFlushBufferService has been drained and is no longer accepting items.');
+      throw new ServiceUnavailableException(
+        'MicroFlushBufferService has been drained and is no longer accepting items.',
+      );
     }
 
     if (Array.isArray(item)) {

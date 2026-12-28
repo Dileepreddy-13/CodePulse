@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   ArenaMarkerMessage,
   ChandyLamportConfig,
@@ -26,8 +27,15 @@ export class ChandyLamportService implements OnModuleDestroy {
   private totalPacketsCaptured = 0;
   private totalDurationMs = 0;
 
-  constructor(@Optional() config?: ChandyLamportConfig) {
-    this.localPodId = config?.localPodId ?? process.env.POD_NAME ?? 'arena-pod-1';
+  constructor(
+    @Optional() config?: ChandyLamportConfig,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
+    this.localPodId =
+      config?.localPodId ??
+      this.configService?.get<string>('POD_NAME') ??
+      process.env.POD_NAME ??
+      'arena-pod-1';
     this.peerPodIds = config?.peerPodIds ?? ['arena-pod-2', 'arena-pod-3'];
     this.snapshotTimeoutMs = config?.snapshotTimeoutMs ?? 5000;
 

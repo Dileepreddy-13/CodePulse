@@ -175,16 +175,23 @@ async function executeNeo4jCypher(
         const endpoint = `${httpBase.replace(/\/$/, '')}/db/neo4j/tx/commit`;
         const authToken = Buffer.from(`${user}:${password}`).toString('base64');
 
-        const response = await fetch(endpoint, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Basic ${authToken}`,
-            },
-            body: JSON.stringify({ statements }),
-        });
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 10_000);
+        try {
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Basic ${authToken}`,
+                },
+                body: JSON.stringify({ statements }),
+                signal: controller.signal,
+            });
 
-        return response.ok;
+            return response.ok;
+        } finally {
+            clearTimeout(timer);
+        }
     } catch {
         return false;
     }

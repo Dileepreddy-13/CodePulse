@@ -1,3 +1,4 @@
+import { HttpException, HttpStatus } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
 export interface CspViolationReport {
@@ -66,7 +67,10 @@ export class CspViolationReporterService {
     const existing = this.reports.get(key);
     if (recent.length >= this.maxReportsPerWindow) {
       if (existing) return existing;
-      throw new Error('CSP violation report rate limit exceeded');
+      throw new HttpException(
+        'CSP violation report rate limit exceeded',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
     recent.push(now);
     this.ingestTimestamps.set(rateKey, recent);

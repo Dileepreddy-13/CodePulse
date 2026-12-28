@@ -231,12 +231,28 @@ export class YjsBattleSyncDocument {
    * Compact binary decoding.
    */
   public decodeUpdateBinary(bytes: Uint8Array): CrdtUpdateBatch {
-    const raw = JSON.parse(new TextDecoder().decode(bytes));
+    let raw: unknown;
+    try {
+      raw = JSON.parse(new TextDecoder().decode(bytes));
+    } catch {
+      return { clientId: '', clock: 0, vector: {}, ops: [] };
+    }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return { clientId: '', clock: 0, vector: {}, ops: [] };
+    }
+    const payload = raw as {
+      c?: string;
+      k?: number;
+      o?: Array<[number, string, string, string]>;
+    };
+    const clientId = typeof payload.c === 'string' ? payload.c : '';
+    const clock = typeof payload.k === 'number' ? payload.k : 0;
+    const opsList = Array.isArray(payload.o) ? payload.o : [];
     return {
-      clientId: raw.c,
-      clock: raw.k,
-      vector: { [raw.c]: raw.k },
-      ops: raw.o.map((o: [number, string, string, string]) => ({
+      clientId,
+      clock,
+      vector: clientId ? { [clientId]: clock } : {},
+      ops: opsList.map((o) => ({
         type: o[0] === 1 ? 'insert' : 'delete',
         id: o[1],
         char: o[2] || undefined,

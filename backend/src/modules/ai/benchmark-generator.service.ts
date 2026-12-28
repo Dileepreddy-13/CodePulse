@@ -389,10 +389,18 @@ export class BenchmarkGeneratorService {
         });
 
         if (record) {
+          const criteria: unknown = record.rejectionCriteria;
+          const payload: unknown = record.testDataPayload;
           return {
             challengeId: record.challengeId,
-            constraints: record.rejectionCriteria as unknown as AlgorithmConstraint,
-            testCases: record.testDataPayload as unknown as AdversarialBenchmarkCase[],
+            constraints: (
+              criteria && typeof criteria === 'object' && !Array.isArray(criteria)
+                ? criteria
+                : {}
+            ) as AlgorithmConstraint,
+            testCases: (
+              Array.isArray(payload) ? payload : []
+            ) as AdversarialBenchmarkCase[],
             totalCases: record.syntheticCasesCount,
             optimalComplexity: record.optimalComplexity,
             verified: record.verified,

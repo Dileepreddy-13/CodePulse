@@ -306,8 +306,10 @@ export class AttestationValidatorService
         10,
       );
 
+    const nodeEnv =
+      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
     this.disableRedis =
-      options?.disableRedis ?? process.env.NODE_ENV === 'test';
+      options?.disableRedis ?? nodeEnv === 'test';
   }
 
   onModuleInit(): void {
@@ -349,7 +351,19 @@ export class AttestationValidatorService
       client
         .connect()
         .then(async () => {
-          this.redisClient = client as unknown as MdsRedisLike;
+          this.redisClient = {
+            get status() {
+              return client.status;
+            },
+            get: (key: string) => client.get(key),
+            set: (
+              key: string,
+              value: string,
+              expiryMode: 'EX',
+              ttlSeconds: number,
+            ) => client.set(key, value, expiryMode, ttlSeconds),
+            disconnect: () => client.disconnect(),
+          };
           await this.loadMdsFromCacheOrRemote(false);
         })
         .catch(() => {

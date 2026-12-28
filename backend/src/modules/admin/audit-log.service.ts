@@ -222,13 +222,18 @@ export class AuditLogService {
   /**
    * Recursively masks sensitive fields such as passwords and secret tokens.
    */
-  private maskSensitiveFields(obj: unknown): unknown {
+  private maskSensitiveFields(obj: unknown, seen: WeakSet<object> = new WeakSet()): unknown {
     if (!obj || typeof obj !== 'object') {
       return obj;
     }
 
+    if (seen.has(obj)) {
+      return '[CIRCULAR]';
+    }
+    seen.add(obj);
+
     if (Array.isArray(obj)) {
-      return obj.map((item) => this.maskSensitiveFields(item));
+      return obj.map((item) => this.maskSensitiveFields(item, seen));
     }
 
     const masked: Record<string, unknown> = {};
@@ -237,11 +242,16 @@ export class AuditLogService {
       if (
         this.SENSITIVE_KEYS.has(lower) ||
         lower.includes('password') ||
-        lower.includes('secret')
+        lower.includes('secret') ||
+        lower.includes('token') ||
+        lower.includes('apikey') ||
+        lower.includes('api_key') ||
+        lower.includes('privatekey') ||
+        lower.includes('private_key')
       ) {
         masked[key] = '[REDACTED]';
       } else if (typeof value === 'object' && value !== null) {
-        masked[key] = this.maskSensitiveFields(value);
+        masked[key] = this.maskSensitiveFields(value, seen);
       } else {
         masked[key] = value;
       }

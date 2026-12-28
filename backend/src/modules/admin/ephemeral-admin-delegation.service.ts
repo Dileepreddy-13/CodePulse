@@ -1,4 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 
 export interface RolePermit {
   permitId: string;
@@ -14,23 +19,23 @@ export class EphemeralAdminDelegationService {
 
   public grantEphemeralPermit(permitId: string, granteeId: string, role: string, ttlMs: number): RolePermit {
     if (typeof permitId !== 'string' || permitId.trim().length === 0) {
-      throw new Error('permitId must be a non-empty string');
+      throw new BadRequestException('permitId must be a non-empty string');
     }
     if (typeof granteeId !== 'string' || granteeId.trim().length === 0) {
-      throw new Error('granteeId must be a non-empty string');
+      throw new BadRequestException('granteeId must be a non-empty string');
     }
     if (typeof role !== 'string' || role.trim().length === 0) {
-      throw new Error('role must be a non-empty string');
+      throw new BadRequestException('role must be a non-empty string');
     }
     if (!Number.isFinite(ttlMs) || ttlMs <= 0) {
-      throw new Error('ttlMs must be a positive finite number');
+      throw new BadRequestException('ttlMs must be a positive finite number');
     }
 
     const now = Date.now();
     const existing = this.permits.get(permitId);
     if (existing) {
       if (existing.expiresAt > now) {
-        throw new Error(`Permit '${permitId}' is already active`);
+        throw new ConflictException(`Permit '${permitId}' is already active`);
       }
       this.permits.delete(permitId);
     }

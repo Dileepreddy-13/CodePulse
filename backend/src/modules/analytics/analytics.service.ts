@@ -81,7 +81,14 @@ export class AnalyticsService {
   ) {}
 
   private get db(): AnalyticsPrismaAdapter {
-    return this.prisma as unknown as AnalyticsPrismaAdapter;
+    const repository: unknown = Reflect.get(this.prisma, 'repository');
+    const user: unknown = Reflect.get(this.prisma, 'user');
+    const battle: unknown = Reflect.get(this.prisma, 'battle');
+    return {
+      repository: repository as AnalyticsPrismaAdapter['repository'],
+      user: user as AnalyticsPrismaAdapter['user'],
+      battle: battle as AnalyticsPrismaAdapter['battle'],
+    };
   }
 
   async getRepositoryCommitPunchcard(userId: string, repositoryId: string, timezone = 'UTC') {

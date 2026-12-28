@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RedisService } from '../../common/redis/redis.service';
@@ -38,8 +39,12 @@ export class GdprShredderService {
   constructor(
     @Optional() private readonly prisma?: PrismaService,
     @Optional() private readonly redis?: RedisService,
+    @Optional() private readonly configService?: ConfigService,
   ) {
-    this.hmacSecret = process.env.GDPR_HMAC_SECRET || 'codepulse-gdpr-shredder-secret-2026';
+    this.hmacSecret =
+      this.configService?.get<string>('GDPR_HMAC_SECRET') ||
+      process.env.GDPR_HMAC_SECRET ||
+      'codepulse-gdpr-shredder-secret-2026';
   }
 
   /**

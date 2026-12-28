@@ -1,3 +1,5 @@
+import { Optional, ServiceUnavailableException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { randomInt } from 'node:crypto';
 
 export interface ChaosConfig {
@@ -16,8 +18,16 @@ export class ChaosEngineeringControllerService {
   private config: ChaosConfig = {};
   private readonly isProduction: boolean;
 
-  constructor(env: string = process.env.NODE_ENV || 'development') {
-    this.isProduction = env === 'production';
+  constructor(
+    @Optional() env?: string,
+    @Optional() configService?: ConfigService,
+  ) {
+    const resolvedEnv =
+      env ??
+      configService?.get<string>('NODE_ENV') ??
+      process.env.NODE_ENV ??
+      'development';
+    this.isProduction = resolvedEnv === 'production';
   }
 
   startChaos(config: ChaosConfig): { success: boolean; message: string } {
@@ -44,7 +54,9 @@ export class ChaosEngineeringControllerService {
 
     // Error rate simulation
     if (this.config.errorRatePercent && randomInt(0, 100) < this.config.errorRatePercent) {
-      throw new Error(`[CHAOS_INJECTION] Simulated catastrophic failure in ${serviceName}`);
+      throw new ServiceUnavailableException(
+        `[CHAOS_INJECTION] Simulated catastrophic failure in ${serviceName}`,
+      );
     }
 
     // Latency simulation
