@@ -72,7 +72,14 @@ export class WebTransportClient {
         if (done) break;
         if (value && this.onDatagramReceived) {
           const text = new TextDecoder().decode(value);
-          this.onDatagramReceived(JSON.parse(text) as DatagramPacket);
+          try {
+            const parsed: unknown = JSON.parse(text);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              this.onDatagramReceived(parsed as DatagramPacket);
+            }
+          } catch {
+            // Ignore malformed datagram JSON frames
+          }
         }
       }
     } catch (err: unknown) {
