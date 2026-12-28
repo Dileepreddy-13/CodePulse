@@ -13,8 +13,10 @@ import {
   ExecutionContext,
   Injectable,
   Logger,
+  Optional,
   UseGuards,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { randomBytes, randomUUID } from 'node:crypto';
 import * as jwt from 'jsonwebtoken';
 import { Server, Socket } from 'socket.io';
@@ -42,11 +44,15 @@ interface AuthenticatedSocketData {
   };
 }
 
-function resolveWsJwtSecret(): string | null {
-  if (process.env.JWT_SECRET) {
-    return process.env.JWT_SECRET;
+function resolveWsJwtSecret(configService?: ConfigService): string | null {
+  const configured =
+    configService?.get<string>('JWT_SECRET') || process.env.JWT_SECRET;
+  if (configured) {
+    return configured;
   }
-  if (process.env.NODE_ENV === 'production') {
+  const nodeEnv =
+    configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+  if (nodeEnv === 'production') {
     return null;
   }
   return 'dev-fallback-secret-codepulse-key-management-32b';
@@ -68,9 +74,10 @@ function extractSocketToken(client: Socket): string | null {
 
 function verifySocketJwt(
   client: Socket,
+  configService?: ConfigService,
 ): { sub: string; username?: string } | null {
   const token = extractSocketToken(client);
-  const secret = resolveWsJwtSecret();
+  const secret = resolveWsJwtSecret(configService);
   if (!token || !secret) {
     return null;
   }
@@ -95,13 +102,15 @@ function verifySocketJwt(
 
 @Injectable()
 export class PtyWsJwtGuard implements CanActivate {
+  constructor(@Optional() private readonly configService?: ConfigService) {}
+
   canActivate(context: ExecutionContext): boolean {
     const client = context.switchToWs().getClient<Socket>();
     const data = client.data as AuthenticatedSocketData | undefined;
     if (data?.user?.sub) {
       return true;
     }
-    const verified = verifySocketJwt(client);
+    const verified = verifySocketJwt(client, this.configService);
     if (!verified) {
       throw new WsException('Unauthorized PTY socket connection');
     }
