@@ -257,13 +257,26 @@ export class TokenRotationService {
   private syncFamilyToRedis(family: StoredTokenFamily): void {
     if (this.redis) {
       try {
-        const client = (this.redis as unknown as { getClient?: () => { setex?: (k: string, s: number, v: string) => Promise<unknown> } }).getClient?.();
-        if (client?.setex) {
+        const getClient: unknown = Reflect.get(this.redis, 'getClient');
+        const rawClient: unknown =
+          typeof getClient === 'function' ? getClient.call(this.redis) : undefined;
+        const setex: unknown =
+          rawClient && typeof rawClient === 'object'
+            ? Reflect.get(rawClient, 'setex')
+            : undefined;
+        if (typeof setex === 'function') {
           const serialized = {
             ...family,
             usedTokenHashes: Array.from(family.usedTokenHashes),
           };
-          client.setex(RedisKeys.oauthFamily(family.familyId), 604800, JSON.stringify(serialized)).catch(() => {});
+          Promise.resolve(
+            setex.call(
+              rawClient,
+              RedisKeys.oauthFamily(family.familyId),
+              604800,
+              JSON.stringify(serialized),
+            ),
+          ).catch(() => {});
         }
       } catch {
         // non-blocking
