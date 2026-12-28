@@ -1,5 +1,5 @@
 import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
@@ -86,39 +86,69 @@ import { VaultModule } from './common/vault/vault.module';
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ScheduleModule.forRoot(),
-    BullModule.forRoot({
-      connection: {
-        host: process.env.REDIS_HOST || 'localhost',
-        port: parseInt(process.env.REDIS_PORT || '6379'),
-        username: process.env.REDIS_USERNAME || undefined,
-        password: process.env.REDIS_PASSWORD || undefined,
-        tls:
-          process.env.REDIS_TLS === 'true'
-            ? {}
-            : process.env.REDIS_TLS === 'false' ||
-              ['redis', 'localhost', '127.0.0.1'].includes(process.env.REDIS_HOST || 'localhost')
-            ? undefined
-            : process.env.REDIS_PASSWORD
-            ? {}
-            : undefined,
-        lazyConnect: true,
-        maxRetriesPerRequest: null,
-        enableOfflineQueue: false,
-        retryStrategy: (times) => {
-          if (process.env.CI_SMOKE_BOOT === 'true') {
-            return null;
-          }
-          return Math.min(times * 100, 3000);
-        },
+    BullModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => {
+        const redisHost =
+          configService.get<string>('REDIS_HOST') || 'localhost';
+        const redisPort = parseInt(
+          configService.get<string>('REDIS_PORT') || '6379',
+          10,
+        );
+        const redisUsername =
+          configService.get<string>('REDIS_USERNAME') || undefined;
+        const redisPassword =
+          configService.get<string>('REDIS_PASSWORD') || undefined;
+        const redisTls = configService.get<string>('REDIS_TLS');
+        const ciSmokeBoot = configService.get<string>('CI_SMOKE_BOOT');
+
+        return {
+          connection: {
+            host: redisHost,
+            port: redisPort,
+            username: redisUsername,
+            password: redisPassword,
+            tls:
+              redisTls === 'true'
+                ? {}
+                : redisTls === 'false' ||
+                  ['redis', 'localhost', '127.0.0.1'].includes(redisHost)
+                ? undefined
+                : redisPassword
+                ? {}
+                : undefined,
+            lazyConnect: true,
+            maxRetriesPerRequest: null,
+            enableOfflineQueue: false,
+            retryStrategy: (times) => {
+              if (ciSmokeBoot === 'true') {
+                return null;
+              }
+              return Math.min(times * 100, 3000);
+            },
+          },
+        };
       },
     }),
-    CacheModule.register({
+    CacheModule.registerAsync({
       isGlobal: true,
-      ttl: 60 * 60 * 1000,
-      host: process.env.REDIS_HOST || 'localhost',
-      port: parseInt(process.env.REDIS_PORT || '6379'),
-      password: process.env.REDIS_PASSWORD || undefined,
-      tls: process.env.REDIS_PASSWORD ? {} : undefined,
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => {
+        const redisPassword =
+          configService.get<string>('REDIS_PASSWORD') || undefined;
+        return {
+          ttl: 60 * 60 * 1000,
+          host: configService.get<string>('REDIS_HOST') || 'localhost',
+          port: parseInt(
+            configService.get<string>('REDIS_PORT') || '6379',
+            10,
+          ),
+          password: redisPassword,
+          tls: redisPassword ? {} : undefined,
+        };
+      },
     }),
     ThrottlerModule.forRoot([
       {
