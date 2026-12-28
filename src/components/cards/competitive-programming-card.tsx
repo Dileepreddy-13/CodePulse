@@ -77,7 +77,16 @@ export function CompetitiveProgrammingCard() {
     setIsLoading(true);
     setRequestError(null);
     try {
-      const res = await fetch(`/api/competitive-programming?${params.toString()}`);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10_000);
+      let res: Response;
+      try {
+        res = await fetch(`/api/competitive-programming?${params.toString()}`, {
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timer);
+      }
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         setRequestError(body.error || "Unable to load problem-solving profiles right now.");

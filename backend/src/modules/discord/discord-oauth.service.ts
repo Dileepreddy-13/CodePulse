@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  InternalServerErrorException,
   Optional,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -82,7 +83,7 @@ export class DiscordOAuthService {
       return configured.trim();
     }
     if (this.getConfig('NODE_ENV') === 'production') {
-      throw new Error(
+      throw new InternalServerErrorException(
         'DISCORD_OAUTH_STATE_SECRET or JWT_SECRET must be configured in production.',
       );
     }
@@ -449,6 +450,7 @@ export class DiscordOAuthService {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: body.toString(),
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!tokenResponse.ok) {
@@ -468,6 +470,7 @@ export class DiscordOAuthService {
       headers: {
         Authorization: `Bearer ${tokenPayload.access_token}`,
       },
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!userResponse.ok) {

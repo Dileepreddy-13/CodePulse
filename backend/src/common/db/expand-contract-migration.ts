@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export type MigrationPhase = 'expand' | 'dual_write' | 'backfill' | 'contract';
 
 export interface DualWriteStorage<TOld, TNew> {
@@ -41,7 +43,7 @@ export class ExpandContractMigrationHelper<TOld, TNew> {
 
   async write(id: string, oldRecord: TOld): Promise<void> {
     if (!id?.trim()) {
-      throw new Error('id is required');
+      throw new BadRequestException('id is required');
     }
 
     switch (this.phase) {
@@ -65,7 +67,7 @@ export class ExpandContractMigrationHelper<TOld, TNew> {
 
   async read(id: string): Promise<TNew | null> {
     if (!id?.trim()) {
-      throw new Error('id is required');
+      throw new BadRequestException('id is required');
     }
 
     if (this.phase === 'contract') {

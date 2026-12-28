@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 /**
  * Distributed Quorum Lease Arbiter with Monotonic Fencing Tokens [DIST-ENGINE-01]
  * Prevents split-brain writes by issuing strictly increasing fencing tokens
@@ -19,7 +21,7 @@ export class QuorumLeaseArbiterService {
 
   constructor(totalNodes = 5, leaseDurationMs = 10_000) {
     if (totalNodes < 1 || totalNodes % 2 === 0) {
-      throw new Error('Cluster size must be a positive odd integer for unambiguous quorum');
+      throw new BadRequestException('Cluster size must be a positive odd integer for unambiguous quorum');
     }
     this.totalNodes = totalNodes;
     this.leaseDurationMs = leaseDurationMs;

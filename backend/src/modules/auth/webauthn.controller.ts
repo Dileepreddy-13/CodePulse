@@ -69,7 +69,10 @@ export class WebAuthnController {
     @Request() req: AuthenticatedRequest,
     @Body() dto: VerifyRegistrationDto,
   ) {
-    const dtoUserId = (dto as unknown as { userId?: string }).userId;
+    const dtoUserId =
+      'userId' in dto && typeof dto.userId === 'string'
+        ? dto.userId
+        : undefined;
     this.resolveAuthenticatedUserId(req, dtoUserId);
     return this.webAuthnService.verifyRegistrationResponse(dto);
   }

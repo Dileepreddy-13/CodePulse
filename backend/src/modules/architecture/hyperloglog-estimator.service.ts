@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import crypto from 'crypto';
 
 export interface HyperLogLogConfig {
@@ -82,7 +83,7 @@ export class HyperLogLogEstimator {
 
   public merge(other: HyperLogLogEstimator): void {
     if (this.p !== other.p) {
-      throw new Error(`Cannot merge HyperLogLog with different precisions: ${this.p} vs ${other.p}`);
+      throw new BadRequestException(`Cannot merge HyperLogLog with different precisions: ${this.p} vs ${other.p}`);
     }
     for (let i = 0; i < this.m; i++) {
       if (other.registers[i] > this.registers[i]) {

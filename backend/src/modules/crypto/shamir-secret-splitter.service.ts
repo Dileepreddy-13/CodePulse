@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 
 /**
@@ -35,13 +36,13 @@ export class ShamirSecretSplitterService {
   }
 
   private gfInv(a: number): number {
-    if (a === 0) throw new Error('Division by zero in GF(256)');
+    if (a === 0) throw new BadRequestException('Division by zero in GF(256)');
     return this.gfPow(a, 254);
   }
 
   public split(secret: Buffer, totalShares: number, threshold: number): SecretShare[] {
     if (threshold < 2 || threshold > totalShares || totalShares > 255) {
-      throw new Error('Invalid threshold or share count');
+      throw new BadRequestException('Invalid threshold or share count');
     }
     const shares: SecretShare[] = Array.from({ length: totalShares }, (_, i) => ({
       x: i + 1,
@@ -64,7 +65,7 @@ export class ShamirSecretSplitterService {
   }
 
   public reconstruct(shares: SecretShare[]): Buffer {
-    if (shares.length < 2) throw new Error('Need at least 2 shares');
+    if (shares.length < 2) throw new BadRequestException('Need at least 2 shares');
     const len = shares[0].y.length;
     const out = Buffer.alloc(len);
 

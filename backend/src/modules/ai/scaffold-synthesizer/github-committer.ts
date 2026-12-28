@@ -1,4 +1,4 @@
-import { Logger, Optional } from '@nestjs/common';
+import { Logger, Optional, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Octokit } from '@octokit/rest';
 import { GeneratedFile } from './code-generator';
@@ -31,7 +31,7 @@ export class GitHubCommitter {
       process.env.GITHUB_TOKEN ||
       process.env.GITHUB_ACCESS_TOKEN;
     if (!token) {
-      throw new Error(
+      throw new UnauthorizedException(
         'GitHub authentication token is required for direct branch commit (set GITHUB_TOKEN or provide in request)',
       );
     }

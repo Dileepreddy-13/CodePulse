@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
 
 export type WalOperation = 'INSERT' | 'UPDATE' | 'DELETE';
 
@@ -63,7 +63,7 @@ export class PostgresWalListenerService implements OnModuleInit, OnModuleDestroy
     schema = 'public',
   ): Promise<WalChangeRecord> {
     if (!this.active) {
-      throw new Error('WAL listener is not active');
+      throw new ServiceUnavailableException('WAL listener is not active');
     }
 
     this.lsnSequence += 64;

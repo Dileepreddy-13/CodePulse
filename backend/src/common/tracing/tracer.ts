@@ -1,4 +1,5 @@
-import { Logger } from '@nestjs/common';
+import { Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { OTLPTraceExporter as OTLPGrpcTraceExporter } from '@opentelemetry/exporter-trace-otlp-grpc';
@@ -60,9 +61,13 @@ export class OpenTelemetryTracerManager {
   private tracer: Tracer;
   private isInitialized = false;
 
-  constructor() {
+  constructor(@Optional() private readonly configService?: ConfigService) {
     this.ensureTracerProvider();
     this.tracer = trace.getTracer('codepulse-tracer', '1.0.0');
+  }
+
+  private getConfig(key: string): string | undefined {
+    return this.configService?.get<string>(key) ?? process.env[key];
   }
 
   public static getInstance(): OpenTelemetryTracerManager {
@@ -85,11 +90,12 @@ export class OpenTelemetryTracerManager {
     }
   }
 
-  public static resolveSampler() {
-    const isProd = process.env.NODE_ENV === 'production';
-    const envRatio = process.env.OTEL_SAMPLE_RATE
-      ? parseFloat(process.env.OTEL_SAMPLE_RATE)
-      : undefined;
+  public static resolveSampler(configService?: ConfigService) {
+    const nodeEnv = configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+    const sampleRateRaw =
+      configService?.get<string>('OTEL_SAMPLE_RATE') ?? process.env.OTEL_SAMPLE_RATE;
+    const isProd = nodeEnv === 'production';
+    const envRatio = sampleRateRaw ? parseFloat(sampleRateRaw) : undefined;
 
     if (envRatio !== undefined) {
       if (envRatio >= 1.0) return new AlwaysOnSampler();
@@ -110,12 +116,16 @@ export class OpenTelemetryTracerManager {
    * and OTLP gRPC / HTTP exporter for Jaeger / Tempo / Zipkin collectors.
    */
   public async init(): Promise<void> {
-    if (this.isInitialized || process.env.OTEL_SDK_DISABLED === 'true') {
+    if (this.isInitialized || this.getConfig('OTEL_SDK_DISABLED') === 'true') {
       return;
     }
 
-    const grpcEndpoint = process.env.OTEL_EXPORTER_OTLP_GRPC_ENDPOINT || process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
-    const httpEndpoint = process.env.OTEL_EXPORTER_OTLP_HTTP_ENDPOINT || 'http://localhost:4318/v1/traces';
+    const grpcEndpoint =
+      this.getConfig('OTEL_EXPORTER_OTLP_GRPC_ENDPOINT') ||
+      this.getConfig('OTEL_EXPORTER_OTLP_ENDPOINT');
+    const httpEndpoint =
+      this.getConfig('OTEL_EXPORTER_OTLP_HTTP_ENDPOINT') ||
+      'http://localhost:4318/v1/traces';
 
     let traceExporter: OTLPGrpcTraceExporter | OTLPHttpTraceExporter;
     try {
@@ -136,16 +146,16 @@ export class OpenTelemetryTracerManager {
 
     const resource = resourceFromAttributes({
       [SemanticResourceAttributes.SERVICE_NAME]:
-        process.env.OTEL_SERVICE_NAME || 'codepulse-backend',
+        this.getConfig('OTEL_SERVICE_NAME') || 'codepulse-backend',
       [SemanticResourceAttributes.SERVICE_VERSION]: '1.0.0',
       [SemanticResourceAttributes.DEPLOYMENT_ENVIRONMENT]:
-        process.env.NODE_ENV || 'development',
+        this.getConfig('NODE_ENV') || 'development',
     });
 
     this.sdk = new NodeSDK({
       resource,
       traceExporter,
-      sampler: OpenTelemetryTracerManager.resolveSampler(),
+      sampler: OpenTelemetryTracerManager.resolveSampler(this.configService),
       instrumentations: [
         getNodeAutoInstrumentations({
           '@opentelemetry/instrumentation-fs': { enabled: false }, // avoid noisy filesystem spans

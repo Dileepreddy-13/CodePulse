@@ -1,4 +1,5 @@
 import { Injectable, Inject, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
@@ -170,11 +171,18 @@ export class TrendingLeaderboardService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() @Inject(CACHE_MANAGER) private readonly cacheManager?: Cache,
+    @Optional() private readonly configService?: ConfigService,
   ) {}
 
   private resolveThresholds(): ComputeTrendingOptions {
-    const rawMinActivity = Number(process.env.TRENDING_MIN_ACTIVITY_COUNT);
-    const rawMinXp = Number(process.env.TRENDING_MIN_WEEKLY_XP_GAIN);
+    const rawMinActivity = Number(
+      this.configService?.get<string>('TRENDING_MIN_ACTIVITY_COUNT') ??
+        process.env.TRENDING_MIN_ACTIVITY_COUNT,
+    );
+    const rawMinXp = Number(
+      this.configService?.get<string>('TRENDING_MIN_WEEKLY_XP_GAIN') ??
+        process.env.TRENDING_MIN_WEEKLY_XP_GAIN,
+    );
     return {
       minActivityCount:
         Number.isFinite(rawMinActivity) && rawMinActivity >= 0

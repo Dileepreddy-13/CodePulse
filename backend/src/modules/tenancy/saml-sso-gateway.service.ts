@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { SamlUserAssertion, ProvisionedUser } from '../../types/tenancy';
 
@@ -6,7 +7,7 @@ export class SamlSsoGateway {
 
   processAssertion(assertion: SamlUserAssertion, tenantId: string): ProvisionedUser {
     if (!assertion.email || !assertion.nameId) {
-      throw new Error('Invalid SAML Assertion: missing identity attributes');
+      throw new BadRequestException('Invalid SAML Assertion: missing identity attributes');
     }
     const key = `${tenantId}:${assertion.email.toLowerCase()}`;
     const existing = this.existingUsers.get(key);

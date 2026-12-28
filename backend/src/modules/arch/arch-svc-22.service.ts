@@ -3,6 +3,8 @@
  * Subsystem: Connection Pool Multiplexing
  */
 
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+
 export interface TenantConnectionContext {
   tenantId: string;
   schemaName: string;
@@ -21,7 +23,7 @@ export class MultiTenantSchemaIsolationProxyService {
   public registerTenant(tenantId: string, schemaName: string): void {
     // Sanitization: schema names must be valid SQL identifiers
     if (!/^[a-zA-Z0-9_]+$/.test(schemaName)) {
-      throw new Error('Invalid schema name identifier');
+      throw new BadRequestException('Invalid schema name identifier');
     }
     this.schemaRegistry.set(tenantId, schemaName);
     this.activePools.set(tenantId, 0);
@@ -30,7 +32,7 @@ export class MultiTenantSchemaIsolationProxyService {
   public getScopedQuery(tenantId: string, rawQuery: string): { scopedSql: string; schema: string } {
     const schema = this.schemaRegistry.get(tenantId);
     if (!schema) {
-      throw new Error('Unregistered tenant ' + tenantId);
+      throw new NotFoundException('Unregistered tenant ' + tenantId);
     }
     // Prefix table references with validated tenant schema
     const scopedSql = 'SET search_path TO ' + schema + '; ' + rawQuery;

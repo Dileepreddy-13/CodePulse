@@ -381,7 +381,7 @@ export class AuthController {
   })
   getSamlMetadata(@Query('tenant') tenant?: string): string {
     if (!this.samlSsoService) {
-      throw new Error('SamlSsoService is not initialized');
+      throw new ServiceUnavailableException('SamlSsoService is not initialized');
     }
     return this.samlSsoService.generateSpMetadataXml(tenant);
   }
@@ -393,7 +393,7 @@ export class AuthController {
   })
   async configureSamlTenant(@Body() body: SamlTenantIdpConfig) {
     if (!this.samlSsoService) {
-      throw new Error('SamlSsoService is not initialized');
+      throw new ServiceUnavailableException('SamlSsoService is not initialized');
     }
     return this.samlSsoService.configureTenantIdp(body);
   }
@@ -407,7 +407,7 @@ export class AuthController {
     @Query('relayState') relayState?: string,
   ) {
     if (!this.samlSsoService) {
-      throw new Error('SamlSsoService is not initialized');
+      throw new ServiceUnavailableException('SamlSsoService is not initialized');
     }
     return this.samlSsoService.buildAuthnRequestRedirectUrl(tenant, relayState);
   }
@@ -423,7 +423,7 @@ export class AuthController {
     @Body() body: { SAMLResponse: string; tenant?: string },
   ) {
     if (!this.samlSsoService) {
-      throw new Error('SamlSsoService is not initialized');
+      throw new ServiceUnavailableException('SamlSsoService is not initialized');
     }
     const tenant = body.tenant || queryTenant || 'default';
     return this.samlSsoService.handleAcsCallback(tenant, body.SAMLResponse);
@@ -528,13 +528,19 @@ export class AuthController {
       'Cryptographically signed CSRF token bootstrapped and set in cookie',
   })
   getCsrfToken(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const nodeEnv =
+      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
     const isSecure =
       req.secure ||
       req.headers?.['x-forwarded-proto'] === 'https' ||
-      process.env.NODE_ENV === 'production';
+      nodeEnv === 'production';
 
     const secret =
-      process.env.CSRF_SECRET || process.env.JWT_SECRET || DEFAULT_CSRF_SECRET;
+      this.configService?.get<string>('CSRF_SECRET') ||
+      this.configService?.get<string>('JWT_SECRET') ||
+      process.env.CSRF_SECRET ||
+      process.env.JWT_SECRET ||
+      DEFAULT_CSRF_SECRET;
 
     let token = extractCsrfCookie(req);
     if (!token || !verifyCsrfTokenSignature(token, secret)) {

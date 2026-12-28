@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 /**
  * Multi-Window SLO Burn-Rate Calculator [TELEMETRY-PIPE-05]
  * Computes remaining error budget and burn-rate multipliers against an availability target.
@@ -15,7 +17,7 @@ export class SloErrorBudgetTrackerService {
 
   constructor(sloTarget = 0.999) {
     if (sloTarget <= 0 || sloTarget >= 1) {
-      throw new Error('SLO target must be strictly between 0 and 1');
+      throw new BadRequestException('SLO target must be strictly between 0 and 1');
     }
     this.sloTarget = sloTarget;
   }

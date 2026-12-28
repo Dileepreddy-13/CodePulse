@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Key,
   X,
@@ -136,6 +136,15 @@ function CreateApiKeyModalContent({
   const [createdSecret, setCreatedSecret] = useState<CreatedApiKeySecret | null>(null);
   const [hasCopied, setHasCopied] = useState(false);
   const [tooltipText, setTooltipText] = useState("Copy to clipboard");
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const toggleScope = (scopeId: string) => {
     setValidationError(null);
@@ -193,9 +202,13 @@ function CreateApiKeyModalContent({
       setHasCopied(true);
       setTooltipText("Copied!");
       toast.success("Secret key copied to clipboard!");
-      setTimeout(() => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = setTimeout(() => {
         setHasCopied(false);
         setTooltipText("Copy to clipboard");
+        copyTimerRef.current = null;
       }, 2500);
     } catch {
       toast.error("Could not access clipboard. Please copy the key manually.");

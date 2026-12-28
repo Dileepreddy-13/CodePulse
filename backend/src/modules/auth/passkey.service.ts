@@ -164,8 +164,10 @@ export class PasskeyService implements OnModuleInit, OnModuleDestroy {
       process.env.WEBAUTHN_ORIGIN ||
       'https://codepulse.dev';
 
+    const nodeEnv =
+      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
     this.disableRedis =
-      options?.disableRedis ?? process.env.NODE_ENV === 'test';
+      options?.disableRedis ?? nodeEnv === 'test';
   }
 
   onModuleInit(): void {
@@ -207,7 +209,21 @@ export class PasskeyService implements OnModuleInit, OnModuleDestroy {
       client
         .connect()
         .then(() => {
-          this.redisClient = client as unknown as PasskeyRedisLike;
+          this.redisClient = {
+            get status() {
+              return client.status;
+            },
+            get: (key: string) => client.get(key),
+            getdel: (key: string) => client.getdel(key),
+            set: (
+              key: string,
+              value: string,
+              expiryMode: 'EX',
+              ttlSeconds: number,
+            ) => client.set(key, value, expiryMode, ttlSeconds),
+            del: (key: string) => client.del(key),
+            disconnect: () => client.disconnect(),
+          };
         })
         .catch(() => {
           this.redisClient = null;

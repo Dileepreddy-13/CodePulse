@@ -1,5 +1,6 @@
 import {
   Injectable,
+  InternalServerErrorException,
   Logger,
   UnauthorizedException,
   Optional,
@@ -42,11 +43,13 @@ export class TokenRotationService {
   ) {
     const configured =
       this.configService?.get<string>('JWT_SECRET') || process.env.JWT_SECRET;
-    if (!configured && process.env.NODE_ENV !== 'test') {
+    const nodeEnv =
+      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+    if (!configured && nodeEnv !== 'test') {
       if (this.configService) {
         this.configService.getOrThrow<string>('JWT_SECRET');
       }
-      throw new Error(
+      throw new InternalServerErrorException(
         'JWT_SECRET must be configured; hardcoded TokenRotationService fallback secrets are disabled.',
       );
     }
@@ -64,10 +67,12 @@ export class TokenRotationService {
     if (configured) {
       return configured;
     }
-    if (process.env.NODE_ENV === 'test' && this.ephemeralTestSecret) {
+    const nodeEnv =
+      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+    if (nodeEnv === 'test' && this.ephemeralTestSecret) {
       return this.ephemeralTestSecret;
     }
-    throw new Error('JWT_SECRET must be configured for TokenRotationService.');
+    throw new InternalServerErrorException('JWT_SECRET must be configured for TokenRotationService.');
   }
 
   private hashToken(rawToken: string): string {
@@ -252,13 +257,26 @@ export class TokenRotationService {
   private syncFamilyToRedis(family: StoredTokenFamily): void {
     if (this.redis) {
       try {
-        const client = (this.redis as unknown as { getClient?: () => { setex?: (k: string, s: number, v: string) => Promise<unknown> } }).getClient?.();
-        if (client?.setex) {
+        const getClient: unknown = Reflect.get(this.redis, 'getClient');
+        const rawClient: unknown =
+          typeof getClient === 'function' ? getClient.call(this.redis) : undefined;
+        const setex: unknown =
+          rawClient && typeof rawClient === 'object'
+            ? Reflect.get(rawClient, 'setex')
+            : undefined;
+        if (typeof setex === 'function') {
           const serialized = {
             ...family,
             usedTokenHashes: Array.from(family.usedTokenHashes),
           };
-          client.setex(RedisKeys.oauthFamily(family.familyId), 604800, JSON.stringify(serialized)).catch(() => {});
+          Promise.resolve(
+            setex.call(
+              rawClient,
+              RedisKeys.oauthFamily(family.familyId),
+              604800,
+              JSON.stringify(serialized),
+            ),
+          ).catch(() => {});
         }
       } catch {
         // non-blocking

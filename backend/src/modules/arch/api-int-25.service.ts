@@ -3,6 +3,8 @@
  * Subsystem: API Gateway Round-Trip Reduction
  */
 
+import { BadRequestException } from '@nestjs/common';
+
 export interface BatchSubRequest {
   id: string;
   method: 'GET' | 'POST';
@@ -28,7 +30,7 @@ export class ApiBatchExecutionService {
     dispatcher: (req: BatchSubRequest) => Promise<{ status: number; body: unknown }>
   ): Promise<BatchSubResponse[]> {
     if (requests.length > this.maxBatchSize) {
-      throw new Error(`Batch size ${requests.length} exceeds maximum limit of ${this.maxBatchSize}`);
+      throw new BadRequestException(`Batch size ${requests.length} exceeds maximum limit of ${this.maxBatchSize}`);
     }
 
     const responses = await Promise.all(

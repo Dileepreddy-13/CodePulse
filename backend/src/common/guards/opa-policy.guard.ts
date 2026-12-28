@@ -4,7 +4,9 @@ import {
   ForbiddenException,
   Injectable,
   Logger,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { OpaEngineService, OpaEvaluationInput } from './opa-engine.service';
 import { OPA_POLICY_KEY, OpaPolicyMetadata } from './opa-policy.decorator';
@@ -16,6 +18,7 @@ export class OpaPolicyGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly opaEngine: OpaEngineService,
+    @Optional() private readonly configService?: ConfigService,
   ) {}
 
   public async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -60,9 +63,12 @@ export class OpaPolicyGuard implements CanActivate {
       ? ipWhitelistHeader.split(',').map((s) => s.trim())
       : [];
 
+    const maintenanceEnv =
+      this.configService?.get<string>('OPA_SYSTEM_MAINTENANCE') ??
+      process.env.OPA_SYSTEM_MAINTENANCE;
     const isMaintenance =
       request.headers['x-system-maintenance'] === 'true' ||
-      process.env.OPA_SYSTEM_MAINTENANCE === 'true';
+      maintenanceEnv === 'true';
 
     const battleState = request.body?.battleState || request.query?.battleState;
     const participants = request.body?.participants || [];

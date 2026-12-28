@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export type AlertSeverity = 'none' | 'ticket' | 'page';
 
 export interface SloWindowSample {
@@ -85,10 +87,12 @@ export class MultiWindowSloBurnRateCalculator {
     evaluatedAt: Date = new Date(),
   ): SloBurnRateEvaluation {
     if (!definition.serviceName?.trim()) {
-      throw new Error('serviceName is required');
+      throw new BadRequestException('serviceName is required');
     }
     if (definition.sloTarget <= 0 || definition.sloTarget >= 1) {
-      throw new Error('sloTarget must be between 0 and 1 (exclusive)');
+      throw new BadRequestException(
+        'sloTarget must be between 0 and 1 (exclusive)',
+      );
     }
 
     const errorBudget = 1 - definition.sloTarget;
@@ -96,13 +100,15 @@ export class MultiWindowSloBurnRateCalculator {
 
     for (const sample of samples) {
       if (sample.windowMinutes <= 0) {
-        throw new Error('windowMinutes must be positive');
+        throw new BadRequestException('windowMinutes must be positive');
       }
       if (sample.totalRequests < 0 || sample.errorRequests < 0) {
-        throw new Error('request counts must be non-negative');
+        throw new BadRequestException('request counts must be non-negative');
       }
       if (sample.errorRequests > sample.totalRequests) {
-        throw new Error('errorRequests cannot exceed totalRequests');
+        throw new BadRequestException(
+          'errorRequests cannot exceed totalRequests',
+        );
       }
 
       const errorRate =

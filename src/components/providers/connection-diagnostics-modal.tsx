@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { motion } from "motion/react";
 import {
   Activity,
@@ -54,6 +54,15 @@ export function ConnectionDiagnosticsModal({
   const [isProbing, setIsProbing] = useState(false);
   const [copiedLog, setCopiedLog] = useState(false);
   const [selectedGateway, setSelectedGateway] = useState(activeGateway);
+  const probeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (probeTimerRef.current) clearTimeout(probeTimerRef.current);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const currentRtt = samples[samples.length - 1]?.isDropped ? 0 : samples[samples.length - 1]?.rttMs || initialRttMs;
 
@@ -86,10 +95,12 @@ export function ConnectionDiagnosticsModal({
 
   // Run new ping probe burst
   const handleRunProbe = useCallback(() => {
+    if (probeTimerRef.current) clearTimeout(probeTimerRef.current);
     setIsProbing(true);
     toast.info("Transmitting 10 ICMP/WSS diagnostic probe frames...");
 
-    setTimeout(() => {
+    probeTimerRef.current = setTimeout(() => {
+      probeTimerRef.current = null;
       const newSamples: LatencySample[] = [];
       const now = Date.now();
       for (let i = 0; i < 24; i++) {
@@ -126,9 +137,13 @@ export function ConnectionDiagnosticsModal({
     if (navigator?.clipboard) {
       navigator.clipboard.writeText(telemetryJson);
     }
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     setCopiedLog(true);
     toast.success("Diagnostic network telemetry JSON copied to clipboard!");
-    setTimeout(() => setCopiedLog(false), 2000);
+    copyTimerRef.current = setTimeout(() => {
+      setCopiedLog(false);
+      copyTimerRef.current = null;
+    }, 2000);
   };
 
   return (

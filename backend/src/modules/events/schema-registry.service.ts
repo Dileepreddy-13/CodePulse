@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import {
   ProtobufCompatibilityService,
   ProtobufSchemaDescriptor,
@@ -69,7 +69,7 @@ export class SchemaRegistryService {
 
       if (!check.isCompatible) {
         this.totalRejections++;
-        throw new Error(
+        throw new ConflictException(
           `Schema registration rejected due to ${level} compatibility violations: ${check.violations.join('; ')}`,
         );
       }
@@ -129,12 +129,12 @@ export class SchemaRegistryService {
   public decodeWireMessage(buffer: Buffer): { schemaId: number; payload: Buffer } {
     this.totalDecodes++;
     if (buffer.length < 5) {
-      throw new Error(`Invalid wire message length: ${buffer.length} bytes (expected >= 5)`);
+      throw new BadRequestException(`Invalid wire message length: ${buffer.length} bytes (expected >= 5)`);
     }
 
     const magic = buffer.readUInt8(0);
     if (magic !== SchemaRegistryService.MAGIC_BYTE) {
-      throw new Error(`Invalid magic byte 0x${magic.toString(16)} (expected 0x00)`);
+      throw new BadRequestException(`Invalid magic byte 0x${magic.toString(16)} (expected 0x00)`);
     }
 
     const schemaId = buffer.readUInt32BE(1);

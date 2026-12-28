@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { MemoryLeakDetectorService, LeakTrendAnalysis } from './memory-leak-detector.service';
 
 export interface HeapSnapshotResult {
@@ -40,7 +41,10 @@ export class HeapProfilerService implements OnModuleInit, OnModuleDestroy {
   private readonly capturedSnapshots: HeapSnapshotResult[] = [];
   private readonly dispatchedAlerts: PagerAlert[] = [];
 
-  constructor(private readonly leakDetector: MemoryLeakDetectorService) {}
+  constructor(
+    private readonly leakDetector: MemoryLeakDetectorService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {}
 
   onModuleInit(): void {
     this.startAutonomousWatchdog();
@@ -110,7 +114,10 @@ export class HeapProfilerService implements OnModuleInit, OnModuleDestroy {
     const filename = `heapsnapshot-${timestamp}-${pid}.heapsnapshot`;
     const snapshotId = `snap_${Date.now()}_${randomUUID()}`;
 
-    const s3Bucket = process.env.S3_CORE_DUMP_BUCKET || 'codepulse-core-dumps';
+    const s3Bucket =
+      this.configService?.get<string>('S3_CORE_DUMP_BUCKET') ||
+      process.env.S3_CORE_DUMP_BUCKET ||
+      'codepulse-core-dumps';
     const s3Key = `prod/snapshots/${filename}`;
     const s3Url = `s3://${s3Bucket}/${s3Key}`;
     const presignedDownloadUrl = `https://${s3Bucket}.s3.amazonaws.com/${s3Key}?X-Amz-Security-Token=presigned_${snapshotId}`;
@@ -139,11 +146,15 @@ export class HeapProfilerService implements OnModuleInit, OnModuleDestroy {
    * Pages on-call engineering with diagnostic telemetry and presigned S3 dump URL.
    */
   public dispatchPagerDutyAlert(snapshot: HeapSnapshotResult, analysis?: LeakTrendAnalysis): PagerAlert {
+    const hostname =
+      this.configService?.get<string>('HOSTNAME') ||
+      process.env.HOSTNAME ||
+      'pod-local';
     const alert: PagerAlert = {
       incidentId: `INC-${Date.now()}`,
       severity: 'CRITICAL',
       service: 'codepulse-backend',
-      summary: `Automated Memory Watchdog: Leak suspected in pod ${process.env.HOSTNAME || 'pod-local'}. Projected OOM: ${analysis?.projectedOomMinutes ?? 45} mins.`,
+      summary: `Automated Memory Watchdog: Leak suspected in pod ${hostname}. Projected OOM: ${analysis?.projectedOomMinutes ?? 45} mins.`,
       snapshotS3Url: snapshot.presignedDownloadUrl,
       details: {
         slopeMbPerMin: Math.round(((analysis?.slopeBytesPerMinute ?? 0) / (1024 * 1024)) * 100) / 100,

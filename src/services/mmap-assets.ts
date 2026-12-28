@@ -84,7 +84,14 @@ export class MmapAssetsClientService {
       headers['If-None-Match'] = cached.etag;
     }
 
-    const response = await fetch(url, { headers });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10_000);
+    let response: Response;
+    try {
+      response = await fetch(url, { headers, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
 
     if (response.status === 304 && cached) {
       cached.hits++;
@@ -163,7 +170,7 @@ export class MmapAssetsClientService {
         assetKey: asset.key,
         data,
         contentType: asset.contentType || 'application/javascript',
-        etag: `"${Math.floor(Math.random() * 100000).toString(16)}"`,
+        etag: `"${crypto.randomUUID().replace(/-/g, '').slice(0, 8)}"`,
         storageEngine: 'Memory-Mapped-File-ZeroCopy',
         advisoryFlags: 'MADV_WILLNEED | MADV_SEQUENTIAL',
         pageCount: Math.ceil(data.byteLength / 4096) || 1,

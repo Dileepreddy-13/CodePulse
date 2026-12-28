@@ -3,10 +3,16 @@ export class SpatialPannerEngine {
   private pannerNodes: Map<string, PannerNode> = new Map();
 
   constructor() {
+    const rawWebkitAudio: unknown =
+      typeof window !== 'undefined'
+        ? Reflect.get(window, 'webkitAudioContext')
+        : undefined;
     const AudioCtx =
       typeof window !== 'undefined'
         ? window.AudioContext ||
-          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+          (typeof rawWebkitAudio === 'function'
+            ? (rawWebkitAudio as typeof AudioContext)
+            : undefined)
         : undefined;
     if (AudioCtx) {
       this.audioCtx = new AudioCtx();

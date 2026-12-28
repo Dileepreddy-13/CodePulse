@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Shield, Check, Copy, ArrowRight, AlertTriangle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -49,6 +49,15 @@ export function TwoFactorSetupModal({
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [isVerifying, setIsVerifying] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -98,8 +107,14 @@ export function TwoFactorSetupModal({
   const handleCopySecret = async () => {
     if (!secret) return;
     await navigator.clipboard.writeText(secret);
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+    }
     setCopiedSecret(true);
-    setTimeout(() => setCopiedSecret(false), 2000);
+    copyTimerRef.current = setTimeout(() => {
+      setCopiedSecret(false);
+      copyTimerRef.current = null;
+    }, 2000);
   };
 
   const handleVerify = async () => {

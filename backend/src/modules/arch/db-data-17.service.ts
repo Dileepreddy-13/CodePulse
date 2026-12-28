@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 
 /**
@@ -44,6 +45,6 @@ export class PrismaTransactionRetryCoordinatorService {
       }
     }
 
-    throw new Error('Transaction retry exceeded maximum attempts');
+    throw new ConflictException('Transaction retry exceeded maximum attempts');
   }
 }
