@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export type VectorClock = Readonly<Record<string, number>>;
 
 export type CausalRelation = 'before' | 'after' | 'equal' | 'concurrent';
@@ -40,7 +42,9 @@ export class VectorClockValidator {
 
     for (const [replicaId, incomingVal] of Object.entries(incomingClock)) {
       if (!Number.isInteger(incomingVal) || incomingVal < 0) {
-        throw new Error(`Invalid vector clock counter for ${replicaId}`);
+        throw new BadRequestException(
+          `Invalid vector clock counter for ${replicaId}`,
+        );
       }
       const localVal = localClock[replicaId] ?? 0;
       if (replicaId === senderId) {
