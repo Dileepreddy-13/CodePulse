@@ -205,9 +205,15 @@ export default function CodebaseTopography3D() {
     const { data: staticGraph, isLoading, error } = useQuery<TopographyGraph>({
         queryKey: ['codebase-topography'],
         queryFn: async () => {
-            const res = await fetch('/api/topography');
-            if (!res.ok) throw new Error(`Topography API returned ${res.status}`);
-            return res.json();
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 10_000);
+            try {
+                const res = await fetch('/api/topography', { signal: controller.signal });
+                if (!res.ok) throw new Error(`Topography API returned ${res.status}`);
+                return res.json();
+            } finally {
+                clearTimeout(timer);
+            }
         },
         staleTime: 5 * 60 * 1000,
         refetchOnWindowFocus: false,
@@ -219,9 +225,15 @@ export default function CodebaseTopography3D() {
     }>({
         queryKey: ['codebase-topography-telemetry'],
         queryFn: async () => {
-            const res = await fetch('/api/topography/telemetry');
-            if (!res.ok) return {};
-            return res.json();
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 10_000);
+            try {
+                const res = await fetch('/api/topography/telemetry', { signal: controller.signal });
+                if (!res.ok) return {};
+                return res.json();
+            } finally {
+                clearTimeout(timer);
+            }
         },
         enabled: Boolean(staticGraph),
         refetchInterval: 15000,
