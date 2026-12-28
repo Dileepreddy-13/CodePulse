@@ -1,4 +1,5 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { Optional, ServiceUnavailableException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { randomInt } from 'node:crypto';
 
 export interface ChaosConfig {
@@ -17,8 +18,16 @@ export class ChaosEngineeringControllerService {
   private config: ChaosConfig = {};
   private readonly isProduction: boolean;
 
-  constructor(env: string = process.env.NODE_ENV || 'development') {
-    this.isProduction = env === 'production';
+  constructor(
+    @Optional() env?: string,
+    @Optional() configService?: ConfigService,
+  ) {
+    const resolvedEnv =
+      env ??
+      configService?.get<string>('NODE_ENV') ??
+      process.env.NODE_ENV ??
+      'development';
+    this.isProduction = resolvedEnv === 'production';
   }
 
   startChaos(config: ChaosConfig): { success: boolean; message: string } {
