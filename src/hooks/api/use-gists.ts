@@ -14,12 +14,20 @@ export function useDeveloperGists(username?: string | null) {
     staleTime: 1000 * 60 * 5, // 5 minutes
     retry: 1,
     queryFn: async () => {
-      const response = await fetch(
-        `/api/github/gists?username=${encodeURIComponent(cleanUsername)}`,
-        {
-          headers: { Accept: 'application/json' },
-        },
-      );
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10_000);
+      let response: Response;
+      try {
+        response = await fetch(
+          `/api/github/gists?username=${encodeURIComponent(cleanUsername)}`,
+          {
+            headers: { Accept: 'application/json' },
+            signal: controller.signal,
+          },
+        );
+      } finally {
+        clearTimeout(timer);
+      }
 
       if (!response.ok) {
         let errorMessage = `Failed to load gists (HTTP ${response.status})`;

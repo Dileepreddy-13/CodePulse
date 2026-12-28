@@ -8,6 +8,7 @@ import {
   Optional,
   SetMetadata,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { PowService } from '../../modules/security/pow.service';
 
@@ -22,10 +23,13 @@ export class PowChallengeGuard implements CanActivate {
   constructor(
     private readonly powService: PowService,
     @Optional() private readonly reflector?: Reflector,
+    @Optional() private readonly configService?: ConfigService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    if (process.env.POW_ENABLED === 'false') {
+    const powEnabled =
+      this.configService?.get<string>('POW_ENABLED') ?? process.env.POW_ENABLED;
+    if (powEnabled === 'false') {
       return true;
     }
 

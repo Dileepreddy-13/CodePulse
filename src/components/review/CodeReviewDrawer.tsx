@@ -60,13 +60,20 @@ export default function CodeReviewDrawer({
         queryKey: ['semantic-diff', files],
         enabled: isOpen && files.length > 0,
         queryFn: async () => {
-            const res = await fetch('/api/semantic-diff', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ files }),
-            });
-            if (!res.ok) throw new Error(`Semantic Diff API failed (${res.status})`);
-            return res.json();
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 15_000);
+            try {
+                const res = await fetch('/api/semantic-diff', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ files }),
+                    signal: controller.signal,
+                });
+                if (!res.ok) throw new Error(`Semantic Diff API failed (${res.status})`);
+                return res.json();
+            } finally {
+                clearTimeout(timer);
+            }
         },
     });
 

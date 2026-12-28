@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 
 export interface UsageEvent {
   idempotencyKey: string;
@@ -14,13 +14,13 @@ export class MeteringEventDeduplicatorService {
 
   public processUsageEvent(event: UsageEvent): { ingested: boolean; unitsApplied: number } {
     if (!event || typeof event.tenantId !== 'string' || event.tenantId.trim().length === 0) {
-      throw new Error('tenantId must be a non-empty string');
+      throw new BadRequestException('tenantId must be a non-empty string');
     }
     if (typeof event.idempotencyKey !== 'string' || event.idempotencyKey.trim().length === 0) {
-      throw new Error('idempotencyKey must be a non-empty string');
+      throw new BadRequestException('idempotencyKey must be a non-empty string');
     }
     if (!Number.isFinite(event.units) || event.units < 0) {
-      throw new Error('units must be a finite non-negative number');
+      throw new BadRequestException('units must be a finite non-negative number');
     }
 
     const scopedKey = `${event.tenantId}:${event.idempotencyKey}`;

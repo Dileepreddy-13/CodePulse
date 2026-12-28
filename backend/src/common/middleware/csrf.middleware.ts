@@ -24,10 +24,12 @@ export class CsrfMiddleware implements NestMiddleware {
     res: Response,
     next: NextFunction,
   ): void {
+    const nodeEnv =
+      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
     const isSecure =
       req.secure ||
       req.headers?.['x-forwarded-proto'] === 'https' ||
-      process.env.NODE_ENV === 'production';
+      nodeEnv === 'production';
 
     // 1. Check if a valid signed token already exists in cookie
     const existingToken = extractCsrfCookie(req);

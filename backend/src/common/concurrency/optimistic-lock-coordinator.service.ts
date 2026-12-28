@@ -1,4 +1,9 @@
-import { Injectable, Logger, ConflictException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 
 export interface VersionedEntity {
@@ -37,7 +42,7 @@ export class OptimisticLockCoordinatorService {
     while (attempt <= maxRetries) {
       const current = await fetcher();
       if (!current) {
-        throw new Error(`Entity ${entityId} not found`);
+        throw new NotFoundException(`Entity ${entityId} not found`);
       }
 
       const expectedVersion = current.version;

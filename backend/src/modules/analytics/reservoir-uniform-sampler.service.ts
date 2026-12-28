@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 
 /**
@@ -10,7 +11,7 @@ export class ReservoirUniformSamplerService<T = unknown> {
   private seen = 0;
 
   constructor(capacity = 100) {
-    if (capacity < 1) throw new Error('Capacity must be >= 1');
+    if (capacity < 1) throw new BadRequestException('Capacity must be >= 1');
     this.capacity = capacity;
   }
 

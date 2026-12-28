@@ -103,8 +103,14 @@ export class AdaptiveThrottlerGuard implements CanActivate {
     try {
       const client = this.redis?.getClient();
       if (client) {
+        const evalShaClient: RedisEvalShaClient = {
+          evalsha: (sha1, numkeys, ...args) =>
+            client.evalsha(sha1, numkeys, ...args),
+          script: (command, script) =>
+            client.script(command, script) as Promise<string>,
+        };
         const result = (await executeRedisLuaSha(
-          client as unknown as RedisEvalShaClient,
+          evalShaClient,
           FRACTIONAL_TOKEN_BUCKET_LUA,
           FRACTIONAL_TOKEN_BUCKET_SHA,
           1,

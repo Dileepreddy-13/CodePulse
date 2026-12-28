@@ -1020,13 +1020,12 @@ export async function initPowWasm(): Promise<PowWasmExports> {
     return cachedWasmExports;
   }
   const wasmBytes = buildPowWasmModule();
-  const instantiated = await WebAssembly.instantiate(
-    wasmBytes as unknown as BufferSource,
-    {},
-  );
+  const wasmBuffer = new Uint8Array(wasmBytes);
+  const instantiated = await WebAssembly.instantiate(wasmBuffer, {});
   const instance =
     'instance' in instantiated ? instantiated.instance : instantiated;
-  cachedWasmExports = instance.exports as unknown as PowWasmExports;
+  const rawExports: unknown = instance.exports;
+  cachedWasmExports = rawExports as PowWasmExports;
   return cachedWasmExports;
 }
 

@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export interface CostDataPoint {
   timestamp: string;
   costUsd: number;
@@ -38,19 +40,19 @@ export class FinOpsZScoreAnomalyDetector {
     this.minAbsoluteDeltaUsd = options.minAbsoluteDeltaUsd ?? 1.0;
 
     if (this.zThreshold <= 0) {
-      throw new Error('zThreshold must be positive');
+      throw new BadRequestException('zThreshold must be positive');
     }
     if (this.minBaselinePoints < 2) {
-      throw new Error('minBaselinePoints must be at least 2');
+      throw new BadRequestException('minBaselinePoints must be at least 2');
     }
     if (this.minAbsoluteDeltaUsd < 0) {
-      throw new Error('minAbsoluteDeltaUsd must be non-negative');
+      throw new BadRequestException('minAbsoluteDeltaUsd must be non-negative');
     }
   }
 
   detect(resourceId: string, series: CostDataPoint[]): CostAnomalyReport {
     if (!resourceId?.trim()) {
-      throw new Error('resourceId is required');
+      throw new BadRequestException('resourceId is required');
     }
     if (series.length === 0) {
       return {
@@ -64,7 +66,9 @@ export class FinOpsZScoreAnomalyDetector {
 
     for (const point of series) {
       if (!Number.isFinite(point.costUsd) || point.costUsd < 0) {
-        throw new Error('costUsd must be a finite non-negative number');
+        throw new BadRequestException(
+          'costUsd must be a finite non-negative number',
+        );
       }
     }
 

@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import * as zlib from 'zlib';
 import Redis from 'ioredis';
@@ -64,12 +65,14 @@ export class CrdtCollabService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly configService?: ConfigService,
   ) {
     this.initRedisClient();
   }
 
   private initRedisClient() {
-    const redisUrl = process.env.REDIS_URL;
+    const redisUrl =
+      this.configService?.get<string>('REDIS_URL') || process.env.REDIS_URL;
     if (redisUrl) {
       try {
         this.redisClient = new Redis(redisUrl, {

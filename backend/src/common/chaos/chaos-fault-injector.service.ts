@@ -1,4 +1,4 @@
-import { Optional } from '@nestjs/common';
+import { Optional, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomInt } from 'node:crypto';
 
@@ -54,7 +54,9 @@ export class ChaosEngineeringControllerService {
 
     // Error rate simulation
     if (this.config.errorRatePercent && randomInt(0, 100) < this.config.errorRatePercent) {
-      throw new Error(`[CHAOS_INJECTION] Simulated catastrophic failure in ${serviceName}`);
+      throw new ServiceUnavailableException(
+        `[CHAOS_INJECTION] Simulated catastrophic failure in ${serviceName}`,
+      );
     }
 
     // Latency simulation

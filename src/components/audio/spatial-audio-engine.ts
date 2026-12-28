@@ -71,9 +71,12 @@ export class SpatialAudioEngine {
    */
   public async ensureContext(): Promise<AudioContext> {
     if (!this.ctx) {
+      const rawWebkitAudio: unknown = Reflect.get(window, 'webkitAudioContext');
       const AudioCtxClass =
         window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        (typeof rawWebkitAudio === 'function'
+          ? (rawWebkitAudio as typeof AudioContext)
+          : undefined);
       if (!AudioCtxClass) {
         throw new Error('Web Audio API is not supported in this environment');
       }
