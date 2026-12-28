@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 
 export interface RebalanceMove {
@@ -31,7 +32,9 @@ export class ConsistentHashShardRebalancer {
   }
 
   getShard(key: string): string {
-    if (this.ring.length === 0) throw new Error('No shards configured');
+    if (this.ring.length === 0) {
+      throw new ServiceUnavailableException('No shards configured');
+    }
     const h = this.hashInt(key);
     for (const node of this.ring) {
       if (node.hash >= h) return node.shard;
