@@ -164,8 +164,10 @@ export class PasskeyService implements OnModuleInit, OnModuleDestroy {
       process.env.WEBAUTHN_ORIGIN ||
       'https://codepulse.dev';
 
+    const nodeEnv =
+      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
     this.disableRedis =
-      options?.disableRedis ?? process.env.NODE_ENV === 'test';
+      options?.disableRedis ?? nodeEnv === 'test';
   }
 
   onModuleInit(): void {
