@@ -4,6 +4,7 @@ import {
   Logger,
   NestMiddleware,
   Optional,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -235,7 +236,7 @@ export class MtlsMeshService {
   ): https.ServerOptions {
     const active = bundleOverride ?? this.bundle;
     if (!active) {
-      throw new Error(
+      throw new ServiceUnavailableException(
         'mTLS certificates not loaded. Run deploy/certs/generate-mtls-certs.sh or configure MTLS_CERT_DIR.',
       );
     }
@@ -264,7 +265,7 @@ export class MtlsMeshService {
   } {
     const active = bundleOverride ?? this.bundle;
     if (!active) {
-      throw new Error('mTLS certificates not loaded for gRPC mesh transport');
+      throw new ServiceUnavailableException('mTLS certificates not loaded for gRPC mesh transport');
     }
 
     return {
@@ -284,7 +285,7 @@ export class MtlsMeshService {
   ): https.AgentOptions {
     const active = bundleOverride ?? this.bundle;
     if (!active || !active.clientCertPem || !active.clientKeyPem) {
-      throw new Error(
+      throw new ServiceUnavailableException(
         'mTLS client certificate and private key are required for outbound mesh agent',
       );
     }
