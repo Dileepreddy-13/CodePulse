@@ -528,13 +528,19 @@ export class AuthController {
       'Cryptographically signed CSRF token bootstrapped and set in cookie',
   })
   getCsrfToken(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const nodeEnv =
+      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
     const isSecure =
       req.secure ||
       req.headers?.['x-forwarded-proto'] === 'https' ||
-      process.env.NODE_ENV === 'production';
+      nodeEnv === 'production';
 
     const secret =
-      process.env.CSRF_SECRET || process.env.JWT_SECRET || DEFAULT_CSRF_SECRET;
+      this.configService?.get<string>('CSRF_SECRET') ||
+      this.configService?.get<string>('JWT_SECRET') ||
+      process.env.CSRF_SECRET ||
+      process.env.JWT_SECRET ||
+      DEFAULT_CSRF_SECRET;
 
     let token = extractCsrfCookie(req);
     if (!token || !verifyCsrfTokenSignature(token, secret)) {
