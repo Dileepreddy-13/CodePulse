@@ -84,7 +84,14 @@ export class MmapAssetsClientService {
       headers['If-None-Match'] = cached.etag;
     }
 
-    const response = await fetch(url, { headers });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10_000);
+    let response: Response;
+    try {
+      response = await fetch(url, { headers, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
 
     if (response.status === 304 && cached) {
       cached.hits++;
