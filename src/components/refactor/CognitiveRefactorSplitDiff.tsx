@@ -52,13 +52,20 @@ export default function CognitiveRefactorSplitDiff({
 
     const refactorMutation = useMutation({
         mutationFn: async () => {
-            const res = await fetch('/api/refactor/cognitive', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ sourceCode, filePath }),
-            });
-            if (!res.ok) throw new Error(`Refactor API error (${res.status})`);
-            return res.json() as Promise<CognitiveRefactorReport>;
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 15_000);
+            try {
+                const res = await fetch('/api/refactor/cognitive', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sourceCode, filePath }),
+                    signal: controller.signal,
+                });
+                if (!res.ok) throw new Error(`Refactor API error (${res.status})`);
+                return res.json() as Promise<CognitiveRefactorReport>;
+            } finally {
+                clearTimeout(timer);
+            }
         },
     });
 
