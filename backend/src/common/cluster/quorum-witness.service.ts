@@ -6,6 +6,7 @@ import {
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { RedisService } from '../redis/redis.service';
 
 export type ClusterMode = 'READ_WRITE' | 'READ_ONLY_SAFE_MODE';
@@ -47,8 +48,12 @@ export class QuorumWitnessService implements OnModuleDestroy {
   constructor(
     @Optional() private readonly redis?: RedisService,
     @Optional() config?: Partial<QuorumWitnessConfig>,
+    @Optional() configService?: ConfigService,
   ) {
-    this.nodeId = process.env.POD_NAME || `node-${randomUUID()}`;
+    this.nodeId =
+      configService?.get<string>('POD_NAME') ||
+      process.env.POD_NAME ||
+      `node-${randomUUID()}`;
     this.totalExpectedNodes = config?.totalExpectedNodes ?? 3;
     this.heartbeatIntervalMs = config?.heartbeatIntervalMs ?? 3000;
     this.nodeTtlSeconds = config?.nodeTtlSeconds ?? 10;
