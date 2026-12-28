@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export interface PaddedBatch<T> {
   items: T[];
   realCount: number;
@@ -10,13 +12,13 @@ export class ConstantShapePadding {
     private readonly buckets: readonly number[] = [16, 32, 64, 128, 256],
   ) {
     if (buckets.length === 0 || buckets.some((b) => !Number.isInteger(b) || b <= 0)) {
-      throw new Error('buckets must be non-empty positive integers');
+      throw new BadRequestException('buckets must be non-empty positive integers');
     }
   }
 
   selectBucket(count: number): number {
     if (count < 0) {
-      throw new Error('count must be non-negative');
+      throw new BadRequestException('count must be non-negative');
     }
     const sorted = [...this.buckets].sort((a, b) => a - b);
     for (const bucket of sorted) {
