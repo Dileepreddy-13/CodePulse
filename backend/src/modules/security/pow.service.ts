@@ -182,7 +182,15 @@ export class PowService implements OnModuleInit, OnModuleDestroy {
       client
         .connect()
         .then(() => {
-          this.redisClient = client as unknown as PowRedisLike;
+          this.redisClient = {
+            get status() {
+              return client.status;
+            },
+            set: (key, value, expiryMode, time, setMode) =>
+              client.set(key, value, expiryMode, time, setMode),
+            exists: (key) => client.exists(key),
+            disconnect: () => client.disconnect(),
+          };
         })
         .catch(() => {
           this.logger.warn(
