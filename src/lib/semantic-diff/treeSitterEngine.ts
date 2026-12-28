@@ -61,7 +61,10 @@ async function getTreeSitterParser(lang: SupportedLanguage): Promise<TreeSitterP
         interface WebTreeSitterModule {
           init: () => Promise<void>;
           Language: { load: (wasmPath: string) => Promise<unknown> };
-          new (): { setLanguage: (language: unknown) => void };
+          new (): {
+            setLanguage: (language: unknown) => void;
+            parse: (source: string) => { rootNode: CstSyntaxNode };
+          };
         }
         interface WebTreeSitterImport {
           default?: WebTreeSitterModule;
@@ -77,8 +80,8 @@ async function getTreeSitterParser(lang: SupportedLanguage): Promise<TreeSitterP
         const parser = new Parser();
         parser.setLanguage(language);
 
-        parserCache.set(lang, parser as unknown as TreeSitterParserLike);
-        return parser as unknown as TreeSitterParserLike;
+        parserCache.set(lang, parser);
+        return parser;
     } catch {
         parserCache.set(lang, null);
         return null;
