@@ -636,10 +636,16 @@ export class RaidBossService {
   }
 
   private syncToRedis(encounter: RaidEncounterState): void {
-    if (this.redis) {
+    if (this.redis && typeof this.redis === 'object' && 'getClient' in this.redis) {
       try {
-        const client = (this.redis as unknown as { getClient?: () => { setex?: (k: string, s: number, v: string) => Promise<unknown> } }).getClient?.();
-        if (client?.setex) {
+        const getClient = (this.redis as { getClient?: unknown }).getClient;
+        const client =
+          typeof getClient === 'function'
+            ? (getClient.call(this.redis) as {
+                setex?: (k: string, s: number, v: string) => Promise<unknown>;
+              } | null)
+            : null;
+        if (client && typeof client.setex === 'function') {
           client.setex(RedisKeys.raidEncounter(encounter.raidId), 3600, JSON.stringify(encounter)).catch(() => {});
         }
       } catch {
