@@ -448,8 +448,9 @@ export function isAuthorizedForWsRoom(
   if (data?.authorizedRooms?.has(roomKey)) {
     return true;
   }
-  const socketRooms = (client as unknown as { rooms?: Set<string> })?.rooms;
-  return Boolean(socketRooms?.has(roomKey));
+  const rawRooms: unknown =
+    client && typeof client === 'object' ? Reflect.get(client, 'rooms') : undefined;
+  return rawRooms instanceof Set ? rawRooms.has(roomKey) : false;
 }
 
 export function assertWsActorMatchesUser(
