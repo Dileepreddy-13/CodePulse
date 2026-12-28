@@ -202,7 +202,14 @@ export class DuckDbWasmService {
         : '/api/analytics/commits');
 
     try {
-      const response = await fetch(url);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10_000);
+      let response: Response;
+      try {
+        response = await fetch(url, { signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
       if (!response.ok) return 0;
       const payload = (await response.json()) as Record<string, unknown>;
 
