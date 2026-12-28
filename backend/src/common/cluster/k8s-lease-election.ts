@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export interface K8sLeaseRecord {
   leaseName: string;
   holderIdentity: string;
@@ -15,7 +17,9 @@ export class K8sLeaseLeaderElection {
     leaseDurationMs: number,
     nowMs: number,
   ): { isLeader: boolean; lease: K8sLeaseRecord } {
-    if (leaseDurationMs <= 0) throw new Error('leaseDurationMs must be positive');
+    if (leaseDurationMs <= 0) {
+      throw new BadRequestException('leaseDurationMs must be positive');
+    }
     const existing = this.leases.get(leaseName);
 
     if (!existing) {
