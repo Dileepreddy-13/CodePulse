@@ -202,6 +202,7 @@ export class PatchSynthesizerService {
             package: { name: packageName, ecosystem: 'npm' },
             version: version || undefined,
           }),
+          signal: AbortSignal.timeout(5000),
         });
 
         if (response.ok) {
