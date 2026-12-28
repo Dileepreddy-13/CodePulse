@@ -6,6 +6,7 @@ import {
   OnModuleDestroy,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as grpc from '@grpc/grpc-js';
 import * as protoLoader from '@grpc/proto-loader';
 import * as path from 'path';
@@ -109,13 +110,19 @@ export class GrpcExecutionClient implements OnModuleInit, OnModuleDestroy {
   private roundRobinCounter = 0;
   private healthCheckTimer?: NodeJS.Timeout;
 
-  constructor(@Optional() config?: GrpcClientConfig) {
+  constructor(
+    @Optional() config?: GrpcClientConfig,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
     this.protoPath =
       config?.protoPath ||
       path.resolve(__dirname, '../../../../proto/execution.proto');
+    const rawEndpoints =
+      this.configService?.get<string>('GRPC_RUNNER_ENDPOINTS') ||
+      process.env.GRPC_RUNNER_ENDPOINTS;
     this.endpoints = config?.endpoints ||
-      (process.env.GRPC_RUNNER_ENDPOINTS
-        ? process.env.GRPC_RUNNER_ENDPOINTS.split(',')
+      (rawEndpoints
+        ? rawEndpoints.split(',')
         : ['localhost:50051', 'localhost:50052']);
     this.poolSize = config?.poolSizePerNode || 4;
     this.strategy = config?.loadBalancingStrategy || 'ROUND_ROBIN';
