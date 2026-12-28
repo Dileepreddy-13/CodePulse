@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export interface PullSnapshot {
   number: number;
   user: { login: string };
@@ -13,7 +15,7 @@ export interface ReviewSnapshot {
 function date(value: string) {
   const parsed = new Date(value);
   if (!Number.isFinite(parsed.getTime()))
-    throw new Error('Invalid PR timestamp');
+    throw new BadRequestException('Invalid PR timestamp');
   return parsed;
 }
 export function parsePrMetric(
@@ -28,11 +30,11 @@ export function parsePrMetric(
     !Number.isInteger(pr.review_comments) ||
     pr.review_comments < 0
   )
-    throw new Error('Invalid PR metadata');
+    throw new BadRequestException('Invalid PR metadata');
   const createdAt = date(pr.created_at);
   const mergedAt = pr.merged_at ? date(pr.merged_at) : null;
   if (mergedAt && mergedAt < createdAt)
-    throw new Error('Merge predates creation');
+    throw new BadRequestException('Merge predates creation');
   const completed = reviews
     .filter(
       (r) =>
