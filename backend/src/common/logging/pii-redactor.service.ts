@@ -13,7 +13,7 @@ export interface SensitivePattern {
   name: string;
   tag: string;
   regex: RegExp;
-  extractValue?: (match: RegExpExecArray) => string;
+  extractValue?: (match: string[]) => string;
 }
 
 @Injectable()
@@ -188,8 +188,11 @@ export class PiiRedactorService {
           detectedTypesSet.add(pattern.name);
           // If regex matched groups, construct replacement
           // Match array: [fullMatch, group1, group2, ...]
-          const groups = [fullMatch, ...args.slice(0, -2)];
-          const secretValue = pattern.extractValue!(groups as unknown as RegExpExecArray);
+          const groups: string[] = [
+            String(fullMatch),
+            ...args.slice(0, -2).map((v) => String(v ?? '')),
+          ];
+          const secretValue = pattern.extractValue!(groups);
           const placeholder = this.createRedactedPlaceholder(pattern.tag, secretValue);
           return fullMatch.replace(secretValue, placeholder);
         });
@@ -218,12 +221,16 @@ export class PiiRedactorService {
    * Deeply sanitizes arbitrary data structures (Objects, Arrays, Errors, Buffers)
    */
   public redactObject<T>(data: T, depth = 0): T {
+    return this.redactUnknown(data, depth) as T;
+  }
+
+  private redactUnknown(data: unknown, depth: number): unknown {
     if (depth > 10 || data === null || data === undefined) {
       return data;
     }
 
     if (typeof data === 'string') {
-      return this.redactString(data).redactedText as unknown as T;
+      return this.redactString(data).redactedText;
     }
 
     if (data instanceof Error) {
@@ -232,16 +239,16 @@ export class PiiRedactorService {
       if (data.stack) {
         err.stack = this.redactString(data.stack).redactedText;
       }
-      return err as unknown as T;
+      return err;
     }
 
     if (Array.isArray(data)) {
-      return data.map((item) => this.redactObject(item, depth + 1)) as unknown as T;
+      return data.map((item) => this.redactUnknown(item, depth + 1));
     }
 
     if (typeof data === 'object') {
       const result: Record<string, unknown> = {};
-      for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+      for (const [key, value] of Object.entries(data)) {
         const lowerKey = key.toLowerCase();
         // Check if key itself indicates a sensitive credential
         if (
@@ -261,10 +268,10 @@ export class PiiRedactorService {
             result[key] = '[REDACTED:secret]';
           }
         } else {
-          result[key] = this.redactObject(value, depth + 1);
+          result[key] = this.redactUnknown(value, depth + 1);
         }
       }
-      return result as T;
+      return result;
     }
 
     return data;
