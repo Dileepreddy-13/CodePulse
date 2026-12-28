@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -16,9 +17,17 @@ export interface CertificateMetadata {
 
 @Injectable()
 export class CertificatesService {
-  private readonly secretSalt = process.env.CERTIFICATE_SALT || 'codepulse-nsoc-cryptographic-salt-2026';
+  private readonly secretSalt: string;
 
-  constructor(@Optional() private readonly prisma?: PrismaService) {}
+  constructor(
+    @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
+    this.secretSalt =
+      this.configService?.get<string>('CERTIFICATE_SALT') ||
+      process.env.CERTIFICATE_SALT ||
+      'codepulse-nsoc-cryptographic-salt-2026';
+  }
 
   async getUserCertificates(userId: string): Promise<CertificateMetadata[]> {
     if (!this.prisma) return [];
