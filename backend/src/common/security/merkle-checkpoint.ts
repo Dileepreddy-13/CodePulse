@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { createHash, timingSafeEqual } from 'node:crypto';
 
 export interface MerkleCheckpointRecord {
@@ -39,7 +40,7 @@ export class MerkleCheckpointService {
 
   generateProof(leaves: string[], index: number): MerkleProofStep[] {
     if (index < 0 || index >= leaves.length) {
-      throw new Error('leaf index out of range');
+      throw new BadRequestException('leaf index out of range');
     }
     const proof: MerkleProofStep[] = [];
     let layer = leaves.map((l) => this.hash(`leaf:${l}`));
