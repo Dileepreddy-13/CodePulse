@@ -112,7 +112,7 @@ export function mergeVaultConfig(
   if (customConfig) {
     for (const [key, value] of Object.entries(customConfig)) {
       if (value !== undefined) {
-        (merged as unknown as Record<string, unknown>)[key] = value;
+        Reflect.set(merged, key, value);
       }
     }
   }
