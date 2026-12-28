@@ -7,6 +7,7 @@ import {
   ConnectedSocket,
   OnGatewayConnection,
   OnGatewayDisconnect,
+  WsException,
 } from '@nestjs/websockets';
 import { Injectable, Logger, UseGuards } from '@nestjs/common';
 import type { Socket } from 'socket.io';
@@ -275,7 +276,7 @@ export class VoiceCodeAssistantGateway
     const t0 = performance.now();
     const session = this.sessions.get(payload.sessionId);
     if (!session) {
-      throw new Error(`Unknown voice session: ${payload.sessionId}`);
+      throw new WsException(`Unknown voice session: ${payload.sessionId}`);
     }
 
     // Detect transient sequence gaps (dropped UDP/WebSocket audio packets) without aborting stream
