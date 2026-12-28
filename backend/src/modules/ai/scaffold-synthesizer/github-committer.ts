@@ -1,4 +1,5 @@
-import { Logger, UnauthorizedException } from '@nestjs/common';
+import { Logger, Optional, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Octokit } from '@octokit/rest';
 import { GeneratedFile } from './code-generator';
 
@@ -14,6 +15,8 @@ export interface GitHubCommitOptions {
 export class GitHubCommitter {
   private readonly logger = new Logger(GitHubCommitter.name);
 
+  constructor(@Optional() private readonly configService?: ConfigService) {}
+
   /**
    * Commits the synthesized files to a new or existing branch in a GitHub repository.
    */
@@ -21,7 +24,12 @@ export class GitHubCommitter {
     files: GeneratedFile[],
     options: GitHubCommitOptions,
   ): Promise<{ branchUrl: string; commitSha: string; branch: string }> {
-    const token = options.token || process.env.GITHUB_TOKEN || process.env.GITHUB_ACCESS_TOKEN;
+    const token =
+      options.token ||
+      this.configService?.get<string>('GITHUB_TOKEN') ||
+      this.configService?.get<string>('GITHUB_ACCESS_TOKEN') ||
+      process.env.GITHUB_TOKEN ||
+      process.env.GITHUB_ACCESS_TOKEN;
     if (!token) {
       throw new UnauthorizedException(
         'GitHub authentication token is required for direct branch commit (set GITHUB_TOKEN or provide in request)',
