@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { RedisService } from '../redis/redis.service';
 
 export interface CanaryTargetCriteria {
@@ -194,7 +194,7 @@ export class FeatureFlagService {
   public triggerAutoRollback(key: string, reason: string): FeatureFlag {
     const flag = this.inMemoryFlags.get(key);
     if (!flag) {
-      throw new Error(`Flag not found: ${key}`);
+      throw new NotFoundException(`Flag not found: ${key}`);
     }
 
     flag.rolledBack = true;
@@ -215,7 +215,7 @@ export class FeatureFlagService {
    */
   public promoteCanary(key: string, percentage: number): FeatureFlag {
     const flag = this.inMemoryFlags.get(key);
-    if (!flag) throw new Error(`Flag not found: ${key}`);
+    if (!flag) throw new NotFoundException(`Flag not found: ${key}`);
 
     flag.canaryPercentage = Math.min(100, Math.max(0, percentage));
     flag.rolledBack = false;
