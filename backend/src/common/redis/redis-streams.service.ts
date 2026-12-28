@@ -4,6 +4,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
@@ -191,7 +192,9 @@ export class RedisStreamsService implements OnModuleInit, OnModuleDestroy {
     maxLen: number = this.defaultMaxLen,
   ): Promise<string> {
     if (!this.client) {
-      throw new Error(`Redis client not available for XADD on stream ${stream}`);
+      throw new ServiceUnavailableException(
+        `Redis client not available for XADD on stream ${stream}`,
+      );
     }
 
     const fieldEntries: string[] = [];
