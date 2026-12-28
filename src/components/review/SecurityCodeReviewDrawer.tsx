@@ -41,31 +41,45 @@ export default function SecurityCodeReviewDrawer({
         queryKey: ['security-audit', matchId, filePath, sourceCode],
         enabled: isOpen && sourceCode.trim().length > 0,
         queryFn: async () => {
-            const res = await fetch('/api/review/security-audit', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ matchId, filePath, sourceCode }),
-            });
-            if (!res.ok) throw new Error(`Security Audit API failed (${res.status})`);
-            return res.json();
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 15_000);
+            try {
+                const res = await fetch('/api/review/security-audit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ matchId, filePath, sourceCode }),
+                    signal: controller.signal,
+                });
+                if (!res.ok) throw new Error(`Security Audit API failed (${res.status})`);
+                return res.json();
+            } finally {
+                clearTimeout(timer);
+            }
         },
     });
 
     const applyPrMutation = useMutation({
         mutationFn: async (finding: SecurityVulnerabilityFinding) => {
-            const res = await fetch('/api/review/security-audit', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    filePath: finding.filePath,
-                    cwe: finding.cwe,
-                    title: finding.title,
-                    unifiedDiff: finding.patch.unifiedDiff,
-                    patchedCode: finding.patch.patchedCode,
-                }),
-            });
-            if (!res.ok) throw new Error(`PR creation failed (${res.status})`);
-            return { findingId: finding.findingId, pr: (await res.json()) as ApplyPatchPrResult, patchedCode: finding.patch.patchedCode };
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 15_000);
+            try {
+                const res = await fetch('/api/review/security-audit', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        filePath: finding.filePath,
+                        cwe: finding.cwe,
+                        title: finding.title,
+                        unifiedDiff: finding.patch.unifiedDiff,
+                        patchedCode: finding.patch.patchedCode,
+                    }),
+                    signal: controller.signal,
+                });
+                if (!res.ok) throw new Error(`PR creation failed (${res.status})`);
+                return { findingId: finding.findingId, pr: (await res.json()) as ApplyPatchPrResult, patchedCode: finding.patch.patchedCode };
+            } finally {
+                clearTimeout(timer);
+            }
         },
         onSuccess: ({ findingId, pr, patchedCode }) => {
             setCreatedPrMap((prev) => ({ ...prev, [findingId]: pr }));
