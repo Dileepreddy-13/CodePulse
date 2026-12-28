@@ -56,10 +56,16 @@ export class BusFactorService {
 
   async getReport(userId: string, repositoryId: string): Promise<Report> {
     // Always authorize before cache lookup; a shared report never bypasses ownership.
-    const db = this.prisma as unknown as BusFactorPrismaAdapter;
-    const repo = await db.repository.findFirst({
-      where: { id: repositoryId, userId },
-    });
+    const rawRepo: unknown = Reflect.get(this.prisma, 'repository');
+    const repository =
+      rawRepo && typeof rawRepo === 'object'
+        ? (rawRepo as BusFactorPrismaAdapter['repository'])
+        : undefined;
+    const repo = repository
+      ? await repository.findFirst({
+          where: { id: repositoryId, userId },
+        })
+      : null;
     if (!repo) throw new NotFoundException('Repository not found');
     if (repo.isPrivate)
       throw new UnprocessableEntityException(
