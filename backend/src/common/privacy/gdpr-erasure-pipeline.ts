@@ -1,3 +1,4 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 
 export type ErasureStageName =
@@ -121,7 +122,7 @@ export class GdprCascadingErasurePipeline {
     options: GdprErasurePipelineOptions,
   ) {
     if (!options.signingSecret || options.signingSecret.trim().length < 8) {
-      throw new Error('signingSecret must be at least 8 characters');
+      throw new BadRequestException('signingSecret must be at least 8 characters');
     }
     this.signingSecret = options.signingSecret;
     this.hashSalt = options.hashSalt ?? 'gdpr-erasure-v1';
@@ -133,7 +134,7 @@ export class GdprCascadingErasurePipeline {
     idempotencyKey?: string,
   ): Promise<ErasureCheckpoint> {
     if (!accountId || accountId.trim().length === 0) {
-      throw new Error('accountId is required');
+      throw new BadRequestException('accountId is required');
     }
 
     const effectiveKey = idempotencyKey?.trim() || `erasure:${accountId}`;
@@ -203,7 +204,7 @@ export class GdprCascadingErasurePipeline {
   async resume(jobId: string): Promise<ErasureCheckpoint> {
     const existing = await this.store.getByJobId(jobId);
     if (!existing) {
-      throw new Error(`Erasure job not found: ${jobId}`);
+      throw new NotFoundException(`Erasure job not found: ${jobId}`);
     }
     if (existing.status === 'completed' && existing.receipt) {
       return existing;
