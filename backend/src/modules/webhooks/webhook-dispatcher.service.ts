@@ -1,5 +1,6 @@
 import {
   Injectable,
+  InternalServerErrorException,
   Logger,
   NotFoundException,
   Optional,
@@ -202,8 +203,35 @@ export class WebhookDispatcherService {
     private readonly webhookQueue?: Queue,
   ) {}
 
+  private isWebhookPrismaAdapter(
+    client: unknown,
+  ): client is WebhookPrismaAdapter {
+    if (typeof client !== 'object' || client === null) {
+      return false;
+    }
+    const candidate = client as Record<string, unknown>;
+    const sub = candidate.webhookSubscription;
+    const log = candidate.webhookDeliveryLog;
+    return (
+      typeof sub === 'object' &&
+      sub !== null &&
+      typeof (sub as Record<string, unknown>).create === 'function' &&
+      typeof (sub as Record<string, unknown>).findMany === 'function' &&
+      typeof (sub as Record<string, unknown>).findUnique === 'function' &&
+      typeof log === 'object' &&
+      log !== null &&
+      typeof (log as Record<string, unknown>).create === 'function' &&
+      typeof (log as Record<string, unknown>).update === 'function'
+    );
+  }
+
   private get db(): WebhookPrismaAdapter {
-    return this.prisma as unknown as WebhookPrismaAdapter;
+    if (!this.isWebhookPrismaAdapter(this.prisma)) {
+      throw new InternalServerErrorException(
+        'PrismaService does not expose required webhook models',
+      );
+    }
+    return this.prisma;
   }
 
   /**

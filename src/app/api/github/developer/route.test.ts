@@ -5,6 +5,7 @@ import {
   buildGithubCacheKey,
   classifyGithubToken,
 } from "./cache-policy";
+import { clearGithubNegativeCache } from "./negative-cache";
 
 vi.mock("next/cache", () => ({
   revalidateTag: vi.fn(),
@@ -15,9 +16,12 @@ describe("GET /api/github/developer (#7435 & #7827)", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    clearGithubNegativeCache();
     delete process.env.INTERNAL_API_URL;
     delete process.env.NEXT_PUBLIC_API_URL;
     delete process.env.GITHUB_TOKEN;
+    delete process.env.GITHUB_NEGATIVE_CACHE_TTL_MS;
+    delete process.env.GITHUB_NOT_FOUND_TTL_SEC;
   });
 
   afterEach(() => {
@@ -103,7 +107,7 @@ describe("GET /api/github/developer (#7435 & #7827)", () => {
       const url = String(input);
       const headers = (init?.headers ?? {}) as Record<string, string>;
       const auth = headers.Authorization;
-      calls.push({ url, auth, cache: init?.cache, next: (init as any)?.next });
+      calls.push({ url, auth, cache: init?.cache, next: (init as { next?: unknown } | undefined)?.next });
 
       if (url.endsWith("/users/octo-cat")) {
         return new Response(
@@ -243,6 +247,205 @@ describe("GET /api/github/developer (#7435 & #7827)", () => {
     } finally {
       fetchSpy.mockRestore();
       warnSpy.mockRestore();
+    }
+  });
+
+  it("excludes forks, archived, and template repositories by default and includes them when requested (#8649)", async () => {
+    const sampleRepos = [
+      { name: "core-lib", stargazers_count: 25, language: "TypeScript", fork: false, archived: false, is_template: false, private: false },
+      { name: "forked-tool", stargazers_count: 500, language: "Python", fork: true, archived: false, is_template: false, private: false },
+      { name: "legacy-app", stargazers_count: 80, language: "Go", fork: false, archived: true, is_template: false, private: false },
+      { name: "starter-kit", stargazers_count: 40, language: "Rust", fork: false, archived: false, is_template: true, private: false },
+      { name: "hidden-repo", stargazers_count: 999, language: "Zig", fork: false, archived: false, is_template: false, private: true },
+    ];
+
+    const fetchSpy = vi.spyOn(global, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/users/filter-dev")) {
+        return new Response(
+          JSON.stringify({ id: 22, login: "filter-dev", followers: 10, public_repos: 4 }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/users/filter-dev/repos")) {
+        return new Response(JSON.stringify(sampleRepos), { status: 200 });
+      }
+      if (url.includes("/search/")) {
+        return new Response(JSON.stringify({ total_count: 2 }), { status: 200 });
+  it("filters automated bot events out of habit and recent activity calculations (#8650)", async () => {
+    const fetchSpy = vi.spyOn(global, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/users/human-dev")) {
+        return new Response(
+          JSON.stringify({ id: 10, login: "human-dev", followers: 5, public_repos: 1 }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/events/public")) {
+        return new Response(
+          JSON.stringify([
+            { type: "PushEvent", created_at: "2026-06-01T01:00:00Z", actor: { login: "dependabot[bot]" } },
+            { type: "PushEvent", created_at: "2026-06-02T01:30:00Z", actor: { login: "renovate[bot]" } },
+            { type: "PushEvent", created_at: "2026-06-03T02:00:00Z", actor: { login: "github-actions[bot]" } },
+            { type: "PushEvent", created_at: "2026-06-04T02:30:00Z", actor: { login: "mergify" } },
+            { type: "PushEvent", created_at: "2026-06-05T08:30:00Z", actor: { login: "human-dev" } },
+            { type: "PushEvent", created_at: "2026-06-06T09:15:00Z", actor: { login: "human-dev" } },
+            { type: "CreateEvent", created_at: "2026-06-07T10:00:00Z", actor: { login: "human-dev" } },
+          ]),
+  it("serves confirmed 404s from negative cache for the configured TTL and re-fetches after expiry", async () => {
+    process.env.GITHUB_NEGATIVE_CACHE_TTL_MS = "60000";
+    let clock = 1_700_000_000_000;
+    const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => clock);
+
+    let upstreamCalls = 0;
+    const fetchSpy = vi.spyOn(global, "fetch").mockImplementation(async (input) => {
+      upstreamCalls += 1;
+      const url = String(input);
+      if (upstreamCalls <= 1 && url.endsWith("/users/missing-dev")) {
+        return new Response(JSON.stringify({ message: "Not Found" }), { status: 404 });
+      }
+      if (url.endsWith("/users/missing-dev")) {
+        return new Response(
+          JSON.stringify({ id: 77, login: "missing-dev", name: "Now Registered", followers: 2, public_repos: 1 }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/search/")) {
+        return new Response(JSON.stringify({ total_count: 1 }), { status: 200 });
+        return new Response(JSON.stringify({ total_count: 0 }), { status: 200 });
+      }
+      if (url.includes("github-contributions-api")) {
+        return new Response(JSON.stringify({ contributions: [] }), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    try {
+      const defaultRes = await GET(
+        new Request("http://localhost:3000/api/github/developer?username=filter-dev"),
+      );
+      expect(defaultRes.status).toBe(200);
+      const defaultData = await defaultRes.json();
+      expect(defaultData.stats.repos).toBe(1);
+      expect(defaultData.stats.totalStars).toBe(25);
+      expect(defaultData.topLanguages).toEqual([{ name: "TypeScript", count: 1 }]);
+      expect(defaultData.repoFilter).toEqual({
+        excludedCount: 3,
+        excludedBreakdown: { forks: 1, archived: 1, templates: 1 },
+        includeForks: false,
+        includeArchived: false,
+        includeTemplates: false,
+      });
+
+      const includedRes = await GET(
+        new Request("http://localhost:3000/api/github/developer?username=filter-dev&includeExcluded=true"),
+      );
+      expect(includedRes.status).toBe(200);
+      const includedData = await includedRes.json();
+      expect(includedData.stats.repos).toBe(4);
+      expect(includedData.stats.totalStars).toBe(645);
+      expect(includedData.repoFilter).toEqual({
+        excludedCount: 0,
+        excludedBreakdown: { forks: 0, archived: 0, templates: 0 },
+        includeForks: true,
+        includeArchived: true,
+        includeTemplates: true,
+      });
+      const res = await GET(
+        new Request("http://localhost:3000/api/github/developer?username=human-dev"),
+      );
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.recentActivityCount).toBe(3);
+      expect(data.habit).toEqual({ title: "Early Bird", iconName: "Sun" });
+      // 1. First request hits upstream -> 404 recorded in negative cache
+      const res1 = await GET(
+        new Request("http://localhost:3000/api/github/developer?username=missing-dev"),
+      );
+      expect(res1.status).toBe(404);
+      expect(res1.headers.get("X-GitHub-Negative-Cache")).toBe("miss-stored");
+      expect(upstreamCalls).toBe(1);
+
+      // 2. Second request within TTL -> served locally from negative cache with zero upstream calls
+      clock += 30_000;
+      const res2 = await GET(
+        new Request("http://localhost:3000/api/github/developer?username=missing-dev"),
+      );
+      expect(res2.status).toBe(404);
+      expect(res2.headers.get("X-GitHub-Negative-Cache")).toBe("hit");
+      expect(res2.headers.get("X-GitHub-Negative-Cache-TTL")).toBe("30");
+      expect(upstreamCalls).toBe(1);
+
+      // 3. After TTL expires -> re-checks upstream cleanly
+      clock += 31_000;
+      const res3 = await GET(
+        new Request("http://localhost:3000/api/github/developer?username=missing-dev"),
+      );
+      expect(res3.status).toBe(200);
+      expect(upstreamCalls).toBeGreaterThan(1);
+    } finally {
+      fetchSpy.mockRestore();
+      nowSpy.mockRestore();
+    }
+  });
+
+  it("never caches rate-limit, server, or network errors in the negative cache", async () => {
+    const fetchSpy = vi
+      .spyOn(global, "fetch")
+      // Attempt 1: GitHub primary rate limit (403 with remaining=0)
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: "API rate limit exceeded" }), {
+          status: 403,
+          headers: { "x-ratelimit-remaining": "0" },
+        }),
+      )
+      // Attempt 2: Transient 503 service unavailable
+      .mockResolvedValueOnce(new Response("Service Unavailable", { status: 503 }))
+      // Attempt 3: Network failure
+      .mockRejectedValueOnce(new Error("ECONNRESET"))
+      // Attempt 4: Upstream recovers with 200
+      .mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.endsWith("/users/flaky-user")) {
+          return new Response(
+            JSON.stringify({ id: 55, login: "flaky-user", followers: 3, public_repos: 1 }),
+            { status: 200 },
+          );
+        }
+        if (url.includes("/search/")) {
+          return new Response(JSON.stringify({ total_count: 1 }), { status: 200 });
+        }
+        if (url.includes("github-contributions-api")) {
+          return new Response(JSON.stringify({ contributions: [] }), { status: 200 });
+        }
+        return new Response(JSON.stringify([]), { status: 200 });
+      });
+
+    try {
+      const rateLimitRes = await GET(
+        new Request("http://localhost:3000/api/github/developer?username=flaky-user"),
+      );
+      expect(rateLimitRes.status).toBe(429);
+
+      const unavailableRes = await GET(
+        new Request("http://localhost:3000/api/github/developer?username=flaky-user"),
+      );
+      expect(unavailableRes.status).toBe(503);
+
+      const netErrRes = await GET(
+        new Request("http://localhost:3000/api/github/developer?username=flaky-user"),
+      );
+      expect(netErrRes.status).toBe(500);
+
+      // Recovery request must NOT be blocked by a negative cache entry
+      const recoveredRes = await GET(
+        new Request("http://localhost:3000/api/github/developer?username=flaky-user"),
+      );
+      expect(recoveredRes.status).toBe(200);
+      const data = await recoveredRes.json();
+      expect(data.username).toBe("flaky-user");
+    } finally {
+      fetchSpy.mockRestore();
     }
   });
 });

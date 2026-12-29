@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 
 export interface SyscallProbeEvent {
   eventId: string;
@@ -146,7 +147,7 @@ export class EbpfRuntimeSentinelService implements OnModuleInit, OnModuleDestroy
         syscallName: allowedName,
         action: 'ALLOW',
         timestampNs,
-        callerInstructionPointer: '0x7fff' + Math.floor(Math.random() * 0xffff).toString(16),
+        callerInstructionPointer: '0x7fff' + randomInt(0, 0xffff).toString(16),
       };
     }
 

@@ -35,7 +35,19 @@ export class RepositoryResolver {
           map.set(uid, []);
         }
         for (const r of repos) {
-          map.get(r.userId)?.push(r as unknown as RepositoryEntity);
+          const entity: RepositoryEntity = {
+            id: r.id,
+            githubRepoId: r.githubRepoId,
+            userId: r.userId,
+            name: r.name,
+            fullName: r.fullName,
+            stars: r.stars,
+            forks: r.forks,
+            commits: r.commits,
+            language: r.language,
+            url: r.url,
+          };
+          map.get(r.userId)?.push(entity);
         }
         return userIds.map((uid) => map.get(uid) ?? []);
       },

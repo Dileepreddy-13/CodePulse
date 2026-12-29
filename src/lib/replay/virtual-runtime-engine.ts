@@ -8,10 +8,8 @@
 import {
   BattleReplayTimeline,
   ReplayTimelineEvent,
-  ReplayEventType,
   CrdtTransformEvent,
   ReplayTestExecutionEvent,
-  ReplayVoiceMarkerEvent,
 } from './deterministic-protobuf-serializer';
 
 export type PlaybackSpeed = 0.25 | 0.5 | 1.0 | 1.5 | 2.0 | 4.0 | 10.0;
@@ -309,7 +307,7 @@ export class DeterministicVirtualRuntime {
     const state = isChallenger ? this.challengerState : this.opponentState;
 
     return {
-      forkId: `fork-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      forkId: `fork-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`,
       forkedAtTimestampMs: Math.round(this.currentTimestampMs),
       targetPlayerId,
       code: state.code,

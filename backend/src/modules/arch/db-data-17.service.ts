@@ -1,3 +1,6 @@
+import { ConflictException } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
+
 /**
  * Architecture Service: Prisma Transaction Retry Coordinator
  * Subsystem: Database Scalability, Integrity & Analytics [DB-DATA-17]
@@ -37,11 +40,11 @@ export class PrismaTransactionRetryCoordinatorService {
         if (!this.isTransientError(err) || attempts >= this.maxRetries) {
           throw err;
         }
-        const backoff = this.baseBackoffMs * Math.pow(2, attempts - 1) + Math.floor(Math.random() * 20);
+        const backoff = this.baseBackoffMs * Math.pow(2, attempts - 1) + randomInt(0, 20);
         await sleepFn(backoff);
       }
     }
 
-    throw new Error('Transaction retry exceeded maximum attempts');
+    throw new ConflictException('Transaction retry exceeded maximum attempts');
   }
 }

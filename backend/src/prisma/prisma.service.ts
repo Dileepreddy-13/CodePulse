@@ -6,6 +6,7 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaClient, type Prisma } from '@prisma/client';
 import { ReplicaBalancerService } from './replica-balancer.service';
 import { ShardingRouterService } from './sharding-router.service';
@@ -169,6 +170,7 @@ export class PrismaService
     queryAnalyzerService?: QueryAnalyzerService,
     explainExecutor?: ExplainExecutor,
     rawRunner?: RawSqlRunner,
+    configService?: ConfigService,
   );
   constructor(
     @Optional()
@@ -195,6 +197,8 @@ export class PrismaService
     @Optional()
     @Inject('FEDERATED_REPORT_RUNNER')
     private readonly rawRunner?: RawSqlRunner,
+    @Optional()
+    private readonly configService?: ConfigService,
   ) {
     const firstArg: unknown = replicaBalancer;
     const secondArg: unknown = vaultService;
@@ -206,7 +210,9 @@ export class PrismaService
         : (vaultService as VaultService | undefined);
 
     const dynamicCreds = resolvedVault?.getCurrentDatabaseCredential();
-    const baseDbUrl = process.env.DATABASE_URL;
+    const baseDbUrl =
+      configService?.get<string>('DATABASE_URL') ??
+      process.env.DATABASE_URL;
 
     const datasourceUrl =
       dynamicCreds && baseDbUrl
@@ -236,7 +242,8 @@ export class PrismaService
     this.resolvedRawRunner = isFirstRunner ? firstArg : rawRunner;
 
     const thresholdMs = slowQueryThresholdMs(
-      process.env.SLOW_QUERY_THRESHOLD_MS,
+      this.configService?.get<string>('SLOW_QUERY_THRESHOLD_MS') ??
+        process.env.SLOW_QUERY_THRESHOLD_MS,
     );
     this.$on(
       'query',
@@ -268,7 +275,10 @@ export class PrismaService
   }
 
   async onModuleInit() {
-    if (process.env.SKIP_DB_CONNECT === 'true') {
+    const skipDbConnect =
+      this.configService?.get<string>('SKIP_DB_CONNECT') ??
+      process.env.SKIP_DB_CONNECT;
+    if (skipDbConnect === 'true') {
       this.logger.log(
         'PrismaService: SKIP_DB_CONNECT active. Skipping database connection.',
       );
@@ -277,7 +287,9 @@ export class PrismaService
     try {
       await this.$connect();
     } catch (err: unknown) {
-      if (process.env.NODE_ENV === 'test') {
+      const nodeEnv =
+        this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+      if (nodeEnv === 'test') {
         const message = err instanceof Error ? err.message : String(err);
         this.logger.warn(
           `PrismaService: Database connection deferred in test/smoke environment: ${message}`,
@@ -517,12 +529,7 @@ export class PrismaService
     fn: (tx: Prisma.TransactionClient) => Promise<T>,
     options?: DeadlockRetryOptions,
   ): Promise<T> {
-    const client = this as unknown as {
-      $transaction: (
-        cb: (tx: Prisma.TransactionClient) => Promise<T>,
-      ) => Promise<T>;
-    };
-    const runTx = (): Promise<T> => client.$transaction((tx) => fn(tx));
+    const runTx = (): Promise<T> => this.$transaction((tx) => fn(tx));
     if (this.deadlockResolver) {
       return this.deadlockResolver.executeWithDeadlockRetry(runTx, options);
     }

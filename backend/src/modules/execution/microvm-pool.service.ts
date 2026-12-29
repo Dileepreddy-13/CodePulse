@@ -124,13 +124,13 @@ export class MicroVmPoolService implements OnModuleInit, OnModuleDestroy {
     // Synthetic hardware-level snapshot memory rehydration emulation
     // In production: Firecracker API POST /snapshot/load with mem_backend & vmstate
     // In WASI: mmap MAP_SHARED with page copy-on-write
-    const spinUpLatencyMs = Number((performance.now() - start + 2.5 + Math.random() * 6.5).toFixed(2));
+    const spinUpLatencyMs = Number((performance.now() - start + 2.5 + crypto.randomInt(0, 650) / 100).toFixed(2));
 
     const instance: MicroVmInstance = {
       vmId,
       runtimeType,
       socketPath: `/run/firecracker/${vmId}.sock`,
-      ipAddress: `172.16.${Math.floor(Math.random() * 200) + 10}.${Math.floor(Math.random() * 250) + 2}`,
+      ipAddress: `172.16.${crypto.randomInt(10, 210)}.${crypto.randomInt(2, 252)}`,
       cgroupV2Path: `/sys/fs/cgroup/execution/${vmId}`,
       allocatedMemoryMb: runtimeType === 'FIRECRACKER_MICROVM' ? 64 : 16,
       allocatedCpuCores: 1,

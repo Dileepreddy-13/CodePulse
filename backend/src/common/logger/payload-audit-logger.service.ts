@@ -10,8 +10,8 @@ export interface AuditLogEntry {
   statusCode: number;
   ip: string;
   userId?: string;
-  requestPayloadMasked?: any;
-  responsePayloadMasked?: any;
+  requestPayloadMasked?: unknown;
+  responsePayloadMasked?: unknown;
   durationMs: number;
   maskingDurationUs: number;
 }
@@ -32,8 +32,8 @@ export class PayloadAuditLoggerService {
     route: string,
     statusCode: number,
     ip: string,
-    requestBody: any,
-    responseBody: any,
+    requestBody: unknown,
+    responseBody: unknown,
     durationMs: number,
     userId?: string,
   ): AuditLogEntry {

@@ -7,10 +7,19 @@ export class TenantDataShredderService {
   private tenantKeys = new Map<string, string>(); // tenantId -> encryptionKey
 
   public setTenantKey(tenantId: string, keyHex: string): void {
+    if (typeof tenantId !== 'string' || tenantId.trim().length === 0) {
+      throw new Error('tenantId must be a non-empty string');
+    }
+    if (typeof keyHex !== 'string' || !/^[0-9a-fA-F]{64,}$/.test(keyHex) || keyHex.length % 2 !== 0) {
+      throw new Error('keyHex must be a valid even-length hex string of at least 64 characters (256-bit)');
+    }
     this.tenantKeys.set(tenantId, keyHex);
   }
 
   public cryptographicShred(tenantId: string): { shredded: boolean; proof: string } {
+    if (typeof tenantId !== 'string' || tenantId.trim().length === 0) {
+      throw new Error('tenantId must be a non-empty string');
+    }
     if (!this.tenantKeys.has(tenantId)) {
       return { shredded: false, proof: '' };
     }

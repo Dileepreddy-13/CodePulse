@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { RedisService } from '../../common/redis/redis.service';
+import { RedisKeys } from '../../common/redis/redis-keys';
 
 export interface AuthorizationCodeData {
   code: string;
@@ -178,9 +179,22 @@ export class OAuthPkceService {
   private syncToRedis(code: string, data: AuthorizationCodeData, ttlSec: number): void {
     if (this.redis) {
       try {
-        const client = (this.redis as unknown as { getClient?: () => { setex?: (k: string, s: number, v: string) => Promise<unknown> } }).getClient?.();
-        if (client?.setex) {
-          client.setex(`oauth:code:${code}`, ttlSec, JSON.stringify(data)).catch(() => {});
+        const getClient: unknown = Reflect.get(this.redis, 'getClient');
+        const rawClient: unknown =
+          typeof getClient === 'function' ? getClient.call(this.redis) : undefined;
+        const setex: unknown =
+          rawClient && typeof rawClient === 'object'
+            ? Reflect.get(rawClient, 'setex')
+            : undefined;
+        if (typeof setex === 'function') {
+          Promise.resolve(
+            setex.call(
+              rawClient,
+              RedisKeys.oauthPkceCode(code),
+              ttlSec,
+              JSON.stringify(data),
+            ),
+          ).catch(() => {});
         }
       } catch {
         // non-blocking
@@ -191,9 +205,17 @@ export class OAuthPkceService {
   private deleteFromRedis(code: string): void {
     if (this.redis) {
       try {
-        const client = (this.redis as unknown as { getClient?: () => { del?: (k: string) => Promise<unknown> } }).getClient?.();
-        if (client?.del) {
-          client.del(`oauth:code:${code}`).catch(() => {});
+        const getClient: unknown = Reflect.get(this.redis, 'getClient');
+        const rawClient: unknown =
+          typeof getClient === 'function' ? getClient.call(this.redis) : undefined;
+        const del: unknown =
+          rawClient && typeof rawClient === 'object'
+            ? Reflect.get(rawClient, 'del')
+            : undefined;
+        if (typeof del === 'function') {
+          Promise.resolve(
+            del.call(rawClient, RedisKeys.oauthPkceCode(code)),
+          ).catch(() => {});
         }
       } catch {
         // non-blocking

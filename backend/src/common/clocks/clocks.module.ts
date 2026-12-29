@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { HybridLogicalClockService } from './hybrid-logical-clock.service';
 
 @Global()
@@ -6,8 +7,14 @@ import { HybridLogicalClockService } from './hybrid-logical-clock.service';
   providers: [
     {
       provide: HybridLogicalClockService,
-      useFactory: () => {
-        const nodeId = process.env.POD_NAME || process.env.NODE_ID || `pod-${process.pid}`;
+      inject: [{ token: ConfigService, optional: true }],
+      useFactory: (configService?: ConfigService) => {
+        const nodeId =
+          configService?.get<string>('POD_NAME') ||
+          configService?.get<string>('NODE_ID') ||
+          process.env.POD_NAME ||
+          process.env.NODE_ID ||
+          `pod-${process.pid}`;
         return new HybridLogicalClockService(nodeId, 250);
       },
     },

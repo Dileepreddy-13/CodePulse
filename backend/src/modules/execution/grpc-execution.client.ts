@@ -6,6 +6,7 @@ import {
   OnModuleDestroy,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as grpc from '@grpc/grpc-js';
 import * as protoLoader from '@grpc/proto-loader';
 import * as path from 'path';
@@ -109,13 +110,19 @@ export class GrpcExecutionClient implements OnModuleInit, OnModuleDestroy {
   private roundRobinCounter = 0;
   private healthCheckTimer?: NodeJS.Timeout;
 
-  constructor(@Optional() config?: GrpcClientConfig) {
+  constructor(
+    @Optional() config?: GrpcClientConfig,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
     this.protoPath =
       config?.protoPath ||
       path.resolve(__dirname, '../../../../proto/execution.proto');
+    const rawEndpoints =
+      this.configService?.get<string>('GRPC_RUNNER_ENDPOINTS') ||
+      process.env.GRPC_RUNNER_ENDPOINTS;
     this.endpoints = config?.endpoints ||
-      (process.env.GRPC_RUNNER_ENDPOINTS
-        ? process.env.GRPC_RUNNER_ENDPOINTS.split(',')
+      (rawEndpoints
+        ? rawEndpoints.split(',')
         : ['localhost:50051', 'localhost:50052']);
     this.poolSize = config?.poolSizePerNode || 4;
     this.strategy = config?.loadBalancingStrategy || 'ROUND_ROBIN';
@@ -398,7 +405,9 @@ export class GrpcExecutionClient implements OnModuleInit, OnModuleDestroy {
           end: () => {
             try {
               call.end();
-            } catch {}
+            } catch (err) {
+              this.logger.debug(`gRPC bidi stream end skipped: ${err instanceof Error ? err.message : String(err)}`);
+            }
             if (!receivedData) {
               receivedData = true;
               this.emitSimulatedBidiStatus(onStatus);
@@ -472,7 +481,14 @@ export class GrpcExecutionClient implements OnModuleInit, OnModuleDestroy {
     for (let i = 0; i < sampleCount; i++) {
       const str = JSON.stringify(mockPayload);
       if (i === 0) jsonBytes = Buffer.byteLength(str, 'utf8');
-      JSON.parse(str);
+      try {
+        const parsed: unknown = JSON.parse(str);
+        if (typeof parsed !== 'object' || parsed === null) {
+          throw new Error('Unexpected benchmark JSON payload');
+        }
+      } catch {
+        // Ignore malformed benchmark payload
+      }
     }
     const jsonDurationMs = Math.max(0.1, performance.now() - jsonStart);
 
@@ -603,7 +619,9 @@ export class GrpcExecutionClient implements OnModuleInit, OnModuleDestroy {
           if (typeof client.close === 'function') {
             client.close();
           }
-        } catch {}
+        } catch (err) {
+          this.logger.debug(`gRPC client close skipped: ${err instanceof Error ? err.message : String(err)}`);
+        }
       }
       node.clientPool.length = 0;
     }

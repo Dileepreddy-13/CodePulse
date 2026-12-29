@@ -13,6 +13,7 @@ import {
   Post,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 
 export type ChaosFaultKind =
   | 'LATENCY_SPIKE'
@@ -66,8 +67,15 @@ export class ChaosService {
   private readonly maxAllowedRtoMs = 30_000;
   private readonly environment: string;
 
-  constructor(@Optional() environment?: string) {
-    this.environment = environment ?? process.env.NODE_ENV ?? 'development';
+  constructor(
+    @Optional() environment?: string,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
+    this.environment =
+      environment ??
+      this.configService?.get<string>('NODE_ENV') ??
+      process.env.NODE_ENV ??
+      'development';
   }
 
   /**
@@ -246,7 +254,10 @@ export class ChaosService {
  */
 @Controller('admin/chaos')
 export class AdminChaosController {
-  constructor(private readonly chaosService: ChaosService) {}
+  constructor(
+    private readonly chaosService: ChaosService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {}
 
   @Post('inject')
   @HttpCode(HttpStatus.OK)
@@ -256,7 +267,10 @@ export class AdminChaosController {
   ): ActiveChaosFault {
     this.chaosService.assertStagingOrTestEnvironment();
 
-    const expectedSecret = process.env.CHAOS_SECRET || 'staging-chaos-secret-token';
+    const expectedSecret =
+      this.configService?.get<string>('CHAOS_SECRET') ||
+      process.env.CHAOS_SECRET ||
+      'staging-chaos-secret-token';
     if (!providedSecret || !this.constantTimeEquals(providedSecret, expectedSecret)) {
       throw new UnauthorizedException('Invalid or missing X-Chaos-Secret token');
     }

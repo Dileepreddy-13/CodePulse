@@ -1,3 +1,5 @@
+import { RequestTimeoutException } from '@nestjs/common';
+
 /**
  * Architecture Service: Prisma Query Execution Timeout Interceptor
  * Subsystem: Database Scalability, Integrity & Analytics [DB-DATA-09]
@@ -26,7 +28,7 @@ export class PrismaQueryTimeoutInterceptorService {
       return await queryFn(controller.signal);
     } catch (err: any) {
       if (controller.signal.aborted) {
-        throw new Error(`Query execution timeout: '${operationName}' exceeded ${duration}ms and was cancelled`);
+        throw new RequestTimeoutException(`Query execution timeout: '${operationName}' exceeded ${duration}ms and was cancelled`);
       }
       throw err;
     } finally {

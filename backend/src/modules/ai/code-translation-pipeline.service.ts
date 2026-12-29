@@ -3,7 +3,7 @@ import { CodeTranslationResult } from '../../types/ai';
 export class CodeTranslationPipeline {
   translatePythonToTypescript(pythonCode: string): CodeTranslationResult {
     let tsCode = pythonCode
-      .replace(/def\s+([a-zA-Z0-9_]+)\s*\(([^)]*)\):/g, 'function $1($2): any {')
+      .replace(/def\s+([a-zA-Z0-9_]+)\s*\(([^)]*)\):/g, 'function $1($2): unknown {')
       .replace(/\bTrue\b/g, 'true')
       .replace(/\bFalse\b/g, 'false')
       .replace(/\bNone\b/g, 'null')

@@ -41,22 +41,25 @@ function inferPlatform(url: string): SocialPlatform {
 }
 
 function loadLinks(userId: string, initialLinks: Array<{ url: string }>): SocialLink[] {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+  if (typeof window !== "undefined") {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
     if (Array.isArray(saved?.[userId])) {
       return saved[userId].filter((link: unknown): link is SocialLink => {
         if (!link || typeof link !== "object") return false;
         const candidate = link as SocialLink;
         return PLATFORMS.includes(candidate.platform) && typeof candidate.url === "string" && !validateSocialUrl(candidate.platform, candidate.url);
       });
-    }
-  } catch { /* Continue with profile links when storage is unavailable. */ }
+      }
+    } catch { /* Continue with profile links when storage is unavailable. */ }
+  }
   return initialLinks
     .filter((link) => typeof link?.url === "string" && !validateSocialUrl(inferPlatform(link.url), link.url))
     .map((link) => ({ platform: inferPlatform(link.url), url: link.url }));
 }
 
 function persistLinks(userId: string, links: SocialLink[]): boolean {
+  if (typeof window === "undefined") return false;
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
     const all = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};

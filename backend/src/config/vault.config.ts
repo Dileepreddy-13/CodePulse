@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 
 export interface VaultConfig {
@@ -24,13 +25,13 @@ export function resolveLocalEncryptionKey(
   rawKey: string | undefined = process.env.VAULT_LOCAL_ENCRYPTION_KEY,
 ): string {
   if (!rawKey) {
-    throw new Error(
+    throw new ServiceUnavailableException(
       'VAULT_LOCAL_ENCRYPTION_KEY must be configured; fallback encryption keys are disabled.',
     );
   }
 
   if (Buffer.byteLength(rawKey, 'utf8') !== 32) {
-    throw new Error(
+    throw new ServiceUnavailableException(
       'VAULT_LOCAL_ENCRYPTION_KEY must be exactly 32 bytes for AES-256 encryption.',
     );
   }
@@ -112,7 +113,7 @@ export function mergeVaultConfig(
   if (customConfig) {
     for (const [key, value] of Object.entries(customConfig)) {
       if (value !== undefined) {
-        (merged as unknown as Record<string, unknown>)[key] = value;
+        Reflect.set(merged, key, value);
       }
     }
   }
@@ -140,7 +141,7 @@ export function resolveInitialJwtKey(serviceName: string): string {
   if (process.env.NODE_ENV === 'test') {
     return crypto.randomBytes(32).toString('hex');
   }
-  throw new Error(
+  throw new ServiceUnavailableException(
     `JWT_SECRET must be configured for ${serviceName}; hardcoded fallback secrets are disabled.`,
   );
 }

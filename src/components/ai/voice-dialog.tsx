@@ -52,7 +52,7 @@ export const VoiceDialog: React.FC<VoiceDialogProps> = ({
             <Sparkles className="w-5 h-5 text-indigo-400" />
             <h3 className="font-bold text-white text-base">Voice Codebase Assistant ({repoName})</h3>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white transition">
+          <button type="button" onClick={onClose} className="text-slate-400 hover:text-white transition">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -60,6 +60,7 @@ export const VoiceDialog: React.FC<VoiceDialogProps> = ({
         {/* Voice Trigger Microphone */}
         <div className="flex flex-col items-center justify-center py-6 space-y-3">
           <button
+            type="button"
             onClick={toggleListening}
             className={`p-5 rounded-full transition shadow-xl ${
               isListening

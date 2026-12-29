@@ -1,6 +1,8 @@
+import { BadRequestException } from '@nestjs/common';
+
 export class ShareableAchievementLinkManager {
   generateShareLink(achievementId: string, baseUrl = 'https://codepulse.io'): string {
-    if (!achievementId) throw new Error('Achievement ID is required');
+    if (!achievementId) throw new BadRequestException('Achievement ID is required');
     const safeId = encodeURIComponent(achievementId);
     return `${baseUrl}/achievements/${safeId}?shared=true`;
   }

@@ -4,8 +4,10 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import * as crypto from 'crypto';
 
@@ -172,7 +174,10 @@ export class CodepulseMcpServer {
     },
   ];
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {}
 
   /**
    * Verify API key authentication for third-party MCP clients (Claude Desktop, Cursor)
@@ -180,7 +185,10 @@ export class CodepulseMcpServer {
   public verifyApiKey(apiKey?: string): boolean {
     if (!apiKey) return false;
     // Legitimate keys start with cp_mcp_ or matches system secret
-    if (apiKey === process.env.CODEPULSE_MCP_API_KEY) return true;
+    const configuredKey =
+      this.configService?.get<string>('CODEPULSE_MCP_API_KEY') ||
+      process.env.CODEPULSE_MCP_API_KEY;
+    if (configuredKey && apiKey === configuredKey) return true;
     if (apiKey.startsWith('cp_mcp_') && apiKey.length >= 24) return true;
     return false;
   }

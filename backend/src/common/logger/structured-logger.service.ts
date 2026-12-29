@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import * as os from 'os';
 import { Injectable, LoggerService, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { trace } from '@opentelemetry/api';
 import { PiiRedactorService } from '../logging/pii-redactor.service';
 
@@ -74,9 +75,14 @@ export class StructuredLoggerService implements LoggerService {
     @Optional() piiRedactor?: PiiRedactorService,
     @Optional() serviceName?: string,
     @Optional() writer?: (line: string, isError: boolean) => void,
+    @Optional() configService?: ConfigService,
   ) {
     this.piiRedactor = piiRedactor ?? new PiiRedactorService();
-    this.serviceName = serviceName ?? process.env.SERVICE_NAME ?? 'codepulse-backend';
+    this.serviceName =
+      serviceName ??
+      configService?.get<string>('SERVICE_NAME') ??
+      process.env.SERVICE_NAME ??
+      'codepulse-backend';
     this.hostname = os.hostname();
     this.writer =
       writer ??
