@@ -72,15 +72,21 @@ export class CachePreloaderService {
   /**
    * Reads a pre-warmed entity from cache (Redis or local store).
    */
-  public async get<T>(cacheKey: string): Promise<T | null> {
+  public async get<T>(
+    cacheKey: string,
+    guard?: (val: unknown) => val is T,
+  ): Promise<T | null> {
     const now = Date.now();
 
     if (this.redisService) {
       try {
         const redisVal = await this.redisService.get(cacheKey);
         if (redisVal) {
-          this.cacheHits++;
-          return JSON.parse(redisVal) as T;
+          const parsed: unknown = JSON.parse(redisVal);
+          if (parsed !== null && parsed !== undefined && (!guard || guard(parsed))) {
+            this.cacheHits++;
+            return parsed as T;
+          }
         }
       } catch {
         // Fallback to local store
