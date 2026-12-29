@@ -188,7 +188,12 @@ export async function* streamCommentaryChunks(
                     const raw = decoder.decode(value, { stream: true });
                     for (const line of raw.split('\n')) {
                         if (!line.startsWith('data: ') || line === 'data: [DONE]') continue;
-                        const parsed = JSON.parse(line.slice(6));
+                        let parsed: { choices?: Array<{ delta?: { content?: string } }> };
+                        try {
+                            parsed = JSON.parse(line.slice(6));
+                        } catch {
+                            continue;
+                        }
                         const delta = parsed.choices?.[0]?.delta?.content || '';
                         if (!delta) continue;
                         fullText += delta;
