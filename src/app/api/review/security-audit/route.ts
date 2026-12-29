@@ -69,6 +69,7 @@ export async function PUT(request: NextRequest) {
         if (ghToken && ghRepo) {
             const prRes = await fetch(`https://api.github.com/repos/${ghRepo}/pulls`, {
                 method: 'POST',
+                signal: AbortSignal.timeout(10000),
                 headers: {
                     Authorization: `Bearer ${ghToken}`,
                     Accept: 'application/vnd.github+json',
