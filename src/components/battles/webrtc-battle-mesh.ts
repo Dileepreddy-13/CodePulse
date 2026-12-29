@@ -330,14 +330,18 @@ export class WebRtcBattleMesh {
 
       // Handle string payloads (heartbeat pings / fallback / raw JSON frames)
       try {
-        const parsed = JSON.parse(payloadText);
-        if (parsed.type === '__ping__') {
+        const parsed: unknown = JSON.parse(payloadText);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return;
+        }
+        const msg = parsed as Record<string, any>;
+        if (msg.type === '__ping__') {
           // Respond immediately with pong to calculate roundtrip RTT
           if (this.dataChannel && this.dataChannel.readyState === 'open') {
             this.dataChannel.send(
               JSON.stringify({
                 type: '__pong__',
-                id: parsed.id,
+                id: msg.id,
                 sentTimestamp: parsed.sentTimestamp,
                 remoteTimestamp: Date.now(),
               }),
