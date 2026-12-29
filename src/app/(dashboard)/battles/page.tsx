@@ -148,7 +148,16 @@ export default function BattlesPage() {
           throw new Error("Could not find the GitHub user.");
         }
         p1Data = (await res1.json()) as BattlePlayerData;
-        p2Data = botToDevData(bot) as unknown as BattlePlayerData;
+        const botDev = botToDevData(bot);
+        p2Data = {
+          id: botDev.id,
+          username: botDev.username,
+          name: botDev.name,
+          avatarUrl: botDev.avatarUrl,
+          stats: botDev.stats,
+          rating: botDev.rating,
+          languages: botDev.languages,
+        };
       } else {
         const [res1, res2] = await Promise.all([
           fetch(`/api/github/developer?username=${encodeURIComponent(p1)}`),
