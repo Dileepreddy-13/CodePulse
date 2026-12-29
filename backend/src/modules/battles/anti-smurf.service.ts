@@ -459,17 +459,20 @@ export class AntiSmurfService {
 
     if (this.prisma) {
       try {
-        const prismaAny = this.prisma as unknown as {
+        const candidate = this.prisma as {
           smurfDetectionAudit?: {
-            create: (args: unknown) => Promise<unknown>;
+            create?: (args: unknown) => Promise<unknown>;
           };
           notification?: {
-            create: (args: unknown) => Promise<unknown>;
+            create?: (args: unknown) => Promise<unknown>;
           };
         };
 
-        if (prismaAny.smurfDetectionAudit) {
-          await prismaAny.smurfDetectionAudit.create({
+        if (
+          candidate.smurfDetectionAudit &&
+          typeof candidate.smurfDetectionAudit.create === 'function'
+        ) {
+          await candidate.smurfDetectionAudit.create({
             data: {
               userId: result.userId,
               battleId: result.battleId,
@@ -477,13 +480,17 @@ export class AntiSmurfService {
               isFlagged: result.isSmurfFlagged,
               mmrMultiplier: result.mmrMultiplier,
               recommendedTier: result.recommendedTier,
-              featureVector: result.features as unknown as object,
+              featureVector: { ...result.features },
             },
           });
         }
 
-        if (result.isSmurfFlagged && prismaAny.notification) {
-          await prismaAny.notification.create({
+        if (
+          result.isSmurfFlagged &&
+          candidate.notification &&
+          typeof candidate.notification.create === 'function'
+        ) {
+          await candidate.notification.create({
             data: {
               userId: result.userId,
               type: 'ACHIEVEMENT',

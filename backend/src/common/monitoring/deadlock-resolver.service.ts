@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 
 export interface PgLockWaitRow {
   blockedPid: number;
@@ -264,9 +265,14 @@ export class DeadlockResolverService {
           this.totalRetryRecoveries += 1;
         }
         return result;
-      } catch (err: any) {
-        const code = String(err?.code || err?.meta?.code || '');
-        const msg = String(err?.message || '');
+      } catch (err: unknown) {
+        const errObj = (err && typeof err === 'object' ? err : {}) as {
+          code?: unknown;
+          meta?: { code?: unknown };
+          message?: unknown;
+        };
+        const code = String(errObj.code || errObj.meta?.code || '');
+        const msg = err instanceof Error ? err.message : String(errObj.message || '');
         const isDeadlockOrContention =
           RETRYABLE_PG_CODES.has(code) ||
           /deadlock detected|40P01|could not serialize access|lock timeout/i.test(msg);
@@ -279,8 +285,8 @@ export class DeadlockResolverService {
         this.recordDeadlockEvent(0);
 
         // Full jitter: uniform random in [0, min(maxDelayMs, baseDelayMs * 2^attempt)]
-        const ceiling = Math.min(maxDelayMs, baseDelayMs * Math.pow(2, attempt));
-        const jitterDelayMs = Math.max(1, Math.floor(Math.random() * ceiling));
+        const ceiling = Math.floor(Math.min(maxDelayMs, baseDelayMs * Math.pow(2, attempt)));
+        const jitterDelayMs = Math.max(1, ceiling > 0 ? randomInt(0, ceiling) : 0);
 
         this.logger.warn(
           `Retrying ${opName} after transient deadlock (${code || '40P01'}) attempt ${attempt}/${maxRetries} in ${jitterDelayMs}ms`,

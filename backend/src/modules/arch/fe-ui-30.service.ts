@@ -1,3 +1,5 @@
+import { ServiceUnavailableException } from '@nestjs/common';
+
 /**
  * Architecture Service: PWA Offline Cache Manager
  * Subsystem: Advanced Frontend Architecture & UI [FE-UI-30]
@@ -42,6 +44,6 @@ export class PwaOfflineCacheManagerService {
 
     const cached = this.getCachedResponse(url);
     if (cached) return { source: 'CACHE', body: cached };
-    throw new Error('Offline and asset not cached');
+    throw new ServiceUnavailableException('Offline and asset not cached');
   }
 }

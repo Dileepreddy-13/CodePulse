@@ -2,6 +2,10 @@ import { RankedReviewSuggestions, ReviewSuggestion } from '../../types/ai';
 
 export class AiReviewSuggestionRankerService {
   rankSuggestions(suggestions: ReviewSuggestion[]): RankedReviewSuggestions {
+    if (!Array.isArray(suggestions)) {
+      throw new Error('suggestions must be an array');
+    }
+
     const categoryWeights: Record<string, number> = {
       'security': 100,
       'bug': 75,
@@ -9,9 +13,14 @@ export class AiReviewSuggestionRankerService {
       'style': 25
     };
 
+    const normalizedScore = (raw: number): number => {
+      if (!Number.isFinite(raw)) return 0;
+      return Math.min(1, Math.max(0, raw));
+    };
+
     const scored = [...suggestions].sort((a, b) => {
-      const scoreA = (categoryWeights[a.category] || 10) * a.confidenceScore;
-      const scoreB = (categoryWeights[b.category] || 10) * b.confidenceScore;
+      const scoreA = (categoryWeights[a.category] || 10) * normalizedScore(a.confidenceScore);
+      const scoreB = (categoryWeights[b.category] || 10) * normalizedScore(b.confidenceScore);
       return scoreB - scoreA;
     });
 

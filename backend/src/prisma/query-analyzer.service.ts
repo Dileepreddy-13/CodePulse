@@ -1,3 +1,6 @@
+import { Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+
 export interface ExplainPlanNode {
   'Node Type'?: string;
   'Relation Name'?: string;
@@ -32,8 +35,13 @@ export interface ExplainExecutor {
 export const QUERY_COST_THRESHOLD = 5000;
 export const SEQ_SCAN_ROW_THRESHOLD = 10000;
 
-export function isQueryAnalyzerEnabled(nodeEnv = process.env.NODE_ENV): boolean {
-  const normalized = (nodeEnv ?? 'development').toLowerCase();
+export function isQueryAnalyzerEnabled(
+  nodeEnv?: string,
+  configService?: ConfigService,
+): boolean {
+  const resolved =
+    nodeEnv ?? configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+  const normalized = (resolved ?? 'development').toLowerCase();
   return normalized !== 'production';
 }
 
@@ -91,10 +99,20 @@ export function extractCostAndScans(plans: ExplainJsonPayload[]): {
   };
 }
 
+@Injectable()
 export class QueryAnalyzerService {
   private readonly diagnosticsLog: QueryAnalysisResult[] = [];
+  private readonly nodeEnv: string | undefined;
 
-  constructor(private readonly nodeEnv = process.env.NODE_ENV) {}
+  constructor(
+    @Optional() nodeEnv?: string,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
+    this.nodeEnv =
+      nodeEnv ??
+      this.configService?.get<string>('NODE_ENV') ??
+      process.env.NODE_ENV;
+  }
 
   async analyzeQuery(params: {
     modelOrTarget: string;

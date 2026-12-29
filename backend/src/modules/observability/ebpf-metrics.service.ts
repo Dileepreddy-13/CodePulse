@@ -3,7 +3,9 @@ import {
   Logger,
   OnModuleInit,
   OnModuleDestroy,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Gauge, Histogram, Counter, Registry } from 'prom-client';
 
 export type MonitoredService = 'POSTGRES' | 'REDIS' | 'NESTJS' | 'UNKNOWN';
@@ -124,7 +126,7 @@ export class EbpfMetricsService implements OnModuleInit, OnModuleDestroy {
 
   private readonly recentStalls: EbpfMetricsSummary['recentStalls'] = [];
 
-  constructor() {
+  constructor(@Optional() private readonly configService?: ConfigService) {
     this.registry = new Registry();
 
     this.tcpHandshakeLatencyHistogram = new Histogram({
@@ -166,7 +168,10 @@ export class EbpfMetricsService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit(): void {
-    if (process.env.CI_SMOKE_BOOT === 'true') {
+    const ciSmokeBoot =
+      this.configService?.get<string>('CI_SMOKE_BOOT') ??
+      process.env.CI_SMOKE_BOOT;
+    if (ciSmokeBoot === 'true') {
       return;
     }
     this.startRingBufferConsumer();

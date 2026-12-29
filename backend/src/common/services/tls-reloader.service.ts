@@ -41,16 +41,14 @@ export class TlsReloaderService {
     );
 
     // If we already have an active secure context, immediately apply it to the new server
-    if (
-      this.activeSecureContext &&
-      typeof (server as unknown as { setSecureContext: (ctx: unknown) => void })
-        .setSecureContext === 'function'
-    ) {
+    const setSecureContext =
+      server && typeof server === 'object'
+        ? Reflect.get(server, 'setSecureContext')
+        : undefined;
+    if (this.activeSecureContext && typeof setSecureContext === 'function') {
       try {
         const secureCtx = this.activeSecureContext;
-        (
-          server as unknown as { setSecureContext: (ctx: unknown) => void }
-        ).setSecureContext(secureCtx.context);
+        setSecureContext.call(server, secureCtx.context);
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
         this.logger.warn(
@@ -94,14 +92,12 @@ export class TlsReloaderService {
       let updatedCount = 0;
       const secureCtx = newSecureContext;
       for (const server of this.registeredServers) {
-        if (
-          typeof (
-            server as unknown as { setSecureContext: (ctx: unknown) => void }
-          ).setSecureContext === 'function'
-        ) {
-          (
-            server as unknown as { setSecureContext: (ctx: unknown) => void }
-          ).setSecureContext(secureCtx.context);
+        const setSecureContext =
+          server && typeof server === 'object'
+            ? Reflect.get(server, 'setSecureContext')
+            : undefined;
+        if (typeof setSecureContext === 'function') {
+          setSecureContext.call(server, secureCtx.context);
           updatedCount++;
         }
       }

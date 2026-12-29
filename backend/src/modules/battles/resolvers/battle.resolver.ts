@@ -38,9 +38,19 @@ export class BattleResolver {
           map.set(uid, []);
         }
         for (const b of battles) {
-          map.get(b.challengerId)?.push(b as unknown as BattleEntity);
+          const entity: BattleEntity = {
+            id: b.id,
+            challengerId: b.challengerId,
+            opponentId: b.opponentId,
+            status: b.status,
+            category: b.category,
+            challengerScore: b.challengerScore,
+            opponentScore: b.opponentScore,
+            winnerId: b.winnerId,
+          };
+          map.get(b.challengerId)?.push(entity);
           if (b.opponentId !== b.challengerId) {
-            map.get(b.opponentId)?.push(b as unknown as BattleEntity);
+            map.get(b.opponentId)?.push(entity);
           }
         }
         return userIds.map((uid) => map.get(uid) ?? []);

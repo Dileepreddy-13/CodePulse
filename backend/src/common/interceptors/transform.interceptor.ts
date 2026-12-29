@@ -10,7 +10,7 @@ import { map } from 'rxjs/operators';
 export interface Response<T> {
   success: boolean;
   data: T;
-  meta?: any;
+  meta?: unknown;
   timestamp: string;
 }
 

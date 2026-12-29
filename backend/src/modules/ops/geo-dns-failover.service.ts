@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { CloudflareDnsControllerService, DnsPoolMember } from './cloudflare-dns-controller.service';
 
 export interface RegionEndpointConfig {
@@ -109,7 +109,7 @@ export class GeoDnsFailoverService implements OnModuleInit, OnModuleDestroy {
   ): Promise<HealthCheckResult> {
     const member = this.dnsController.getPoolMember(regionId);
     if (!member) {
-      throw new Error(`Region ${regionId} not found in DNS controller`);
+      throw new NotFoundException(`Region ${regionId} not found in DNS controller`);
     }
 
     let result: HealthCheckResult;

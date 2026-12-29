@@ -150,7 +150,25 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const envelope = body as unknown as SignedWebhookEnvelope;
+        const envelope: SignedWebhookEnvelope = {
+            signature: body.signature,
+            platform: body.platform as SignedWebhookEnvelope['platform'],
+            developerId: body.developerId,
+            developerHandle:
+                typeof body.developerHandle === 'string'
+                    ? body.developerHandle
+                    : body.developerId,
+            deliveryId: body.deliveryId,
+            timestamp:
+                typeof body.timestamp === 'string'
+                    ? body.timestamp
+                    : new Date().toISOString(),
+            eventType:
+                typeof body.eventType === 'string'
+                    ? (body.eventType as SignedWebhookEnvelope['eventType'])
+                    : 'pr_merged',
+            payload: body.payload as SignedWebhookEnvelope['payload'],
+        };
         const ingested = ingestSignedFederatedWebhook(envelope);
         return NextResponse.json(ingested, { status: 200 });
     } catch (err) {

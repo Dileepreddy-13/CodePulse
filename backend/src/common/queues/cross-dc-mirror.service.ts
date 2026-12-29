@@ -1,7 +1,7 @@
 export interface MirrorRecord {
   id: string;
   topic: string;
-  payload: any;
+  payload: unknown;
   headers: {
     originDc: string;
     visitedDcs: string[]; // loop prevention provenance tag
@@ -43,7 +43,7 @@ export class CrossDcMirrorService {
     };
   }
 
-  public createOutboundRecord(id: string, topic: string, payload: any): MirrorRecord {
+  public createOutboundRecord(id: string, topic: string, payload: unknown): MirrorRecord {
     return {
       id,
       topic,

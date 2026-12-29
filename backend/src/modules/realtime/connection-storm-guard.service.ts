@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 
 @Injectable()
 export class ConnectionStormGuardService {
@@ -16,7 +17,7 @@ export class ConnectionStormGuardService {
     if (this.connectionCount >= this.maxConnectionsPerSecond) {
       // Return exponential backoff with full jitter (e.g. 1000ms to 4000ms)
       const baseBackoff = 2000;
-      const jitter = Math.floor(Math.random() * baseBackoff);
+      const jitter = randomInt(0, baseBackoff);
       return { allowed: false, retryAfterMs: baseBackoff + jitter };
     }
 

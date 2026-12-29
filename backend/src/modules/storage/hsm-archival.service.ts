@@ -176,7 +176,16 @@ export class HsmArchivalService {
     if (batch.storageTier === 'S3_STANDARD') {
       // Instant retrieval from S3 Standard
       const decompressed = await gunzip(batch.dataPayloadGz);
-      const parsed = JSON.parse(decompressed.toString('utf-8'));
+      let parsed: { columns?: Record<string, any[]> };
+      try {
+        const raw: unknown = JSON.parse(decompressed.toString('utf-8'));
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+          throw new Error('Invalid archived batch payload shape');
+        }
+        parsed = raw as { columns?: Record<string, any[]> };
+      } catch {
+        throw new Error('Malformed archived batch JSON payload');
+      }
 
       const records: ArchivedBattleSubmission[] = [];
       const col = parsed.columns;
@@ -243,7 +252,16 @@ export class HsmArchivalService {
     }
 
     const decompressed = await gunzip(batch.dataPayloadGz);
-    const parsed = JSON.parse(decompressed.toString('utf-8'));
+    let parsed: { columns?: Record<string, any[]> };
+    try {
+      const raw: unknown = JSON.parse(decompressed.toString('utf-8'));
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        throw new Error('Invalid archived batch payload shape');
+      }
+      parsed = raw as { columns?: Record<string, any[]> };
+    } catch {
+      throw new Error('Malformed archived batch JSON payload');
+    }
 
     const records: ArchivedBattleSubmission[] = [];
     const col = parsed.columns;

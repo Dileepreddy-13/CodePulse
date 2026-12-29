@@ -1,6 +1,7 @@
-import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { RedisService } from '../../../common/redis/redis.service';
+import { RedisKeys } from '../../../common/redis/redis-keys';
 
 const LUA_RENEW_SCRIPT = `
 if redis.call("get", KEYS[1]) == ARGV[1] then
@@ -69,7 +70,7 @@ export class DistributedLeaderElectionService implements OnModuleDestroy {
     tournamentId: string,
     podId: string,
   ): Promise<boolean> {
-    const key = `tournament:leader:${tournamentId}`;
+    const key = RedisKeys.tournamentLeader(tournamentId);
     const now = Date.now();
 
     try {
@@ -137,7 +138,7 @@ export class DistributedLeaderElectionService implements OnModuleDestroy {
     ...args: (string | number)[]
   ): Promise<unknown> {
     if (typeof client.evalsha !== 'function') {
-      throw new Error('Redis client does not support evalsha');
+      throw new ServiceUnavailableException('Redis client does not support evalsha');
     }
     try {
       return await client.evalsha(sha1, numKeys, ...args);
@@ -151,11 +152,21 @@ export class DistributedLeaderElectionService implements OnModuleDestroy {
     }
   }
 
+  private isRedisLuaClient(client: unknown): client is RedisLuaClient {
+    if (typeof client !== 'object' || client === null) {
+      return false;
+    }
+    const c = client as Record<string, unknown>;
+    return (
+      typeof c.evalsha === 'function' || typeof c.eval === 'function'
+    );
+  }
+
   /**
    * Continuous background heartbeat renewing the Redlock lease before it expires.
    */
   private startRenewalHeartbeat(tournamentId: string, podId: string): void {
-    const key = `tournament:leader:${tournamentId}`;
+    const key = RedisKeys.tournamentLeader(tournamentId);
     if (this.activeLeases.has(tournamentId)) {
       clearInterval(this.activeLeases.get(tournamentId)!.timer);
     }
@@ -164,9 +175,9 @@ export class DistributedLeaderElectionService implements OnModuleDestroy {
       void (async () => {
         try {
           const client = this.redis?.getClient();
-          if (client) {
+          if (this.isRedisLuaClient(client)) {
             const renewed = await this.executeLuaSha(
-              client as unknown as RedisLuaClient,
+              client,
               LUA_RENEW_SCRIPT,
               LUA_RENEW_SHA,
               1,
@@ -211,7 +222,7 @@ export class DistributedLeaderElectionService implements OnModuleDestroy {
     tournamentId: string,
     podId: string,
   ): Promise<void> {
-    const key = `tournament:leader:${tournamentId}`;
+    const key = RedisKeys.tournamentLeader(tournamentId);
     if (this.activeLeases.has(tournamentId)) {
       clearInterval(this.activeLeases.get(tournamentId)!.timer);
       this.activeLeases.delete(tournamentId);
@@ -219,9 +230,9 @@ export class DistributedLeaderElectionService implements OnModuleDestroy {
 
     try {
       const client = this.redis?.getClient();
-      if (client) {
+      if (this.isRedisLuaClient(client)) {
         await this.executeLuaSha(
-          client as unknown as RedisLuaClient,
+          client,
           LUA_RELEASE_SCRIPT,
           LUA_RELEASE_SHA,
           1,
@@ -269,7 +280,7 @@ export class DistributedLeaderElectionService implements OnModuleDestroy {
   }
 
   public isLeader(tournamentId: string, podId: string): boolean {
-    const key = `tournament:leader:${tournamentId}`;
+    const key = RedisKeys.tournamentLeader(tournamentId);
     const lease = this.activeLeases.get(tournamentId);
     if (lease && lease.podId === podId) return true;
 

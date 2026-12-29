@@ -1,5 +1,11 @@
-import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
-import { randomBytes } from 'crypto';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  Optional,
+} from '@nestjs/common';
+import { randomBytes, randomInt } from 'crypto';
 import { RedisService } from './redis.service';
 
 export interface RedlockLease {
@@ -164,7 +170,7 @@ export class DistributedLockService implements OnModuleDestroy {
 
       // Backoff with randomized jitter before next retry
       if (attempt < retryCount) {
-        const jitter = Math.floor(Math.random() * 50);
+        const jitter = randomInt(0, 50);
         await new Promise((r) => setTimeout(r, retryDelay + jitter));
       }
     }
@@ -280,12 +286,16 @@ export class DistributedLockService implements OnModuleDestroy {
   ): Promise<T> {
     const lease = await this.acquireLock(resourceKey, ttlMs);
     if (!lease) {
-      throw new Error(`Failed to acquire distributed Redlock for '${resourceKey}'`);
+      throw new ConflictException(
+        `Failed to acquire distributed Redlock for '${resourceKey}'`,
+      );
     }
 
     try {
       if (!this.validateFencingToken(resourceKey, lease.fencingToken)) {
-        throw new Error(`Fencing token validation failed for '${resourceKey}'`);
+        throw new ConflictException(
+          `Fencing token validation failed for '${resourceKey}'`,
+        );
       }
       return await operation(lease);
     } finally {

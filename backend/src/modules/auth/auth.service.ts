@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  InternalServerErrorException,
   Logger,
   Optional,
   ServiceUnavailableException,
@@ -149,14 +150,14 @@ export class AuthService {
       !(await this.verifyPassword(password, user.passwordHash))
     ) {
       if (this.bruteForceService) {
-        await this.bruteForceService.recordFailedAttempt(user?.username || email, clientIp);
+        await this.bruteForceService.recordFailedAttempt(email, clientIp);
       }
       throw new UnauthorizedException('Invalid email or password.');
     }
 
     // Reset failure counter on successful credentials verification
     if (this.bruteForceService) {
-      await this.bruteForceService.recordSuccessfulLogin(user.username || email, clientIp);
+      await this.bruteForceService.recordSuccessfulLogin(email, clientIp);
     }
 
     // Two-Factor Authentication Check:
@@ -479,7 +480,7 @@ export class AuthService {
     const host = this.configService.get<string>('SMTP_HOST');
     const from = this.configService.get<string>('MAIL_FROM');
     if (!host || !from) {
-      throw new Error('SMTP_HOST and MAIL_FROM must be configured.');
+      throw new InternalServerErrorException('SMTP_HOST and MAIL_FROM must be configured.');
     }
 
     const port = Number(this.configService.get<string>('SMTP_PORT') || '1025');

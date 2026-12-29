@@ -131,10 +131,12 @@ export class SfxSynthesizer {
    */
   async unlockFromUserGesture(): Promise<boolean> {
     if (typeof window === 'undefined') return false;
+    const rawWebkitAudio: unknown = Reflect.get(window, 'webkitAudioContext');
     const AudioCtx =
       window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext })
-        .webkitAudioContext;
+      (typeof rawWebkitAudio === 'function'
+        ? (rawWebkitAudio as typeof AudioContext)
+        : undefined);
     if (!AudioCtx) return false;
 
     if (!this.ctx) {

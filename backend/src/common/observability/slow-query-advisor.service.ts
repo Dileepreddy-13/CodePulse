@@ -16,8 +16,12 @@ export interface SqlOptimizationAdvice {
 export class SlowQueryAdvisorService {
   constructor(private readonly slowThresholdMs = 100) {}
 
-  public analyzeQueryPlan(sql: string, durationMs: number, planJson: any): SqlOptimizationAdvice {
-    const rootNode: ExplainNode = Array.isArray(planJson) ? planJson[0]?.Plan : planJson?.Plan;
+  public analyzeQueryPlan(
+    sql: string,
+    durationMs: number,
+    planJson: { Plan?: ExplainNode } | Array<{ Plan?: ExplainNode }> | null | undefined,
+  ): SqlOptimizationAdvice {
+    const rootNode: ExplainNode | undefined = Array.isArray(planJson) ? planJson[0]?.Plan : planJson?.Plan;
     const recommendations: string[] = [];
     let hasSeqScan = false;
     let highCost = false;

@@ -1,22 +1,14 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
+import { motion } from "motion/react";
 import {
-  Wifi,
   Activity,
-  Globe,
   Radio,
   RefreshCw,
   Copy,
   Check,
-  ShieldCheck,
-  TrendingDown,
-  TrendingUp,
   Server,
-  Zap,
-  Sliders,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -62,6 +54,15 @@ export function ConnectionDiagnosticsModal({
   const [isProbing, setIsProbing] = useState(false);
   const [copiedLog, setCopiedLog] = useState(false);
   const [selectedGateway, setSelectedGateway] = useState(activeGateway);
+  const probeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (probeTimerRef.current) clearTimeout(probeTimerRef.current);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const currentRtt = samples[samples.length - 1]?.isDropped ? 0 : samples[samples.length - 1]?.rttMs || initialRttMs;
 
@@ -94,10 +95,12 @@ export function ConnectionDiagnosticsModal({
 
   // Run new ping probe burst
   const handleRunProbe = useCallback(() => {
+    if (probeTimerRef.current) clearTimeout(probeTimerRef.current);
     setIsProbing(true);
     toast.info("Transmitting 10 ICMP/WSS diagnostic probe frames...");
 
-    setTimeout(() => {
+    probeTimerRef.current = setTimeout(() => {
+      probeTimerRef.current = null;
       const newSamples: LatencySample[] = [];
       const now = Date.now();
       for (let i = 0; i < 24; i++) {
@@ -134,9 +137,13 @@ export function ConnectionDiagnosticsModal({
     if (navigator?.clipboard) {
       navigator.clipboard.writeText(telemetryJson);
     }
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     setCopiedLog(true);
     toast.success("Diagnostic network telemetry JSON copied to clipboard!");
-    setTimeout(() => setCopiedLog(false), 2000);
+    copyTimerRef.current = setTimeout(() => {
+      setCopiedLog(false);
+      copyTimerRef.current = null;
+    }, 2000);
   };
 
   return (
@@ -153,6 +160,12 @@ export function ConnectionDiagnosticsModal({
                 EDGE POP TELEMETRY
               </span>
               <span className="text-xs text-slate-400 font-mono">TLS 1.3 Multiplex</span>
+              <span
+                data-testid="live-rtt-badge"
+                className="px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 text-xs font-mono"
+              >
+                Live RTT: {currentRtt} ms
+              </span>
             </div>
 
             <button

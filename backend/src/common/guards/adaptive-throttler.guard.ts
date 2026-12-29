@@ -8,6 +8,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { RedisService } from '../redis/redis.service';
+import { RedisKeys } from '../redis/redis-keys';
 import {
   computeLuaScriptSha,
   executeRedisLuaSha,
@@ -89,7 +90,7 @@ export class AdaptiveThrottlerGuard implements CanActivate {
     // 1. Fetch real-time threat profile and adaptive rate parameters
     const profile = await this.ipReputation.getThreatProfile(clientIp);
 
-    const key = `ratelimit:adaptive:${clientIp}`;
+    const key = RedisKeys.rateLimitAdaptive(clientIp);
     const nowSec = Date.now() / 1000;
     const requested = 1;
 
@@ -102,8 +103,14 @@ export class AdaptiveThrottlerGuard implements CanActivate {
     try {
       const client = this.redis?.getClient();
       if (client) {
+        const evalShaClient: RedisEvalShaClient = {
+          evalsha: (sha1, numkeys, ...args) =>
+            client.evalsha(sha1, numkeys, ...args),
+          script: (command, script) =>
+            client.script(command, script) as Promise<string>,
+        };
         const result = (await executeRedisLuaSha(
-          client as unknown as RedisEvalShaClient,
+          evalShaClient,
           FRACTIONAL_TOKEN_BUCKET_LUA,
           FRACTIONAL_TOKEN_BUCKET_SHA,
           1,

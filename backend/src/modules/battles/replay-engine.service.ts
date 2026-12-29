@@ -324,7 +324,16 @@ export class ReplayEngineService {
    */
   decompressSession(buffer: Buffer): BattleReplaySession {
     const decompressed = zlib.gunzipSync(buffer);
-    const session: BattleReplaySession = JSON.parse(decompressed.toString('utf-8'));
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(decompressed.toString('utf-8'));
+    } catch {
+      throw new Error('Malformed replay session JSON payload');
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Invalid replay session payload shape');
+    }
+    const session = parsed as BattleReplaySession;
     session.metadata.compressedSizeBytes = buffer.byteLength;
     return session;
   }

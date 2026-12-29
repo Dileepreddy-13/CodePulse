@@ -3,6 +3,7 @@
  * Subsystem: API Communication Protocols & Ingress Management [API-INT-62]
  */
 
+import { ServiceUnavailableException } from '@nestjs/common';
 import crypto from 'node:crypto';
 
 export interface SecretKeyInfo {
@@ -41,7 +42,7 @@ export class WebhookSignatureRotationService {
     }
 
     if (!primaryKey) {
-      throw new Error('No valid primary secret key configured for signing');
+      throw new ServiceUnavailableException('No valid primary secret key configured for signing');
     }
 
     const timestamp = Date.now();

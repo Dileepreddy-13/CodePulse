@@ -3,6 +3,8 @@
  * Subsystem: Two-Phase Commit Watchdog
  */
 
+import { NotFoundException } from '@nestjs/common';
+
 export type TxState = 'INITIALIZED' | 'PREPARING' | 'PREPARED' | 'COMMITTING' | 'COMMITTED' | 'ABORTED';
 
 export interface Participant {
@@ -42,12 +44,12 @@ export class TwoPhaseCommitWatchdogService {
 
   public votePrepare(txId: string, participantId: string, vote: 'COMMIT' | 'ABORT'): TxState {
     const tx = this.transactions.get(txId);
-    if (!tx) throw new Error('Transaction ' + txId + ' not found');
+    if (!tx) throw new NotFoundException('Transaction ' + txId + ' not found');
     if (tx.state === 'ABORTED') return 'ABORTED';
 
     tx.state = 'PREPARING';
     const participant = tx.participants.get(participantId);
-    if (!participant) throw new Error('Participant ' + participantId + ' not enrolled');
+    if (!participant) throw new NotFoundException('Participant ' + participantId + ' not enrolled');
 
     participant.vote = vote;
     participant.preparedAt = Date.now();

@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { QuicSession, MigrationResult } from '../../types/sre';
 import crypto from 'crypto';
 
@@ -15,7 +16,7 @@ export class QuicConnectionMigrationHandler {
   initiateMigration(connectionId: string, newIp: string, newPort: number): string {
     const session = this.sessions.get(connectionId);
     if (!session) {
-      throw new Error(`Session ${connectionId} not found`);
+      throw new NotFoundException(`Session ${connectionId} not found`);
     }
 
     const nonce = crypto.randomBytes(16).toString('hex');

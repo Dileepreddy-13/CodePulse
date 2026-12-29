@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 
 export interface DecodedRpcPacket {
   commandId: number;
@@ -13,14 +13,14 @@ export class ZeroAllocationBinaryDeserializerService {
   public deserializePacket(buffer: Buffer, offset: number = 0): DecodedRpcPacket {
     // Binary layout: [2 bytes commandId][4 bytes payloadLength][payload bytes]
     if (buffer.length < offset + 6) {
-      throw new Error('BUFFER_UNDERFLOW');
+      throw new BadRequestException('BUFFER_UNDERFLOW');
     }
 
     const commandId = buffer.readUInt16BE(offset);
     const payloadLength = buffer.readUInt32BE(offset + 2);
 
     if (buffer.length < offset + 6 + payloadLength) {
-      throw new Error('INCOMPLETE_PAYLOAD');
+      throw new BadRequestException('INCOMPLETE_PAYLOAD');
     }
 
     // Zero-allocation subarray reference

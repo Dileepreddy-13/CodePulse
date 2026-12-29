@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import {
   CloudRegionId,
@@ -45,8 +46,13 @@ export class ActiveActiveReplicatorService {
   constructor(
     @Optional() localRegion?: CloudRegion,
     @Optional() private readonly journal?: SyncJournalService,
+    @Optional() private readonly configService?: ConfigService,
   ) {
-    this.localRegion = localRegion ?? (process.env.CLOUD_REGION as CloudRegion) ?? 'AWS_US_EAST';
+    this.localRegion =
+      localRegion ??
+      (this.configService?.get<string>('CLOUD_REGION') as CloudRegion) ??
+      (process.env.CLOUD_REGION as CloudRegion) ??
+      'AWS_US_EAST';
   }
 
   public getLocalRegion(): CloudRegion {

@@ -409,12 +409,24 @@ export class PredictionMarketService {
   ): Promise<void> {
     if (!this.prisma) return;
     try {
-      const prismaAny = this.prisma as unknown as {
+      const candidate = this.prisma as {
         pulseBitsWallet?: { upsert: (args: unknown) => Promise<unknown> };
         predictionWager?: { create: (args: unknown) => Promise<unknown> };
       };
-      if (prismaAny.pulseBitsWallet) {
-        await prismaAny.pulseBitsWallet.upsert({
+      const pulseBitsWallet =
+        typeof candidate.pulseBitsWallet === 'object' &&
+        candidate.pulseBitsWallet !== null &&
+        typeof candidate.pulseBitsWallet.upsert === 'function'
+          ? candidate.pulseBitsWallet
+          : undefined;
+      const predictionWager =
+        typeof candidate.predictionWager === 'object' &&
+        candidate.predictionWager !== null &&
+        typeof candidate.predictionWager.create === 'function'
+          ? candidate.predictionWager
+          : undefined;
+      if (pulseBitsWallet) {
+        await pulseBitsWallet.upsert({
           where: { userId: wager.userId },
           create: {
             userId: wager.userId,
@@ -427,8 +439,8 @@ export class PredictionMarketService {
           },
         });
       }
-      if (prismaAny.predictionWager) {
-        await prismaAny.predictionWager.create({
+      if (predictionWager) {
+        await predictionWager.create({
           data: {
             poolId: pool.poolId,
             battleId: pool.battleId,

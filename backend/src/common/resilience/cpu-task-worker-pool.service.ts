@@ -10,7 +10,7 @@ export interface CpuTask<TInput, TOutput> {
   payload: TInput;
   timeoutMs: number;
   resolve: (value: TOutput | PromiseLike<TOutput>) => void;
-  reject: (reason?: any) => void;
+  reject: (reason?: unknown) => void;
 }
 
 export interface WorkerPoolStats {
@@ -26,7 +26,7 @@ export class CpuTaskWorkerPoolService implements OnModuleDestroy {
   private readonly logger = new Logger(CpuTaskWorkerPoolService.name);
 
   private readonly threadCount: number;
-  private readonly taskQueue: Array<CpuTask<any, any>> = [];
+  private readonly taskQueue: Array<CpuTask<unknown, unknown>> = [];
   private activeWorkers = 0;
   private totalCompleted = 0;
   private totalFailed = 0;
@@ -78,7 +78,7 @@ export class CpuTaskWorkerPoolService implements OnModuleDestroy {
         }
       };
 
-      const wrappedReject = (reason?: any) => {
+      const wrappedReject = (reason?: unknown) => {
         if (!isSettled) {
           isSettled = true;
           clearTimeout(timeoutHandle);
@@ -92,7 +92,7 @@ export class CpuTaskWorkerPoolService implements OnModuleDestroy {
         type,
         payload,
         timeoutMs,
-        resolve: wrappedResolve,
+        resolve: wrappedResolve as (value: unknown) => void,
         reject: wrappedReject,
       });
 
@@ -125,10 +125,16 @@ export class CpuTaskWorkerPoolService implements OnModuleDestroy {
   /**
    * Internal algorithm executor for supported heavy algorithmic workloads.
    */
-  private async runTaskAlgorithm(type: CpuTaskType, payload: any): Promise<any> {
+  private async runTaskAlgorithm(type: CpuTaskType, payload: unknown): Promise<unknown> {
+    const p = (payload && typeof payload === 'object' ? payload : {}) as {
+      iterations?: number;
+      nodes?: string[];
+      edges?: Array<[string, string]>;
+      tokens?: string[];
+    };
     switch (type) {
       case 'MONTE_CARLO_SIMULATION': {
-        const iterations = payload.iterations || 10000;
+        const iterations = p.iterations || 10000;
         let successes = 0;
         for (let i = 0; i < iterations; i++) {
           if (randomInt(0, 10000) >= 3000) successes++;
@@ -140,8 +146,8 @@ export class CpuTaskWorkerPoolService implements OnModuleDestroy {
       }
       case 'JOHNSON_CYCLE_DETECTION': {
         // Simplified graph cycle detection for AST / dependency boundaries
-        const nodes: string[] = payload.nodes || [];
-        const edges: Array<[string, string]> = payload.edges || [];
+        const nodes: string[] = p.nodes || [];
+        const edges: Array<[string, string]> = p.edges || [];
         const cycles: string[][] = [];
 
         // Check 2-node cycles for rapid verification
@@ -153,7 +159,7 @@ export class CpuTaskWorkerPoolService implements OnModuleDestroy {
         return { totalCycles: cycles.length, cycles };
       }
       case 'AST_TRAVERSAL': {
-        const tokens: string[] = payload.tokens || [];
+        const tokens: string[] = p.tokens || [];
         let functionDeclarations = 0;
         for (const t of tokens) {
           if (t === 'FunctionDeclaration' || t === 'ArrowFunction') functionDeclarations++;

@@ -4,6 +4,7 @@ import {
   OnModuleDestroy,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import {
   CloudRegionId,
@@ -33,8 +34,15 @@ export class SyncJournalService implements OnModuleDestroy {
   private slaBreaches = 0; // Lag > 250ms
   private currentLagMs = 0;
 
-  constructor(@Optional() config?: { localRegion?: CloudRegionId; maxJournalRetained?: number }) {
-    this.localRegion = config?.localRegion ?? (process.env.CLOUD_REGION as CloudRegionId) ?? 'AWS_US_EAST';
+  constructor(
+    @Optional() config?: { localRegion?: CloudRegionId; maxJournalRetained?: number },
+    @Optional() private readonly configService?: ConfigService,
+  ) {
+    this.localRegion =
+      config?.localRegion ??
+      (this.configService?.get<string>('CLOUD_REGION') as CloudRegionId) ??
+      (process.env.CLOUD_REGION as CloudRegionId) ??
+      'AWS_US_EAST';
     this.maxJournalRetained = config?.maxJournalRetained ?? 10000;
 
     // Initialize peer checkpoints

@@ -1,4 +1,5 @@
-import { Injectable, Logger, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, ConflictException, NotFoundException, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { Groth16Proof, Groth16VerificationKey, ZkpVerifierService } from './zkp-verifier.service';
 
@@ -66,10 +67,18 @@ export class ZkDeveloperCredentialsService {
   private readonly issuedBadges = new Map<string, ZkCredentialBadge>();
 
   // Issuer authority private key (demo ed25519 / HMAC key for cryptographic badge attestation)
-  private readonly issuerSecret = process.env.ZK_ISSUER_SECRET || 'codepulse-zk-issuer-auth-key-v1-supersecret';
+  private readonly issuerSecret: string;
   private readonly onChainContractAddress = '0x32f89c472D6D3A0A0f7c22Fa8992eE1B85175923'; // CodePulse Verifier on Arbitrum
 
-  constructor(private readonly zkpVerifier: ZkpVerifierService) {}
+  constructor(
+    private readonly zkpVerifier: ZkpVerifierService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
+    this.issuerSecret =
+      this.configService?.get<string>('ZK_ISSUER_SECRET') ||
+      process.env.ZK_ISSUER_SECRET ||
+      'codepulse-zk-issuer-auth-key-v1-supersecret';
+  }
 
   /**
    * Verifies proof and mints a tamper-proof cryptographic ZK Credential Badge

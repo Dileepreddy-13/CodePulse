@@ -1,4 +1,5 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -8,9 +9,11 @@ export class TwoFactorService {
   private readonly logger = new Logger(TwoFactorService.name);
   private readonly encryptionKey: Buffer;
 
-  constructor() {
+  constructor(@Optional() private readonly configService?: ConfigService) {
     // 256-bit AES-GCM encryption key derived from environment or secure default
     const secretSeed =
+      this.configService?.get<string>('TWO_FACTOR_ENCRYPTION_KEY') ||
+      this.configService?.get<string>('JWT_SECRET') ||
       process.env.TWO_FACTOR_ENCRYPTION_KEY ||
       process.env.JWT_SECRET ||
       'codepulse-totp-encryption-secret-default-key-32';

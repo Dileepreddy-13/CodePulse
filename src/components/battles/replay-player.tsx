@@ -206,9 +206,15 @@ export const ReplayPlayer: React.FC<ReplayPlayerProps> = ({
     }
 
     const baseSnapshot = activeSession.snapshots[snapshotIdx];
-    const working: Record<string, PlayerReplayState> = JSON.parse(
-      JSON.stringify(baseSnapshot.players),
-    );
+    let working: Record<string, PlayerReplayState> = {};
+    try {
+      const cloned: unknown = JSON.parse(JSON.stringify(baseSnapshot.players ?? {}));
+      if (cloned && typeof cloned === 'object' && !Array.isArray(cloned)) {
+        working = cloned as Record<string, PlayerReplayState>;
+      }
+    } catch {
+      working = {};
+    }
 
     // Fold deltas forward from snapshot up to currentTimeMs
     for (let i = baseSnapshot.seq; i < activeSession.actions.length; i++) {
