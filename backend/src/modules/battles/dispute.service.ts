@@ -101,8 +101,24 @@ export class BattleDisputeService {
     @Optional() private readonly scyllaService?: ScyllaKeystrokeService,
   ) {}
 
+  private isBattleDisputePrismaAdapter(
+    client: unknown,
+  ): client is BattleDisputePrismaAdapter {
+    if (typeof client !== 'object' || client === null) {
+      return false;
+    }
+    const c = client as Record<string, unknown>;
+    return (
+      typeof c.$transaction === 'function' ||
+      (typeof c.battle === 'object' && c.battle !== null) ||
+      (typeof c.matchDispute === 'object' && c.matchDispute !== null)
+    );
+  }
+
   private get db(): BattleDisputePrismaAdapter | undefined {
-    return this.prisma as unknown as BattleDisputePrismaAdapter | undefined;
+    return this.isBattleDisputePrismaAdapter(this.prisma)
+      ? this.prisma
+      : undefined;
   }
 
   /**
