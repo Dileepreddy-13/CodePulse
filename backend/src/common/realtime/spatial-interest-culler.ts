@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export interface SpatialEntity {
   id: string;
   x: number;
@@ -18,7 +20,7 @@ export class SpatialInterestCuller {
     options: InterestCullOptions,
   ): SpatialEntity[] {
     if (options.radius <= 0) {
-      throw new Error('radius must be positive');
+      throw new BadRequestException('radius must be positive');
     }
 
     const radiusSq = options.radius * options.radius;
