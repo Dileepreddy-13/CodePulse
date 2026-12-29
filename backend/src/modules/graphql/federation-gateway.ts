@@ -248,6 +248,28 @@ export class GraphqlFederationGatewayService {
   /**
    * Creates per-request DataLoaders that batch N entity lookups into 1 database query per subgraph.
    */
+  private getFederationPrisma(
+    client: unknown = this.prisma,
+  ): FederationPrismaClient | undefined {
+    if (typeof client !== 'object' || client === null) {
+      return undefined;
+    }
+    const c = client as Record<string, unknown>;
+    if (
+      typeof c.user === 'object' &&
+      c.user !== null &&
+      typeof c.repository === 'object' &&
+      c.repository !== null &&
+      typeof c.battle === 'object' &&
+      c.battle !== null &&
+      typeof c.userBadge === 'object' &&
+      c.userBadge !== null
+    ) {
+      return client as FederationPrismaClient;
+    }
+    return undefined;
+  }
+
   createRequestLoaders(): RequestDataLoaders {
     let dbBatchCalls = 0;
 
@@ -257,7 +279,7 @@ export class GraphqlFederationGatewayService {
     >(async (ids) => {
       dbBatchCalls += 1;
       const uniqueIds = Array.from(new Set(ids));
-      const prismaClient = this.prisma as unknown as FederationPrismaClient | undefined;
+      const prismaClient = this.getFederationPrisma();
       const rows = (await prismaClient?.user.findMany({
         where: { id: { in: uniqueIds } },
       })) ?? [];
@@ -273,7 +295,7 @@ export class GraphqlFederationGatewayService {
     >(async (userIds) => {
       dbBatchCalls += 1;
       const uniqueIds = Array.from(new Set(userIds));
-      const prismaClient = this.prisma as unknown as FederationPrismaClient | undefined;
+      const prismaClient = this.getFederationPrisma();
       const rows = (await prismaClient?.repository.findMany({
         where: { userId: { in: uniqueIds } },
         orderBy: { stars: 'desc' },
@@ -293,7 +315,7 @@ export class GraphqlFederationGatewayService {
     >(async (userIds) => {
       dbBatchCalls += 1;
       const uniqueIds = Array.from(new Set(userIds));
-      const prismaClient = this.prisma as unknown as FederationPrismaClient | undefined;
+      const prismaClient = this.getFederationPrisma();
       const rows = (await prismaClient?.battle.findMany({
         where: {
           OR: [
@@ -316,7 +338,7 @@ export class GraphqlFederationGatewayService {
     >(async (userIds) => {
       dbBatchCalls += 1;
       const uniqueIds = Array.from(new Set(userIds));
-      const prismaClient = this.prisma as unknown as FederationPrismaClient | undefined;
+      const prismaClient = this.getFederationPrisma();
       const rows = (await prismaClient?.userBadge.findMany({
         where: { userId: { in: uniqueIds } },
         include: { badge: true },
@@ -325,7 +347,7 @@ export class GraphqlFederationGatewayService {
       const grouped = new Map<string, Array<Record<string, unknown>>>();
       for (const row of rows) {
         const list = grouped.get(row.userId) ?? [];
-        list.push(row as unknown as Record<string, unknown>);
+        list.push({ ...row });
         grouped.set(row.userId, list);
       }
       return userIds.map((id) => grouped.get(id) ?? []);
@@ -434,7 +456,7 @@ export class GraphqlFederationGatewayService {
                   : null,
             });
             data[key] = selectFields(
-              event as unknown as Record<string, unknown>,
+              { ...event },
               field.selections,
             );
           }
@@ -513,7 +535,7 @@ export class GraphqlFederationGatewayService {
       case 'developerProfile': {
         subgraphsQueried.add('UserSubgraph');
         const username = String(field.args.username ?? '');
-        const prismaClient = this.prisma as unknown as FederationPrismaClient | undefined;
+        const prismaClient = this.getFederationPrisma();
         const user = (await prismaClient?.user.findUnique({
           where: { username },
         })) as Record<string, unknown> | null;
@@ -531,7 +553,7 @@ export class GraphqlFederationGatewayService {
         const usernames = Array.isArray(field.args.usernames)
           ? (field.args.usernames as string[])
           : [];
-        const prismaClient = this.prisma as unknown as FederationPrismaClient | undefined;
+        const prismaClient = this.getFederationPrisma();
         const users = (await prismaClient?.user.findMany({
           where: { username: { in: usernames } },
         })) as Array<Record<string, unknown>> | undefined;
@@ -545,7 +567,7 @@ export class GraphqlFederationGatewayService {
       case 'battle': {
         subgraphsQueried.add('BattleSubgraph');
         const id = String(field.args.id ?? '');
-        const prismaClient = this.prisma as unknown as FederationPrismaClient | undefined;
+        const prismaClient = this.getFederationPrisma();
         const battle = (await prismaClient?.battle.findUnique({
           where: { id },
         })) as Record<string, unknown> | null;
@@ -562,7 +584,7 @@ export class GraphqlFederationGatewayService {
         subgraphsQueried.add('UserSubgraph');
         const limit =
           typeof field.args.limit === 'number' ? field.args.limit : 10;
-        const prismaClient = this.prisma as unknown as FederationPrismaClient | undefined;
+        const prismaClient = this.getFederationPrisma();
         const users = (await prismaClient?.user.findMany({
           take: Math.min(limit, 50),
         })) as Array<Record<string, unknown>> | undefined;
