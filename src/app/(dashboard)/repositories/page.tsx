@@ -661,6 +661,7 @@ export default function RepositoriesPage() {
         <div className="flex gap-2 px-1">
           {languages.map((lang) => (
             <button
+              type="button"
               key={lang}
               onClick={() => setSelectedLanguage(lang)}
               className={cn(
