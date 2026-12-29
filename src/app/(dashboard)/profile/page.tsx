@@ -95,11 +95,14 @@ export default function ProfilePage() {
     }
 
     let cancelled = false;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
 
     async function loadProfileMetrics() {
       try {
         const response = await fetch(
           `/api/github/developer?username=${encodeURIComponent(username)}`,
+          { signal: controller.signal },
         );
         if (!response.ok) {
           throw new Error(`Failed to fetch profile metrics (HTTP ${response.status})`);
@@ -123,9 +126,11 @@ export default function ProfilePage() {
       }
     }
 
-    void loadProfileMetrics();
+    void loadProfileMetrics().finally(() => clearTimeout(timeoutId));
     return () => {
       cancelled = true;
+      clearTimeout(timeoutId);
+      controller.abort();
     };
   }, [username, retryTick]);
 
