@@ -316,7 +316,13 @@ export class CrdtCollabService implements OnModuleInit, OnModuleDestroy {
   public decodeBinaryUpdate(compressed: Buffer | string, docId = 'default'): CrdtBinaryUpdate[] {
     const buffer = Buffer.isBuffer(compressed) ? compressed : Buffer.from(compressed, 'base64');
     const decompressed = zlib.inflateRawSync(buffer);
-    const compact = JSON.parse(decompressed.toString('utf8'));
+    let compact: unknown;
+    try {
+      compact = JSON.parse(decompressed.toString('utf8'));
+    } catch {
+      return [];
+    }
+    if (!Array.isArray(compact)) return [];
     return compact.map((c: any) => ({
       id: c[0],
       docId,
