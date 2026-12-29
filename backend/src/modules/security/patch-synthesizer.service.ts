@@ -257,8 +257,19 @@ export class PatchSynthesizerService {
         const pkgJsonPath = path.resolve(process.cwd(), 'package.json');
         if (fs.existsSync(pkgJsonPath)) {
           const raw = fs.readFileSync(pkgJsonPath, 'utf-8');
-          const parsed = JSON.parse(raw);
-          deps = { ...parsed.dependencies, ...parsed.devDependencies };
+          const parsed: unknown = JSON.parse(raw);
+          if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+            const pkg = parsed as Record<string, unknown>;
+            const prodDeps =
+              typeof pkg.dependencies === 'object' && pkg.dependencies !== null && !Array.isArray(pkg.dependencies)
+                ? (pkg.dependencies as Record<string, string>)
+                : {};
+            const devDeps =
+              typeof pkg.devDependencies === 'object' && pkg.devDependencies !== null && !Array.isArray(pkg.devDependencies)
+                ? (pkg.devDependencies as Record<string, string>)
+                : {};
+            deps = { ...prodDeps, ...devDeps };
+          }
         }
       } catch (err) {
         this.logger.warn(`Could not read local package.json: ${(err as Error).message}`);
