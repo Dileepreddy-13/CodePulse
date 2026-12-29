@@ -97,9 +97,7 @@ export class AiShoutcasterService {
 
   constructor(@Optional() private readonly configService?: ConfigService) {
     const configuredCooldown = Number(
-      this.configService?.get<string>('SHOUTCASTER_COOLDOWN_MS') ??
-        process.env.SHOUTCASTER_COOLDOWN_MS ??
-        2500,
+      this.configService?.get<string>('SHOUTCASTER_COOLDOWN_MS') ?? 2500,
     );
     this.minCooldownMs = Number.isFinite(configuredCooldown)
       ? Math.max(250, configuredCooldown)
@@ -371,8 +369,7 @@ export class AiShoutcasterService {
   ): Promise<TtsSynthesisResult> {
     const startMs = performance.now();
     const elevenLabsKey =
-      this.configService?.get<string>('ELEVENLABS_API_KEY') ??
-      process.env.ELEVENLABS_API_KEY;
+      this.configService?.get<string>('ELEVENLABS_API_KEY');
 
     if (elevenLabsKey && typeof fetch === 'function') {
       const voiceId =
