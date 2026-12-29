@@ -100,8 +100,26 @@ export class BattlesService {
     }
   }
 
+  private isBattlesPrismaAdapter(
+    client: unknown,
+  ): client is BattlesPrismaAdapter {
+    return typeof client === 'object' && client !== null;
+  }
+
+  private toTransactionClient(tx: unknown): Prisma.TransactionClient | undefined {
+    if (typeof tx !== 'object' || tx === null) {
+      return undefined;
+    }
+    return tx as Prisma.TransactionClient;
+  }
+
   private get db(): BattlesPrismaAdapter {
-    return this.resolvedPrisma as unknown as BattlesPrismaAdapter;
+    if (!this.isBattlesPrismaAdapter(this.resolvedPrisma)) {
+      throw new Error(
+        'PrismaService does not expose required battles delegates',
+      );
+    }
+    return this.resolvedPrisma;
   }
 
   public getUnderdogBonusConfig(overrides?: Partial<UnderdogBonusConfig>) {
@@ -648,6 +666,7 @@ export class BattlesService {
         const totalWinnerXp = netWinnerXp + underdogBonus.bonusXp;
 
         if (this.xpService) {
+          const xpTx = this.toTransactionClient(tx);
           // Base XP and Underdog Bonus XP are written as separate audit ledger entries (#8720)
           await this.xpService.addXp(
             {
@@ -656,7 +675,7 @@ export class BattlesService {
               source: 'BATTLE_WIN',
               reason: `Won DevBattle match against ${loserName}${hintPenaltyRate > 0 ? ` (Hint penalty -${Math.round(hintPenaltyRate * 100)}%)` : ''}`,
             },
-            tx as unknown as Prisma.TransactionClient,
+            xpTx,
           );
           if (underdogBonus.applied && underdogBonus.bonusXp > 0) {
             await this.xpService.addXp(
@@ -666,7 +685,7 @@ export class BattlesService {
                 source: 'BATTLE_UNDERDOG_BONUS',
                 reason: `Underdog bonus (×${underdogBonus.multiplier}) for defeating Lv ${loserLevel} opponent as Lv ${winnerLevel} (gap ${underdogBonus.levelGap} > threshold ${underdogBonus.threshold}${underdogBonus.capped ? ', capped' : ''})`,
               },
-              tx as unknown as Prisma.TransactionClient,
+              xpTx,
             );
           }
           await this.xpService.addXp(
@@ -676,7 +695,7 @@ export class BattlesService {
               source: 'BATTLE_PARTICIPATION',
               reason: `Completed DevBattle match against ${winnerName}`,
             },
-            tx as unknown as Prisma.TransactionClient,
+            xpTx,
           );
         } else {
           await tx.developerRating.upsert({
