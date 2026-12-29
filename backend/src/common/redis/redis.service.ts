@@ -203,7 +203,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   constructor(@Optional() private readonly configService?: ConfigService) {}
 
   async onModuleInit(): Promise<void> {
-    if (process.env.CI_SMOKE_BOOT === 'true') {
+    if (this.configService?.get<string>('CI_SMOKE_BOOT') === 'true') {
       return;
     }
     await this.initClient();
@@ -225,21 +225,17 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     try {
       const host =
         this.configService?.get<string>('REDIS_HOST') ||
-        process.env.REDIS_HOST ||
         'localhost';
       const port = parseInt(
         this.configService?.get<string>('REDIS_PORT') ||
-          process.env.REDIS_PORT ||
           '6379',
         10,
       );
       const password =
         this.configService?.get<string>('REDIS_PASSWORD') ||
-        process.env.REDIS_PASSWORD ||
         undefined;
       const username =
         this.configService?.get<string>('REDIS_USERNAME') ||
-        process.env.REDIS_USERNAME ||
         undefined;
 
       this.client = new Redis({
@@ -248,13 +244,10 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         password,
         username,
         tls:
-          this.configService?.get<string>('REDIS_TLS') === 'true' ||
-          process.env.REDIS_TLS === 'true'
+          this.configService?.get<string>('REDIS_TLS') === 'true'
             ? {}
             : ['false', '0'].includes(
-                this.configService?.get<string>('REDIS_TLS') ||
-                  process.env.REDIS_TLS ||
-                  '',
+                this.configService?.get<string>('REDIS_TLS') || '',
               ) || ['redis', 'localhost', '127.0.0.1'].includes(host)
             ? undefined
             : password
