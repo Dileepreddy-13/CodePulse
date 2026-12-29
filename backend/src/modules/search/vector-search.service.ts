@@ -67,6 +67,18 @@ export class VectorSearchService {
     return Number(Math.max(0, Math.min(1, similarity)).toFixed(4));
   }
 
+  private hasUserFindMany(client: unknown): client is VectorSearchPrismaAdapter {
+    if (typeof client !== 'object' || client === null) {
+      return false;
+    }
+    const user = (client as Record<string, unknown>).user;
+    return (
+      typeof user === 'object' &&
+      user !== null &&
+      typeof (user as Record<string, unknown>).findMany === 'function'
+    );
+  }
+
   /**
    * Performs semantic developer & technology stack search with graceful ILIKE fallback
    */
@@ -74,9 +86,8 @@ export class VectorSearchService {
     this.logger.log(`Performing semantic developer search for: "${query}"`);
 
     try {
-      const db = this.prisma as unknown as Partial<VectorSearchPrismaAdapter>;
-      const users = db.user
-        ? await db.user.findMany({
+      const users = this.hasUserFindMany(this.prisma)
+        ? await this.prisma.user.findMany({
             where: {
               OR: [
                 { bio: { contains: query, mode: 'insensitive' } },

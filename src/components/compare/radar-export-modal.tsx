@@ -122,9 +122,10 @@ export function RadarExportModal({
         backgroundColor: "#080f1f",
         imagePlaceholder: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E",
       };
+      const cardNode: unknown = card;
       const dataUrl = format === "png"
-        ? await toPng(card as unknown as HTMLElement, options)
-        : await toSvg(card as unknown as HTMLElement, options);
+        ? await toPng(cardNode as HTMLElement, options)
+        : await toSvg(cardNode as HTMLElement, options);
       download(dataUrl, `${filename}.${format}`);
     } catch {
       setError("Export failed. Please try again after the avatars finish loading.");

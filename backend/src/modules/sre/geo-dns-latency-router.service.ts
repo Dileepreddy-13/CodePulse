@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 
 export interface RegionalPoP {
   region: string;
@@ -21,7 +21,7 @@ export class GeoDnsLatencyRouterService {
       return { routedRegion: preferredRegion, failover: false };
     }
     const healthy = Array.from(this.pops.values()).filter((p) => p.healthy);
-    if (healthy.length === 0) throw new Error('No healthy regions available');
+    if (healthy.length === 0) throw new ServiceUnavailableException('No healthy regions available');
     healthy.sort((a, b) => a.latencyMs - b.latencyMs);
     return { routedRegion: healthy[0].region, failover: true };
   }

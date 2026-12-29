@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   EloBracketTier,
@@ -233,16 +234,17 @@ export class AiGhostAstTrajectoryService {
       const char = targetSlice[i];
       seq++;
 
+      const randUnit = () => randomInt(0, 1_000_000) / 1_000_000;
       // Compute Gaussian-like keystroke delay with standard deviation
-      const u1 = Math.max(0.0001, Math.random());
-      const u2 = Math.random();
+      const u1 = Math.max(0.0001, randUnit());
+      const u2 = randUnit();
       const z0 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
       const gaussianJitter = z0 * traits.keyIntervalStdDevMs;
       let delayMs = Math.round(Math.max(35, traits.keyIntervalMeanMs + gaussianJitter));
 
       // Extra pause on newline or block start
       if (char === '\n' || char === '{') {
-        delayMs += Math.round(200 + Math.random() * 300);
+        delayMs += Math.round(200 + randUnit() * 300);
       }
 
       // Check if we should insert a "re-read problem statement" deliberate pause
@@ -253,7 +255,7 @@ export class AiGhostAstTrajectoryService {
       ) {
         pauseCounter++;
         const [pMin, pMax] = traits.reReadProblemPauseRangeSec;
-        const reReadPauseMs = Math.round((pMin + Math.random() * (pMax - pMin)) * 1000);
+        const reReadPauseMs = Math.round((pMin + randUnit() * (pMax - pMin)) * 1000);
         accumulatedTimestamp += reReadPauseMs;
 
         frames.push({
@@ -273,9 +275,9 @@ export class AiGhostAstTrajectoryService {
       }
 
       // Typo simulation: inject typo character followed by hesitation and backspace
-      const shouldTypo = Math.random() < traits.syntaxTypoProbability && /[a-zA-Z]/.test(char);
+      const shouldTypo = randUnit() < traits.syntaxTypoProbability && /[a-zA-Z]/.test(char);
       if (shouldTypo) {
-        const typoChar = String.fromCharCode(char.charCodeAt(0) + (Math.random() > 0.5 ? 1 : -1));
+        const typoChar = String.fromCharCode(char.charCodeAt(0) + (randUnit() > 0.5 ? 1 : -1));
         const typoBuffer = currentText + typoChar;
         accumulatedTimestamp += delayMs;
 
@@ -295,7 +297,7 @@ export class AiGhostAstTrajectoryService {
         });
 
         // Frame 2: Hesitation pause after noticing typo
-        const hesitation = traits.backspaceHesitationMs + Math.round(Math.random() * 100);
+        const hesitation = traits.backspaceHesitationMs + Math.round(randUnit() * 100);
         accumulatedTimestamp += hesitation;
         frames.push({
           sequence: seq++,
@@ -312,7 +314,7 @@ export class AiGhostAstTrajectoryService {
         });
 
         // Frame 3: Backspace correction
-        const backspaceDelay = Math.round(80 + Math.random() * 60);
+        const backspaceDelay = Math.round(80 + randUnit() * 60);
         accumulatedTimestamp += backspaceDelay;
         frames.push({
           sequence: seq++,

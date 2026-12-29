@@ -1,15 +1,27 @@
 import { QueryCostPlan } from '../../types/db';
 
+export interface ExplainPlanNode {
+  'Total Cost'?: number;
+  'Startup Cost'?: number;
+  'Plan Rows'?: number;
+  'Plan Width'?: number;
+  'Node Type'?: string;
+  'Relation Name'?: string;
+  Plan?: ExplainPlanNode;
+}
+
 export class QueryCostEstimatorService {
   constructor(
     private readonly maxAllowedTotalCost: number = 5000,
     private readonly sequentialScanThresholdRows: number = 10000
   ) {}
 
-  public parseExplainPlan(explainJson: any): QueryCostPlan {
-    const planNode = Array.isArray(explainJson) && explainJson[0]?.Plan
+  public parseExplainPlan(explainJson: ExplainPlanNode | ExplainPlanNode[]): QueryCostPlan {
+    const planNode: ExplainPlanNode | undefined = Array.isArray(explainJson) && explainJson[0]?.Plan
       ? explainJson[0].Plan
-      : explainJson?.Plan || explainJson;
+      : !Array.isArray(explainJson)
+        ? explainJson?.Plan || explainJson
+        : explainJson[0];
 
     const totalCost = Number(planNode?.['Total Cost'] || 0);
     const startupCost = Number(planNode?.['Startup Cost'] || 0);

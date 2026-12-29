@@ -26,9 +26,18 @@ export default function MemoryProfilerDashboard({
     const { data: report, isLoading, error } = useQuery<MemoryProfilerReport>({
         queryKey: ['memory-profiler', runId],
         queryFn: async () => {
-            const res = await fetch(`/api/profiler/memory?runId=${encodeURIComponent(runId)}`);
-            if (!res.ok) throw new Error(`Memory Profiler API failed (${res.status})`);
-            return res.json();
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 10_000);
+            try {
+                const res = await fetch(
+                    `/api/profiler/memory?runId=${encodeURIComponent(runId)}`,
+                    { signal: controller.signal }
+                );
+                if (!res.ok) throw new Error(`Memory Profiler API failed (${res.status})`);
+                return res.json();
+            } finally {
+                clearTimeout(timer);
+            }
         },
         refetchInterval: 5000,
     });

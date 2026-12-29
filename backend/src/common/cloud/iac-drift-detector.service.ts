@@ -1,14 +1,14 @@
 export interface ResourceState {
   address: string;
   type: string;
-  attributes: Record<string, any>;
+  attributes: Record<string, unknown>;
 }
 
 export interface DriftReport {
   hasDrift: boolean;
   unmanagedResources: string[];
   missingResources: string[];
-  modifiedAttributes: Array<{ address: string; attribute: string; expected: any; actual: any }>;
+  modifiedAttributes: Array<{ address: string; attribute: string; expected: unknown; actual: unknown }>;
 }
 
 export class IacDriftDetectorService {

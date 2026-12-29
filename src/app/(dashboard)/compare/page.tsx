@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, Suspense, type ComponentType } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
 import { useQuery } from "@tanstack/react-query";
@@ -19,6 +21,18 @@ import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CompareShareCard } from "@/components/compare/compare-share-card";
 import { RadarExportModal } from "@/components/compare/radar-export-modal";
+import { StackOverflowCard } from "@/components/cards/stack-overflow-card";
+import { useLinkedStackOverflowId } from "@/hooks/use-stackoverflow-link";
+import { SelfHistoryCompare } from "@/components/compare/self-history-compare";
+import {
+  buildCompareUrlSearch,
+  buildMultiCompareUrlSearch,
+  isValidGithubUsername,
+  MAX_COMPARE_DEVELOPERS,
+  parseCompareQueryParams,
+  parseMultiCompareQueryParams,
+  reconcileRecentComparisons,
+} from "./compare-url";
 
 // Types
 interface DevStats {
@@ -44,11 +58,24 @@ interface DevData {
   location?: string;
   joinedAt?: string;
   score: number;
+  stackOverflowUserId?: string | null;
   persona: { title: string; icon?: ComponentType<{ className?: string }>; iconName?: string; type: string };
   habit: { title: string; iconName: string };
   globalRank: { title: string; percentile: number; color: string };
   frameworks: Record<string, number>;
+  repoFilter?: {
+    excludedCount: number;
+    excludedBreakdown: {
+      forks: number;
+      archived: number;
+      templates: number;
+    };
+    includeForks: boolean;
+    includeArchived: boolean;
+    includeTemplates: boolean;
+  };
   topLanguages: { name: string; count: number }[];
+  topLanguages: { name: string; count: number; bytes?: number; percentage?: number }[];
   stats: DevStats;
 }
 
@@ -59,6 +86,13 @@ const SkeletonShimmer = ({ className }: { className?: string }) => (
 );
 
 type IconComponent = ComponentType<{ className?: string }>;
+
+const RADAR_PALETTE = [
+  { line: "#8b5cf6", area: "rgba(139, 92, 246, 0.2)", dotClass: "bg-[#8B5CF6]" },
+  { line: "#06b6d4", area: "rgba(6, 182, 212, 0.2)", dotClass: "bg-[#06B6D4]" },
+  { line: "#f59e0b", area: "rgba(245, 158, 11, 0.2)", dotClass: "bg-[#F59E0B]" },
+  { line: "#ec4899", area: "rgba(236, 72, 153, 0.2)", dotClass: "bg-[#EC4899]" },
+] as const;
 
 const PERSONA_ICON_MAP: Record<string, IconComponent> = {
   Tent,
@@ -161,7 +195,14 @@ function ProfileCard({ dev, isWinner }: { dev: DevData; isWinner: boolean }) {
       <div className="flex flex-col items-center text-center">
         <div className="relative mb-4">
           <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-black/10 dark:border-[rgba(255,255,255,0.12)]">
-            <img alt={dev.name} className="w-full h-full object-cover" src={dev.avatar} />
+            <Image
+              alt={dev.name || dev.username}
+              className="w-full h-full object-cover"
+              src={dev.avatar}
+              width={80}
+              height={80}
+              unoptimized
+            />
           </div>
           {isWinner && (
             <motion.div
@@ -293,19 +334,24 @@ function readStoredGithubToken(): string {
 
 function CompareDashboard() {
   const { data: currentUser } = useCurrentUser();
+  const { stackOverflowUserId } = useLinkedStackOverflowId(currentUser?.id);
   const searchParams = useSearchParams();
   useRouter();
 
-  const initialQ1 =
-    searchParams.get("user1") || searchParams.get("dev1") || searchParams.get("u1") || "";
-  const initialQ2 =
-    searchParams.get("user2") || searchParams.get("dev2") || searchParams.get("u2") || "";
+  const parsedInitial = parseCompareQueryParams(searchParams);
+  const parsedMultiInitial = parseMultiCompareQueryParams(searchParams);
+  const initialQ1 = parsedInitial.user1;
+  const initialQ2 = parsedInitial.user2;
 
   const [search1Input, setSearch1Input] = useState<string | null>(null);
   const [search2, setSearch2] = useState(initialQ2);
-  
+  const [extraSearches, setExtraSearches] = useState<string[]>(() =>
+    parsedMultiInitial.usernames.slice(2),
+  );
+
   const [dev1, setDev1] = useState<DevData | null>(null);
   const [dev2, setDev2] = useState<DevData | null>(null);
+  const [extraDevs, setExtraDevs] = useState<Array<DevData | null>>([]);
   const headToHead = useQuery({
     queryKey: ["battles", "head-to-head", dev1?.username, dev2?.username],
     enabled: !!dev1 && !!dev2 && dev1.username.toLowerCase() !== dev2.username.toLowerCase(),
@@ -324,13 +370,45 @@ function CompareDashboard() {
   const [showTokenInput, setShowTokenInput] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isRadarExportOpen, setIsRadarExportOpen] = useState(false);
-  const autoComparedKeyRef = useRef<string | null>(null);
+  const [includeExcludedRepos, setIncludeExcludedRepos] = useState(false);
+  const [compareMode, setCompareMode] = useState<"developers" | "self">(() =>
+    searchParams.get("mode") === "self" ? "self" : "developers",
+  );
+  const lastSearchParamsRef = useRef<string | null>(null);
+
+  const handleSelectMode = useCallback(
+    (nextMode: "developers" | "self") => {
+      setCompareMode(nextMode);
+      const nextParams = new URLSearchParams(searchParams.toString());
+      if (nextMode === "self") {
+        nextParams.set("mode", "self");
+      } else {
+        nextParams.delete("mode");
+      }
+      const query = nextParams.toString();
+      const targetUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
+      window.history.replaceState(null, "", targetUrl);
+    },
+    [searchParams],
+  );
 
   const search1 =
     search1Input ?? (initialQ1 || (!dev1 ? currentUser?.username ?? "" : ""));
   const setSearch1 = useCallback((value: string) => {
     setSearch1Input(value);
   }, []);
+
+  const syncCompareUrl = useCallback(
+    (u1: string, u2: string, extraUsers: string[] = []) => {
+      const nextSearch =
+        extraUsers.length > 0
+          ? buildMultiCompareUrlSearch(searchParams.toString(), [u1, u2, ...extraUsers])
+          : buildCompareUrlSearch(searchParams.toString(), u1, u2);
+      const nextUrl = nextSearch || window.location.pathname;
+      window.history.replaceState(null, "", nextUrl);
+    },
+    [searchParams],
+  );
 
   const saveToken = (token: string) => {
     setGithubToken(token);
@@ -339,14 +417,37 @@ function CompareDashboard() {
   };
 
   // Sync to local storage
-  const saveRecent = useCallback((u1: string, u2: string) => {
-    setRecentComparisons(prev => {
-      const filtered = prev.filter(p => !(p.u1 === u1 && p.u2 === u2));
-      const next = [{u1, u2}, ...filtered].slice(0, 5);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      return next;
-    });
-  }, []);
+  const saveRecent = useCallback(
+    (
+      u1: string,
+      u2: string,
+      renames?: Record<string, string>,
+      removed?: string[],
+    ) => {
+      setRecentComparisons((prev) => {
+        const next = reconcileRecentComparisons(prev, {
+          renames,
+          removed,
+          prepend: { u1, u2 },
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
+    },
+    [],
+  );
+
+  const reconcileRecentErrors = useCallback(
+    (renames: Record<string, string>, removed: string[]) => {
+      if (Object.keys(renames).length === 0 && removed.length === 0) return;
+      setRecentComparisons((prev) => {
+        const next = reconcileRecentComparisons(prev, { renames, removed });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
+    },
+    [],
+  );
 
   const clearRecent = () => {
     setRecentComparisons([]);
@@ -361,70 +462,170 @@ function CompareDashboard() {
     });
   };
 
-  const fetchDevData = useCallback(async (username: string, forceRefresh = false): Promise<DevData | null> => {
-    if (!username) return null;
-    try {
-      const fetchUrl = `/api/github/developer?username=${username}${forceRefresh ? '&force=true' : ''}`;
-      const headers: Record<string, string> = {};
-      if (githubToken) {
-        headers['Authorization'] = `Bearer ${githubToken}`;
+  const fetchDevData = useCallback(
+    async (
+      username: string,
+      forceRefresh = false,
+      includeExcluded = includeExcludedRepos,
+    ): Promise<{ data: DevData | null; status?: number }> => {
+      if (!username) return { data: null };
+      try {
+        const fetchUrl = `/api/github/developer?username=${encodeURIComponent(username)}${forceRefresh ? "&force=true" : ""}${includeExcluded ? "&includeExcluded=true" : ""}`;
+        const headers: Record<string, string> = {};
+        if (githubToken) {
+          headers["Authorization"] = `Bearer ${githubToken}`;
+        }
+        const res = await fetch(fetchUrl, { headers });
+        if (!res.ok) return { data: null, status: res.status };
+        const data = await res.json();
+        return { data, status: res.status };
+      } catch (e) {
+        console.error(e);
+        return { data: null };
       }
-      const res = await fetch(fetchUrl, { headers });
-      if (!res.ok) throw new Error("Not found");
-      const data = await res.json();
-      return data;
-    } catch (e) {
-      console.error(e);
-      return null;
-    }
-  }, [githubToken]);
+    },
+    [githubToken, includeExcludedRepos],
+  );
 
-  const handleCompare = useCallback(async (u1: string, u2: string, forceRefresh = false) => {
+  const handleCompare = useCallback(async (
+    u1: string,
+    u2: string,
+    forceRefresh = false,
+    explicitExtras?: string[],
+    includeExcludedOverride?: boolean,
+  ) => {
+    const effectiveIncludeExcluded =
+      includeExcludedOverride !== undefined
+        ? includeExcludedOverride
+        : includeExcludedRepos;
     const q1 = u1.trim();
     const q2 = u2.trim();
+    const extras = (explicitExtras ?? extraSearches)
+      .map((u) => u.trim())
+      .filter(Boolean)
+      .slice(0, MAX_COMPARE_DEVELOPERS - 2);
     if (!q1 || !q2) return;
-    
+
+    const allQueries = [q1, q2, ...extras];
+    const invalidInputs = allQueries.filter((u) => !isValidGithubUsername(u));
+    if (invalidInputs.length > 0) {
+      const message = `Invalid GitHub username${invalidInputs.length > 1 ? "s" : ""}: ${invalidInputs.map((u) => `"${u}"`).join(", ")}. Usernames must be 1–39 alphanumeric characters or single hyphens.`;
+      setError(message);
+      toast.error("Invalid username(s)", { description: message });
+      return;
+    }
+
     setIsLoading(true);
     setError("");
     setSearch1(q1);
     setSearch2(q2);
-    
-    const [d1, d2] = await Promise.all([
-      fetchDevData(q1, forceRefresh),
-      fetchDevData(q2, forceRefresh)
-    ]);
-    
-    if (d1 && d2) {
-      setDev1(d1);
-      setDev2(d2);
-      saveRecent(d1.username, d2.username);
-      // Update URL silently
-      const params = new URLSearchParams(searchParams.toString());
-      params.set('user1', q1);
-      params.set('user2', q2);
-      params.set('dev1', q1);
-      params.set('dev2', q2);
-      window.history.replaceState(null, '', `?${params.toString()}`);
+    syncCompareUrl(q1, q2, extras);
+
+    const results = await Promise.all(
+      allQueries.map((handle) =>
+        fetchDevData(handle, forceRefresh, effectiveIncludeExcluded),
+      ),
+    );
+
+    const missing: string[] = [];
+    const notFoundHandles: string[] = [];
+    const renames: Record<string, string> = {};
+    let rateLimited = false;
+    results.forEach((res, idx) => {
+      const queried = allQueries[idx];
+      if (!res.data) {
+        missing.push(queried);
+        if (res.status === 404) {
+          notFoundHandles.push(queried);
+        }
+      } else if (res.data.username.toLowerCase() !== queried.toLowerCase()) {
+        renames[queried] = res.data.username;
+      }
+      if (res.status === 429) {
+        rateLimited = true;
+      }
+    });
+
+    // Preserve valid developer cards even when another slot fails
+    setDev1((prev) => results[0]?.data ?? (allQueries[0] === prev?.username ? prev : null));
+    setDev2((prev) => results[1]?.data ?? (allQueries[1] === prev?.username ? prev : null));
+    setExtraDevs(results.slice(2).map((res) => res.data));
+
+    if (missing.length === 0) {
+      const resolvedNames = results.map((r) => r.data!.username);
+      if (resolvedNames[0] !== q1) setSearch1(resolvedNames[0]);
+      if (resolvedNames[1] !== q2) setSearch2(resolvedNames[1]);
+      if (resolvedNames.length > 2) {
+        setExtraSearches(resolvedNames.slice(2));
+      }
+      saveRecent(resolvedNames[0], resolvedNames[1], renames, notFoundHandles);
+      syncCompareUrl(resolvedNames[0], resolvedNames[1], resolvedNames.slice(2));
     } else {
-      setError("Could not fetch one or both users. Check if usernames are correct and GitHub API limits.");
-      toast.error("Invalid username(s)", {
-        description: "Check if both GitHub usernames are correct and try again.",
+      reconcileRecentErrors(renames, notFoundHandles);
+      const message = rateLimited
+        ? "GitHub API rate limit exceeded. Add a GitHub token or wait a moment before trying again."
+        : `Could not find GitHub user${missing.length > 1 ? "s" : ""} ${missing.map((u) => `"${u}"`).join(" and ")}. Check that the username${missing.length > 1 ? "s are" : " is"} spelled correctly, or try the updated handle if the account was renamed.`;
+      setError(message);
+      toast.error(rateLimited ? "Rate limit exceeded" : "Invalid username(s)", {
+        description: message,
       });
     }
     setIsLoading(false);
-  }, [fetchDevData, saveRecent, searchParams, setSearch1]);
+  }, [extraSearches, fetchDevData, includeExcludedRepos, saveRecent, setSearch1, syncCompareUrl]);
 
-  // Trigger initial comparison from URL query params
-  useEffect(() => {
-    const q1 = searchParams.get('user1') || searchParams.get('dev1') || searchParams.get('u1');
-    const q2 = searchParams.get('user2') || searchParams.get('dev2') || searchParams.get('u2');
-    const compareKey = q1 && q2 ? `${q1}:${q2}` : null;
-
-    if (q1 && q2 && !dev1 && !dev2 && !isLoading && autoComparedKeyRef.current !== compareKey) {
-      autoComparedKeyRef.current = compareKey;
-      void Promise.resolve().then(() => handleCompare(q1, q2));
+  const handleToggleIncludeExcluded = () => {
+    const nextValue = !includeExcludedRepos;
+    setIncludeExcludedRepos(nextValue);
+    if (search1.trim() && search2.trim()) {
+      void handleCompare(search1, search2, false, extraSearches, nextValue);
     }
-  }, [searchParams, dev1, dev2, isLoading, handleCompare]);
+  };
+  }, [extraSearches, fetchDevData, reconcileRecentErrors, saveRecent, setSearch1, syncCompareUrl]);
+
+  // Trigger comparison automatically when URL query params provide user1..user4
+  useEffect(() => {
+    const rawSearch = searchParams.toString();
+    if (lastSearchParamsRef.current === rawSearch) {
+      return;
+    }
+    lastSearchParamsRef.current = rawSearch;
+
+    const parsedMulti = parseMultiCompareQueryParams(searchParams);
+    if (parsedMulti.invalidUsernames.length > 0) {
+      const message = `Invalid GitHub username${parsedMulti.invalidUsernames.length > 1 ? "s" : ""} in URL: ${parsedMulti.invalidUsernames.map((u) => `"${u}"`).join(", ")}. Usernames must be 1–39 alphanumeric characters or single hyphens.`;
+      void Promise.resolve().then(() => {
+        setDev1(null);
+        setDev2(null);
+        setExtraDevs([]);
+        setError(message);
+      });
+      return;
+    }
+
+    if (parsedMulti.usernames.length >= 2) {
+      const [u1, u2, ...rest] = parsedMulti.usernames;
+      void Promise.resolve().then(() => {
+        if (rest.length > 0) {
+          setExtraSearches(rest);
+        }
+        return handleCompare(u1, u2, false, rest);
+      });
+    }
+  }, [searchParams, handleCompare]);
+
+  const handleAddDeveloperSlot = () => {
+    if (2 + extraSearches.length >= MAX_COMPARE_DEVELOPERS) return;
+    setExtraSearches((prev) => [...prev, ""]);
+  };
+
+  const handleRemoveDeveloperSlot = (extraIndex: number) => {
+    const nextExtras = extraSearches.filter((_, idx) => idx !== extraIndex);
+    setExtraSearches(nextExtras);
+    setExtraDevs((prev) => prev.filter((_, idx) => idx !== extraIndex));
+    if (search1.trim() && search2.trim()) {
+      syncCompareUrl(search1, search2, nextExtras.map((s) => s.trim()).filter(Boolean));
+    }
+  };
 
   const handleSwap = () => {
     if (!search1 && !search2 && !dev1 && !dev2) return;
@@ -439,34 +640,53 @@ function CompareDashboard() {
     setDev1(newDev1);
     setDev2(newDev2);
 
-    if (newSearch1 && newSearch2) {
-      saveRecent(newSearch1, newSearch2);
-      const params = new URLSearchParams(searchParams.toString());
-      params.set('user1', newSearch1);
-      params.set('user2', newSearch2);
-      params.set('dev1', newSearch1);
-      params.set('dev2', newSearch2);
-      window.history.replaceState(null, '', `?${params.toString()}`);
+    if (newSearch1.trim() && newSearch2.trim()) {
+      if (newDev1 && newDev2) {
+        saveRecent(newDev1.username, newDev2.username);
+      }
+      syncCompareUrl(
+        newSearch1,
+        newSearch2,
+        extraSearches.map((s) => s.trim()).filter(Boolean),
+      );
     }
   };
 
+  const comparedDevs: DevData[] = [dev1, dev2, ...extraDevs].filter(
+    (d): d is DevData => Boolean(d),
+  );
+  const isTwoDevMode = comparedDevs.length === 2;
+
   const getWinner = () => {
-    if (!dev1 || !dev2) return null;
-    let s1 = 0; let s2 = 0;
+    if (comparedDevs.length < 2) return null;
+    const scores = comparedDevs.map(() => 0);
     const keys = ["totalCommits", "totalPRs", "totalIssues", "totalStars", "followers", "repos"] as const;
-    keys.forEach(k => {
-      if (dev1.stats[k] > dev2.stats[k]) s1++;
-      else if (dev2.stats[k] > dev1.stats[k]) s2++;
+    keys.forEach((k) => {
+      const vals = comparedDevs.map((d) => d.stats[k] ?? 0);
+      const best = Math.max(...vals);
+      const leaders = vals.filter((v) => v === best);
+      if (leaders.length === 1) {
+        const idx = vals.indexOf(best);
+        scores[idx] += 1;
+      }
     });
-    if (s1 > s2) return dev1;
-    if (s2 > s1) return dev2;
-    return null; // Tie
+    const topScore = Math.max(...scores);
+    const topCandidates = scores.filter((s) => s === topScore);
+    if (topCandidates.length !== 1) return null;
+    return comparedDevs[scores.indexOf(topScore)];
   };
 
   const winner = getWinner();
   const reviews1 = dev1?.stats.totalReviews ?? 0;
   const reviews2 = dev2?.stats.totalReviews ?? 0;
-  const reviewLeader = reviews1 > reviews2 ? dev1 : reviews2 > reviews1 ? dev2 : null;
+  const reviewLeader = (() => {
+    if (comparedDevs.length < 2) return null;
+    const revs = comparedDevs.map((d) => d.stats.totalReviews ?? 0);
+    const top = Math.max(...revs);
+    return revs.filter((r) => r === top).length === 1
+      ? comparedDevs[revs.indexOf(top)]
+      : null;
+  })();
 
   return (
     <div className="pb-16 min-h-screen">
@@ -480,10 +700,62 @@ function CompareDashboard() {
             Compare Developers
           </h1>
           <p className="text-sm text-[#A1A1AA] max-w-md mx-auto">
-            Put two GitHub profiles head-to-head. Streaks, contributions, languages — who comes out on top?
+            Put up to four GitHub profiles head-to-head. Streaks, contributions, languages — who comes out on top?
           </p>
+          <a
+            href="https://github.com/code-with-abhi-i5/CodePulse/blob/main/docs/scoring.md"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block mt-2 text-xs text-emerald-500 hover:underline"
+          >
+            How Pulse Score &amp; Tiers are calculated
+          </a>
+
+          <div className="mt-5 flex justify-center">
+            <nav
+              aria-label="Comparison Mode"
+              className="inline-flex items-center gap-1 p-1 rounded-xl border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5"
+            >
+              <button
+                type="button"
+                aria-current={compareMode === "developers" ? "page" : undefined}
+                onClick={() => handleSelectMode("developers")}
+                className={cn(
+                  "px-4 py-1.5 rounded-lg text-xs transition-colors",
+                  compareMode === "developers"
+                    ? "font-semibold bg-white dark:bg-[#141414] text-gray-900 dark:text-white shadow-sm"
+                    : "font-medium text-[#A1A1AA] hover:text-gray-900 dark:hover:text-white",
+                )}
+              >
+                Developers
+              </button>
+              <button
+                type="button"
+                aria-current={compareMode === "self" ? "page" : undefined}
+                onClick={() => handleSelectMode("self")}
+                className={cn(
+                  "px-4 py-1.5 rounded-lg text-xs transition-colors",
+                  compareMode === "self"
+                    ? "font-semibold bg-white dark:bg-[#141414] text-gray-900 dark:text-white shadow-sm"
+                    : "font-medium text-[#A1A1AA] hover:text-gray-900 dark:hover:text-white",
+                )}
+              >
+                Compare with Past
+              </button>
+              <Link
+                href="/compare/repositories"
+                className="px-4 py-1.5 rounded-lg text-xs font-medium text-[#A1A1AA] hover:text-gray-900 dark:hover:text-white transition-colors"
+              >
+                Repositories
+              </Link>
+            </nav>
+          </div>
         </div>
 
+        {compareMode === "self" ? (
+          <SelfHistoryCompare />
+        ) : (
+        <>
         <div className="mb-10">
           <div className="flex flex-col sm:flex-row items-stretch gap-3 max-w-2xl mx-auto">
             <div className="relative flex-1">
@@ -542,6 +814,51 @@ function CompareDashboard() {
               <RefreshCw className={cn("w-4 h-4", isLoading && "animate-spin")} />
             </button>
           </div>
+
+          {extraSearches.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl mx-auto mt-3">
+              {extraSearches.map((val, extraIdx) => (
+                <div key={extraIdx} className="relative flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#A1A1AA]" />
+                    <input
+                      placeholder={`GitHub username #${extraIdx + 3}`}
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-black/10 dark:border-[rgba(255,255,255,0.1)] bg-white dark:bg-[#0a0a0a] text-gray-900 dark:text-white text-sm placeholder:text-[#A1A1AA] focus:outline-none focus:border-emerald-500/50 transition-colors"
+                      type="text"
+                      value={val}
+                      onChange={(e) => {
+                        const updated = [...extraSearches];
+                        updated[extraIdx] = e.target.value;
+                        setExtraSearches(updated);
+                      }}
+                      onKeyDown={(e) => e.key === "Enter" && handleCompare(search1, search2)}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveDeveloperSlot(extraIdx)}
+                    aria-label={`Remove Developer ${extraIdx + 3}`}
+                    className="p-2.5 rounded-xl border border-black/10 dark:border-white/10 text-[#A1A1AA] hover:text-red-400 hover:border-red-500/30 transition-colors cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {2 + extraSearches.length < MAX_COMPARE_DEVELOPERS && (
+            <div className="max-w-2xl mx-auto mt-3 flex justify-center">
+              <button
+                type="button"
+                onClick={handleAddDeveloperSlot}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 hover:border-emerald-500/40 text-xs font-medium text-gray-700 dark:text-gray-300 hover:text-emerald-400 transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Developer ({2 + extraSearches.length}/{MAX_COMPARE_DEVELOPERS})</span>
+              </button>
+            </div>
+          )}
           
           {error && (
             <motion.div 
@@ -551,12 +868,13 @@ function CompareDashboard() {
             >
               <AlertCircle className="w-4 h-4 shrink-0" />
               <p>{error}</p>
-              <button onClick={() => setError("")} className="ml-auto hover:opacity-70"><X className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setError("")} className="ml-auto hover:opacity-70"><X className="w-4 h-4" /></button>
             </motion.div>
           )}
 
           <div className="max-w-2xl mx-auto mt-4 flex flex-col items-center">
             <button 
+              type="button"
               onClick={() => setShowTokenInput(!showTokenInput)}
               className="text-xs text-[#A1A1AA] hover:text-white flex items-center gap-1.5 transition-colors"
             >
@@ -692,7 +1010,7 @@ function CompareDashboard() {
             </div>
           </div>
         ) : (
-          dev1 && dev2 && (
+          comparedDevs.length >= 2 && (
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-8 relative">
               <div className="absolute top-0 right-0 opacity-10 pointer-events-none overflow-hidden w-full h-full z-0 flex items-center justify-center">
                 <Swords className="w-[400px] h-[400px] text-emerald-500 blur-3xl" />
@@ -712,68 +1030,188 @@ function CompareDashboard() {
                   ) : <div />}
                   <div className="flex flex-wrap justify-center gap-2">
                     <button
-                      onClick={() => setIsRadarExportOpen(true)}
-                      className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow-lg transition-all"
+                      type="button"
+                      onClick={() => {
+                        if (typeof window !== "undefined" && navigator.clipboard) {
+                          void navigator.clipboard.writeText(window.location.href);
+                          toast.success("Shareable comparison URL copied!");
+                        }
+                      }}
+                      className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-white/5 hover:bg-white/10 text-gray-900 dark:text-white text-xs font-bold transition-all cursor-pointer"
                     >
                       <Share2 className="w-4 h-4" />
-                      <span>Export Skill Radar</span>
+                      <span>Copy Share URL</span>
                     </button>
-                    <button
-                      onClick={() => setIsShareModalOpen(true)}
-                      className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-lg transition-all"
-                    >
-                      <Share2 className="w-4 h-4" />
-                      <span>Export Matchup Card</span>
-                    </button>
+                    {isTwoDevMode && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setIsRadarExportOpen(true)}
+                          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow-lg transition-all"
+                        >
+                          <Share2 className="w-4 h-4" />
+                          <span>Export Skill Radar</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsShareModalOpen(true)}
+                          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-lg transition-all"
+                        >
+                          <Share2 className="w-4 h-4" />
+                          <span>Export Matchup Card</span>
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 relative">
-                  <ProfileCard dev={dev1} isWinner={winner?.id === dev1.id} />
-                  <div className="hidden md:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
-                    <div className="w-12 h-12 rounded-full bg-white dark:bg-[#0a0a0a] border-2 border-emerald-500/30 flex items-center justify-center shadow-[0_0_20px_rgba(16,185,129,0.2)]">
-                      <span className="text-xs font-bold text-emerald-500 tracking-wider">VS</span>
+                {comparedDevs.some((d) => (d.repoFilter?.excludedCount ?? 0) > 0) || includeExcludedRepos ? (
+                  (() => {
+                    const totalExcluded = comparedDevs.reduce(
+                      (sum, d) => sum + (d.repoFilter?.excludedCount ?? 0),
+                      0,
+                    );
+                    return (
+                      <div
+                        data-testid="repo-filter-banner"
+                        className="rounded-2xl border border-black/10 dark:border-white/10 bg-gray-50/80 dark:bg-[#0d0d10] px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs"
+                      >
+                        <div className="flex items-center gap-2 text-gray-700 dark:text-zinc-300">
+                          <GitBranch className="w-4 h-4 text-[#A1A1AA] shrink-0" aria-hidden="true" />
+                          <span>
+                            {includeExcludedRepos
+                              ? "Including forks, archived, and template repositories in totals."
+                              : `${totalExcluded} forked, archived, or template ${totalExcluded === 1 ? "repository" : "repositories"} excluded from totals.`}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={includeExcludedRepos}
+                          onClick={handleToggleIncludeExcluded}
+                          disabled={isLoading}
+                          className={cn(
+                            "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors shrink-0",
+                            includeExcludedRepos
+                              ? "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"
+                              : "bg-white dark:bg-[#141414] text-gray-800 dark:text-zinc-200 border-black/10 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/10",
+                          )}
+                        >
+                          {includeExcludedRepos
+                            ? "Exclude forks & archived"
+                            : "Include forks & archived"}
+                        </button>
+                      </div>
+                    );
+                  })()
+                ) : null}
+
+                {isTwoDevMode && dev1 && dev2 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 relative">
+                    <ProfileCard dev={dev1} isWinner={winner?.id === dev1.id} />
+                    <div className="hidden md:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
+                      <div className="w-12 h-12 rounded-full bg-white dark:bg-[#0a0a0a] border-2 border-emerald-500/30 flex items-center justify-center shadow-[0_0_20px_rgba(16,185,129,0.2)]">
+                        <span className="text-xs font-bold text-emerald-500 tracking-wider">VS</span>
+                      </div>
                     </div>
+                    <ProfileCard dev={dev2} isWinner={winner?.id === dev2.id} />
                   </div>
-                  <ProfileCard dev={dev2} isWinner={winner?.id === dev2.id} />
-                </div>
+                ) : (
+                  <div
+                    data-testid="multi-profile-cards-grid"
+                    className={cn(
+                      "grid gap-5",
+                      comparedDevs.length === 3
+                        ? "grid-cols-1 md:grid-cols-3"
+                        : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
+                    )}
+                  >
+                    {comparedDevs.map((dev) => (
+                      <ProfileCard
+                        key={dev.username}
+                        dev={dev}
+                        isWinner={winner?.username === dev.username}
+                      />
+                    ))}
+                  </div>
+                )}
 
-                <HeadToHeadCard
-                  first={dev1}
-                  second={dev2}
-                  history={headToHead.data}
-                  isLoading={headToHead.isPending && headToHead.fetchStatus !== "idle"}
-                  hasError={headToHead.isError}
-                />
+                {isTwoDevMode && dev1 && dev2 && (
+                  <HeadToHeadCard
+                    first={dev1}
+                    second={dev2}
+                    history={headToHead.data}
+                    isLoading={headToHead.isPending && headToHead.fetchStatus !== "idle"}
+                    hasError={headToHead.isError}
+                  />
+                )}
 
                 <ComparisonMetricsTable
-                  dev1={dev1}
-                  dev2={dev2}
-                  headToHead={headToHead.data}
+                  dev1={comparedDevs[0]}
+                  dev2={comparedDevs[1]}
+                  developers={comparedDevs}
+                  headToHead={isTwoDevMode ? headToHead.data : undefined}
                 />
 
-                <div>
-                  <h2 className="text-xs text-[#A1A1AA] uppercase tracking-widest font-medium mb-4">Stats Showdown</h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <StatBar val1={dev1.stats.streak} val2={dev2.stats.streak} label="Current Streak" icon={Flame} />
-                    <StatBar val1={dev1.stats.peakStreak} val2={dev2.stats.peakStreak} label="Peak Streak" icon={TrendingUp} />
-                    <StatBar val1={dev1.stats.totalCommits} val2={dev2.stats.totalCommits} label="Total Contributions" icon={GitCommitHorizontal} />
-                    <StatBar val1={dev1.stats.repos} val2={dev2.stats.repos} label="Repositories" icon={GitBranch} />
-                    <StatBar val1={dev1.stats.totalStars} val2={dev2.stats.totalStars} label="Stars" icon={Star} />
-                    <StatBar val1={dev1.stats.followers} val2={dev2.stats.followers} label="Followers" icon={Users} />
-                    <StatBar val1={dev1.stats.totalPRs} val2={dev2.stats.totalPRs} label="Pull Requests" icon={GitPullRequest} />
-                    <StatBar val1={dev1.stats.totalIssues} val2={dev2.stats.totalIssues} label="Issues" icon={CircleDot} />
+                {(() => {
+                  const linkedCards = comparedDevs
+                    .map((dev) => {
+                      const matchesCurrent =
+                        Boolean(currentUser?.username) &&
+                        dev.username.toLowerCase() === currentUser!.username.toLowerCase();
+                      const soId =
+                        dev.stackOverflowUserId ??
+                        (matchesCurrent ? stackOverflowUserId : null);
+                      return soId ? { dev, soId } : null;
+                    })
+                    .filter((item): item is { dev: DevData; soId: string } => Boolean(item));
+
+                  if (linkedCards.length === 0) return null;
+                  return (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {linkedCards.map(({ dev, soId }) => (
+                        <StackOverflowCard
+                          key={dev.username}
+                          userId={soId}
+                          username={dev.username}
+                        />
+                      ))}
+                    </div>
+                  );
+                })()}
+
+                {isTwoDevMode && dev1 && dev2 && (
+                  <div>
+                    <h2 className="text-xs text-[#A1A1AA] uppercase tracking-widest font-medium mb-4">Stats Showdown</h2>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      <StatBar val1={dev1.stats.streak} val2={dev2.stats.streak} label="Current Streak" icon={Flame} />
+                      <StatBar val1={dev1.stats.peakStreak} val2={dev2.stats.peakStreak} label="Peak Streak" icon={TrendingUp} />
+                      <StatBar val1={dev1.stats.totalCommits} val2={dev2.stats.totalCommits} label="Total Contributions" icon={GitCommitHorizontal} />
+                      <StatBar val1={dev1.stats.repos} val2={dev2.stats.repos} label="Repositories" icon={GitBranch} />
+                      <StatBar val1={dev1.stats.totalStars} val2={dev2.stats.totalStars} label="Stars" icon={Star} />
+                      <StatBar val1={dev1.stats.followers} val2={dev2.stats.followers} label="Followers" icon={Users} />
+                      <StatBar val1={dev1.stats.totalPRs} val2={dev2.stats.totalPRs} label="Pull Requests" icon={GitPullRequest} />
+                      <StatBar val1={dev1.stats.totalIssues} val2={dev2.stats.totalIssues} label="Issues" icon={CircleDot} />
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <div>
                   <h2 className="text-xs text-[#A1A1AA] uppercase tracking-widest font-medium mb-4 flex items-center gap-2"><Code2 className="w-3.5 h-3.5 text-blue-400" />Top Languages & Habits</h2>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 relative">
-                    
-                    {[dev1, dev2].map((dev, idx) => {
+                  <div
+                    className={cn(
+                      "grid gap-6 relative",
+                      comparedDevs.length === 2
+                        ? "grid-cols-1 md:grid-cols-2"
+                        : comparedDevs.length === 3
+                          ? "grid-cols-1 md:grid-cols-3"
+                          : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
+                    )}
+                  >
+                    {comparedDevs.map((dev, idx) => {
                       const IconComp = dev.habit.iconName === 'Moon' ? Moon : dev.habit.iconName === 'Sun' ? Sun : dev.habit.iconName === 'Sunset' ? Sunset : Coffee;
                       return (
-                        <div key={idx} className="flex flex-col gap-4 relative z-10">
+                        <div key={dev.username || idx} className="flex flex-col gap-4 relative z-10">
                           {/* Habit Card */}
                           <div className="relative overflow-hidden p-6 rounded-2xl border bg-gradient-to-br from-teal-900/40 to-emerald-900/40 border-teal-500/30 shadow-[0_0_15px_rgba(20,184,166,0.15)] transition-all duration-300 flex flex-col items-center justify-center text-center h-[140px]">
                             <div className="mb-2 z-10"><IconComp className="w-6 h-6 text-teal-400" /></div>
@@ -786,9 +1224,14 @@ function CompareDashboard() {
                             <h4 className="text-xs font-bold uppercase tracking-widest text-[#A1A1AA] mb-4 text-center">Top Languages</h4>
                             {dev.topLanguages.length > 0 ? (
                               <div className="space-y-3">
-                                {dev.topLanguages.map((lang, i) => {
+                                {dev.topLanguages.map((lang) => {
                                   const total = dev.topLanguages.reduce((a, b) => a + b.count, 0);
-                                  const pct = Math.round((lang.count / total) * 100);
+                                  const pct =
+                                    typeof lang.percentage === "number"
+                                      ? lang.percentage
+                                      : total > 0
+                                        ? Math.round((lang.count / total) * 100)
+                                        : 0;
                                   return (
                                     <div key={lang.name}>
                                       <div className="flex justify-between items-center mb-1 text-xs">
@@ -810,11 +1253,13 @@ function CompareDashboard() {
                       )
                     })}
                     
-                    <div className="hidden md:flex absolute left-1/2 top-[70px] -translate-x-1/2 -translate-y-1/2 z-20">
-                      <div className="w-8 h-8 rounded-full bg-white dark:bg-[#0a0a0a] border-2 border-black/10 dark:border-[rgba(255,255,255,0.08)] flex items-center justify-center shadow-xl">
-                        <span className="text-[10px] font-bold text-[#A1A1AA] tracking-wider">VS</span>
+                    {isTwoDevMode && (
+                      <div className="hidden md:flex absolute left-1/2 top-[70px] -translate-x-1/2 -translate-y-1/2 z-20">
+                        <div className="w-8 h-8 rounded-full bg-white dark:bg-[#0a0a0a] border-2 border-black/10 dark:border-[rgba(255,255,255,0.08)] flex items-center justify-center shadow-xl">
+                          <span className="text-[10px] font-bold text-[#A1A1AA] tracking-wider">VS</span>
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </div>
                 </div>
 
@@ -822,15 +1267,24 @@ function CompareDashboard() {
                   <h2 className="text-xs text-[#A1A1AA] uppercase tracking-widest font-medium mb-4 flex items-center gap-2">
                     <CodeXml className="w-3.5 h-3.5 text-violet-400" />Code Volume
                   </h2>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {[dev1, dev2].map((dev, idx) => {
-                      const maxAdded = Math.max(dev1.stats.linesAdded, dev2.stats.linesAdded, 1);
-                      const maxDeleted = Math.max(dev1.stats.linesDeleted, dev2.stats.linesDeleted, 1);
+                  <div
+                    className={cn(
+                      "grid gap-6",
+                      comparedDevs.length === 2
+                        ? "grid-cols-1 md:grid-cols-2"
+                        : comparedDevs.length === 3
+                          ? "grid-cols-1 md:grid-cols-3"
+                          : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
+                    )}
+                  >
+                    {comparedDevs.map((dev, idx) => {
+                      const maxAdded = Math.max(...comparedDevs.map((d) => d.stats.linesAdded), 1);
+                      const maxDeleted = Math.max(...comparedDevs.map((d) => d.stats.linesDeleted), 1);
                       const addedPct = Math.round((dev.stats.linesAdded / maxAdded) * 100);
                       const deletedPct = Math.round((dev.stats.linesDeleted / maxDeleted) * 100);
 
                       return (
-                        <div key={idx} className="relative overflow-hidden p-6 rounded-2xl bg-white dark:bg-[#0a0a0a] border border-black/10 dark:border-[rgba(255,255,255,0.08)] transition-all duration-300">
+                        <div key={dev.username || idx} className="relative overflow-hidden p-6 rounded-2xl bg-white dark:bg-[#0a0a0a] border border-black/10 dark:border-[rgba(255,255,255,0.08)] transition-all duration-300">
                           <h4 className="text-xs font-bold uppercase tracking-widest text-[#A1A1AA] mb-5">@{dev.username}</h4>
                           
                           <div className="mb-4">
@@ -868,37 +1322,44 @@ function CompareDashboard() {
                     <Trophy className="w-3.5 h-3.5 text-amber-400" />Developer Skills Radar
                   </h2>
                   <div className="p-6 rounded-xl bg-white dark:bg-[#0a0a0a] border border-black/10 dark:border-[rgba(255,255,255,0.08)] text-[#A1A1AA] dark:text-white/35">
-                    <div className="flex justify-center gap-6 mb-4">
-                      <div className="flex items-center gap-2">
-                        <div className="w-3 h-3 rounded-full bg-[#8B5CF6]" />
-                        <span className="text-xs text-[#A1A1AA] font-medium">@{dev1.username}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div className="w-3 h-3 rounded-full bg-[#06B6D4]" />
-                        <span className="text-xs text-[#A1A1AA] font-medium">@{dev2.username}</span>
-                      </div>
+                    <div className="flex flex-wrap justify-center gap-6 mb-4">
+                      {comparedDevs.map((dev, idx) => {
+                        const palette = RADAR_PALETTE[idx % RADAR_PALETTE.length];
+                        return (
+                          <div key={dev.username} className="flex items-center gap-2">
+                            <div className={cn("w-3 h-3 rounded-full", palette.dotClass)} />
+                            <span className="text-xs text-[#A1A1AA] font-medium">@{dev.username}</span>
+                          </div>
+                        );
+                      })}
                     </div>
                     <div className="h-[380px]">
                       <RadarCompareChart 
                         hideTitle 
                         hideBackground
                         hideLegend
-                        developers={[
-                          {
-                            name: dev1.username,
-                            values: [dev1.stats.totalCommits, dev1.stats.totalPRs, dev1.stats.totalIssues, reviews1, dev1.stats.totalStars, dev1.stats.streak],
-                            color: { line: '#8b5cf6', area: 'rgba(139, 92, 246, 0.2)' }
-                          },
-                          {
-                            name: dev2.username,
-                            values: [dev2.stats.totalCommits, dev2.stats.totalPRs, dev2.stats.totalIssues, reviews2, dev2.stats.totalStars, dev2.stats.streak],
-                            color: { line: '#06b6d4', area: 'rgba(6, 182, 212, 0.2)' }
-                          }
-                        ]}
+                        developers={comparedDevs.map((dev, idx) => {
+                          const palette = RADAR_PALETTE[idx % RADAR_PALETTE.length];
+                          return {
+                            name: dev.username,
+                            values: [
+                              dev.stats.totalCommits,
+                              dev.stats.totalPRs,
+                              dev.stats.totalIssues,
+                              dev.stats.totalReviews ?? 0,
+                              dev.stats.totalStars,
+                              dev.stats.streak,
+                            ],
+                            color: { line: palette.line, area: palette.area },
+                          };
+                        })}
                       />
                     </div>
                     <p className="text-center text-xs">
-                      Code Reviews: @{dev1.username} {reviews1.toLocaleString()} · @{dev2.username} {reviews2.toLocaleString()}
+                      Code Reviews:{" "}
+                      {comparedDevs
+                        .map((d) => `@${d.username} ${(d.stats.totalReviews ?? 0).toLocaleString()}`)
+                        .join(" · ")}
                       <span className="block font-medium text-foreground">
                         {reviewLeader ? `@${reviewLeader.username} leads in code reviews` : "Code reviews tied"}
                       </span>
@@ -908,13 +1369,23 @@ function CompareDashboard() {
 
                 {/* Tech Stack Radar */}
                 {(() => {
-                  const allFw = new Set([...Object.keys(dev1.frameworks||{}), ...Object.keys(dev2.frameworks||{})]);
-                  const sortedFw = Array.from(allFw).sort((a, b) => 
-                    ((dev2.frameworks[b]||0) + (dev1.frameworks[b]||0)) - ((dev2.frameworks[a]||0) + (dev1.frameworks[a]||0))
-                  ).slice(0, 6);
+                  const allFw = new Set(
+                    comparedDevs.flatMap((d) => Object.keys(d.frameworks || {})),
+                  );
+                  const sortedFw = Array.from(allFw)
+                    .sort(
+                      (a, b) =>
+                        comparedDevs.reduce((sum, d) => sum + (d.frameworks?.[b] || 0), 0) -
+                        comparedDevs.reduce((sum, d) => sum + (d.frameworks?.[a] || 0), 0),
+                    )
+                    .slice(0, 6);
                   
                   if (sortedFw.length >= 3) {
-                    const maxFwVal = Math.max(...sortedFw.map(fw => Math.max(dev1.frameworks[fw]||0, dev2.frameworks[fw]||0)));
+                    const maxFwVal = Math.max(
+                      ...sortedFw.map((fw) =>
+                        Math.max(...comparedDevs.map((d) => d.frameworks?.[fw] || 0)),
+                      ),
+                    );
                     const indicators = sortedFw.map(fw => ({ name: fw.toUpperCase(), max: Math.max(2, Math.ceil(maxFwVal * 1.2)) }));
                     
                     return (
@@ -923,15 +1394,16 @@ function CompareDashboard() {
                           <Code2 className="w-3.5 h-3.5 text-blue-400" />Tech Stack Radar
                         </h2>
                         <div className="p-6 rounded-xl bg-white dark:bg-[#0a0a0a] border border-black/10 dark:border-[rgba(255,255,255,0.08)] text-[#A1A1AA] dark:text-white/35">
-                          <div className="flex justify-center gap-6 mb-4">
-                            <div className="flex items-center gap-2">
-                              <div className="w-3 h-3 rounded-full bg-[#8B5CF6]" />
-                              <span className="text-xs text-[#A1A1AA] font-medium">@{dev1.username}</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <div className="w-3 h-3 rounded-full bg-[#06B6D4]" />
-                              <span className="text-xs text-[#A1A1AA] font-medium">@{dev2.username}</span>
-                            </div>
+                          <div className="flex flex-wrap justify-center gap-6 mb-4">
+                            {comparedDevs.map((dev, idx) => {
+                              const palette = RADAR_PALETTE[idx % RADAR_PALETTE.length];
+                              return (
+                                <div key={dev.username} className="flex items-center gap-2">
+                                  <div className={cn("w-3 h-3 rounded-full", palette.dotClass)} />
+                                  <span className="text-xs text-[#A1A1AA] font-medium">@{dev.username}</span>
+                                </div>
+                              );
+                            })}
                           </div>
                           <div className="h-[380px]">
                             <RadarCompareChart 
@@ -939,18 +1411,14 @@ function CompareDashboard() {
                               hideBackground
                               hideLegend
                               indicators={indicators}
-                              developers={[
-                                {
-                                  name: dev1.username,
-                                  values: sortedFw.map(fw => dev1.frameworks[fw] || 0),
-                                  color: { line: '#8b5cf6', area: 'rgba(139, 92, 246, 0.2)' }
-                                },
-                                {
-                                  name: dev2.username,
-                                  values: sortedFw.map(fw => dev2.frameworks[fw] || 0),
-                                  color: { line: '#06b6d4', area: 'rgba(6, 182, 212, 0.2)' }
-                                }
-                              ]}
+                              developers={comparedDevs.map((dev, idx) => {
+                                const palette = RADAR_PALETTE[idx % RADAR_PALETTE.length];
+                                return {
+                                  name: dev.username,
+                                  values: sortedFw.map((fw) => dev.frameworks?.[fw] || 0),
+                                  color: { line: palette.line, area: palette.area },
+                                };
+                              })}
                             />
                           </div>
                         </div>
@@ -963,20 +1431,26 @@ function CompareDashboard() {
               </div>
 
               {/* Matchup Share Card Modal */}
-              <CompareShareCard
-                isOpen={isShareModalOpen}
-                onClose={() => setIsShareModalOpen(false)}
-                dev1={dev1}
-                dev2={dev2}
-              />
-              <RadarExportModal
-                isOpen={isRadarExportOpen}
-                onClose={() => setIsRadarExportOpen(false)}
-                first={dev1}
-                second={dev2}
-              />
+              {isTwoDevMode && dev1 && dev2 && (
+                <>
+                  <CompareShareCard
+                    isOpen={isShareModalOpen}
+                    onClose={() => setIsShareModalOpen(false)}
+                    dev1={dev1}
+                    dev2={dev2}
+                  />
+                  <RadarExportModal
+                    isOpen={isRadarExportOpen}
+                    onClose={() => setIsRadarExportOpen(false)}
+                    first={dev1}
+                    second={dev2}
+                  />
+                </>
+              )}
             </motion.div>
           )
+        )}
+        </>
         )}
       </div>
     </div>

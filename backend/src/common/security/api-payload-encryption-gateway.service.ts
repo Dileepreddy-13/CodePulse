@@ -32,6 +32,10 @@ export class ApiPayloadEncryptionGatewayService {
     let decrypted = decipher.update(encrypted.ciphertext, 'base64', 'utf8');
     decrypted += decipher.final('utf8');
 
-    return JSON.parse(decrypted);
+    try {
+      return JSON.parse(decrypted);
+    } catch {
+      throw new Error('Malformed decrypted JSON payload');
+    }
   }
 }

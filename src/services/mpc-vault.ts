@@ -50,7 +50,7 @@ export interface MpcAuditProof {
   thresholdMet: boolean;
   participatingShares: number[];
   proofSignature: string;
-  metadata?: any;
+  metadata?: Record<string, unknown>;
   createdAt: string | Date;
 }
 
@@ -88,9 +88,28 @@ export function clientGfDiv(a: number, b: number): number {
 /**
  * Reconstructs secret from K shares over GF(256) via Lagrange interpolation
  */
-export function reconstructShamirSecret(shares: Array<{ index: number; data: string }>): string {
-  if (!shares || shares.length < 2) {
-    throw new Error('At least 2 shares are required to reconstruct secret');
+export function reconstructShamirSecret(
+  shares: Array<{ index: number; data: string; epoch?: number }>,
+  options?: { threshold?: number; expectedEpoch?: number },
+): string {
+  const minRequired = options?.threshold ?? 2;
+  if (!shares || shares.length < Math.max(2, minRequired)) {
+    throw new Error(
+      `At least ${Math.max(2, minRequired)} shares are required to reconstruct secret`,
+    );
+  }
+
+  const seenIndices = new Set<number>();
+  for (const s of shares) {
+    if (seenIndices.has(s.index)) {
+      throw new Error(`Duplicate share index detected: ${s.index}`);
+    }
+    seenIndices.add(s.index);
+    if (options?.expectedEpoch !== undefined && s.epoch !== options.expectedEpoch) {
+      throw new Error(
+        `Share ${s.index} epoch mismatch: expected ${options.expectedEpoch}, received ${s.epoch}`,
+      );
+    }
   }
 
   ensureGfTables();
@@ -169,7 +188,7 @@ export class ClientMpcVaultManager {
     secretHash: string;
     shares: AllocatedShareEnvelope[];
   }> {
-    const res = await fetch(`${this.baseUrl}/init`, {
+    const res = await this.fetchWithTimeout(`${this.baseUrl}/init`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(dto),
@@ -198,7 +217,7 @@ export class ClientMpcVaultManager {
     sharesBurned: boolean;
     participatingIndices: number[];
   }> {
-    const res = await fetch(`${this.baseUrl}/reconstruct`, {
+    const res = await this.fetchWithTimeout(`${this.baseUrl}/reconstruct`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(dto),
@@ -233,7 +252,7 @@ export class ClientMpcVaultManager {
     newSecretHash: string;
     newShares: AllocatedShareEnvelope[];
   }> {
-    const res = await fetch(`${this.baseUrl}/rotate`, {
+    const res = await this.fetchWithTimeout(`${this.baseUrl}/rotate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(dto),
@@ -257,7 +276,7 @@ export class ClientMpcVaultManager {
     requesterId: string;
     reason?: string;
   }): Promise<{ success: boolean; shareIndex: number; burnedAt: string }> {
-    const res = await fetch(`${this.baseUrl}/burn`, {
+    const res = await this.fetchWithTimeout(`${this.baseUrl}/burn`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(dto),
@@ -275,7 +294,7 @@ export class ClientMpcVaultManager {
    * Fetches MPC secret metadata without exposing raw secret.
    */
   async getSecretMetadata(organizationId: string, name: string): Promise<MpcSecretMetadata> {
-    const res = await fetch(
+    const res = await this.fetchWithTimeout(
       `${this.baseUrl}/secrets/${encodeURIComponent(organizationId)}/${encodeURIComponent(name)}`,
     );
 
@@ -289,8 +308,8 @@ export class ClientMpcVaultManager {
   /**
    * Lists all vault secrets in an organization.
    */
-  async listOrgSecrets(organizationId: string): Promise<any[]> {
-    const res = await fetch(`${this.baseUrl}/secrets/${encodeURIComponent(organizationId)}`);
+  async listOrgSecrets(organizationId: string): Promise<Array<Record<string, unknown>>> {
+    const res = await this.fetchWithTimeout(`${this.baseUrl}/secrets/${encodeURIComponent(organizationId)}`);
     if (!res.ok) {
       throw new Error(`Failed to list MPC secrets (HTTP ${res.status})`);
     }
@@ -301,11 +320,25 @@ export class ClientMpcVaultManager {
    * Fetches cryptographic audit proofs for a secret.
    */
   async getAuditProofs(secretId: string): Promise<MpcAuditProof[]> {
-    const res = await fetch(`${this.baseUrl}/audit/${encodeURIComponent(secretId)}`);
+    const res = await this.fetchWithTimeout(`${this.baseUrl}/audit/${encodeURIComponent(secretId)}`);
     if (!res.ok) {
       throw new Error(`Failed to fetch audit proofs (HTTP ${res.status})`);
     }
     return res.json();
+  }
+
+  private async fetchWithTimeout(
+    input: string,
+    init: RequestInit = {},
+    timeoutMs = 10_000,
+  ): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(input, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }
 

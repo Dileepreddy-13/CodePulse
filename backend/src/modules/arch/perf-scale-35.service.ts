@@ -1,3 +1,5 @@
+import { NotFoundException } from '@nestjs/common';
+
 /**
  * Architecture Service: High-Speed Regex Matcher Engine
  * Subsystem: Advanced System Performance & Scalability [PERF-SCALE-35]
@@ -43,7 +45,7 @@ export class HighSpeedRegexMatcherService {
   public match(id: string, input: string): { matched: boolean; matches: string[] } {
     const compiled = this.cache.get(id);
     if (!compiled) {
-      throw new Error('Pattern not registered: ' + id);
+      throw new NotFoundException('Pattern not registered: ' + id);
     }
 
     compiled.matchCount++;

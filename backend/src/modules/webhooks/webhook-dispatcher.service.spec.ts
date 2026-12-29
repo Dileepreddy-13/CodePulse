@@ -276,7 +276,8 @@ describe('WebhookDispatcherService & WebhooksController', () => {
         events: ['battle.ended'],
       });
 
-      const created = await controller.createSubscription({
+      const mockReq = { user: { id: 'user-1', userId: 'user-1' } } as any;
+      const created = await controller.createSubscription(mockReq, {
         url: 'https://webhook.site/test',
         events: ['battle.ended'],
       });
@@ -286,7 +287,7 @@ describe('WebhookDispatcherService & WebhooksController', () => {
         { id: 'dlq-1', isDeadLetter: true },
       ]);
 
-      const dlq = await controller.getDeadLetterQueue();
+      const dlq = await controller.getDeadLetterQueue(mockReq);
       expect(dlq).toHaveLength(1);
       expect(dlq[0].isDeadLetter).toBe(true);
     });
@@ -399,32 +400,44 @@ describe('WebhookDispatcherService & WebhooksController', () => {
       prismaMock.webhookSubscription.findMany.mockResolvedValueOnce([
         { id: 'sub-rest', url: 'https://test.com/hook', isActive: true },
       ]);
-      prismaMock.webhookSubscription.findUnique.mockResolvedValueOnce({
+      const subRestRecord = {
         id: 'sub-rest',
+        userId: 'user-1',
         url: 'https://test.com/hook',
         secret: 'whsec_test',
         events: ['*'],
         isActive: true,
-      });
+      };
+      prismaMock.webhookSubscription.findUnique
+        .mockResolvedValueOnce(subRestRecord)
+        .mockResolvedValueOnce(subRestRecord);
 
       mockedAxios.post.mockResolvedValueOnce({ status: 200, data: 'pong' });
       prismaMock.webhookDeliveryLog.update.mockResolvedValueOnce({});
 
-      const created = await controller.createWebhook({
+      const mockReq = { user: { id: 'user-1', userId: 'user-1' } } as any;
+      const created = await controller.createWebhook(mockReq, {
         url: 'https://test.com/hook',
         events: ['*'],
       });
       expect(created.id).toBe('sub-rest');
 
-      const list = await controller.listWebhooks();
+      const list = await controller.listWebhooks(mockReq);
       expect(list).toHaveLength(1);
 
-      const testResult = await controller.testEndpoint('sub-rest');
+      const testResult = await controller.testEndpoint(mockReq, 'sub-rest');
       expect(testResult.success).toBe(true);
       expect(mockedAxios.post).toHaveBeenCalledWith(
         'https://test.com/hook',
         expect.stringContaining('CodePulse webhook test ping'),
         expect.anything(),
+      );
+    });
+
+    it('throws InternalServerErrorException when PrismaService lacks webhook delegates', async () => {
+      const invalidService = new WebhookDispatcherService({} as PrismaService);
+      await expect(invalidService.listSubscriptions()).rejects.toThrow(
+        'PrismaService does not expose required webhook models',
       );
     });
   });

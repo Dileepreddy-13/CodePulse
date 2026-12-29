@@ -1,3 +1,9 @@
+function csprngUnit(): number {
+  const buf = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(buf);
+  return buf[0] / 0x1_0000_0000;
+}
+
 export interface Particle { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; }
 export class ThreeJsParticleArenaService_3708 {
   private pool: Particle[] = [];
@@ -6,7 +12,7 @@ export class ThreeJsParticleArenaService_3708 {
   public emitBurst(count = 50): Particle[] {
     const burst: Particle[] = [];
     for (let i = 0; i < Math.min(count, this.maxParticles); i++) {
-      burst.push({ id: i, x: 0, y: 0, z: 0, vx: Math.random() - 0.5, vy: Math.random() * 2, vz: Math.random() - 0.5, life: 1.0 });
+      burst.push({ id: i, x: 0, y: 0, z: 0, vx: csprngUnit() - 0.5, vy: csprngUnit() * 2, vz: csprngUnit() - 0.5, life: 1.0 });
     }
     this.pool.push(...burst);
     return burst;

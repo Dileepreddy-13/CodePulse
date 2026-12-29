@@ -38,9 +38,12 @@ export class AudioManager {
       if (spatialAudio !== null) this.spatialAudio = spatialAudio === "true";
       const storedCategories = localStorage.getItem(STORAGE_SOUND_CATEGORIES);
       if (storedCategories) {
-        const parsed = JSON.parse(storedCategories) as Record<string, unknown>;
-        for (const category of Object.keys(DEFAULT_CATEGORIES) as SoundCategory[]) {
-          if (typeof parsed[category] === "boolean") this.categories[category] = parsed[category] as boolean;
+        const parsed: unknown = JSON.parse(storedCategories);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          const obj = parsed as Record<string, unknown>;
+          for (const category of Object.keys(DEFAULT_CATEGORIES) as SoundCategory[]) {
+            if (typeof obj[category] === "boolean") this.categories[category] = obj[category] as boolean;
+          }
         }
       }
     } catch {

@@ -269,4 +269,23 @@ describe('RocksDbService (Embedded LSM-Tree Key-Value Engine #549)', () => {
       expect(bench.avgLatencyMs).toBeLessThan(0.2);
     });
   });
+
+  describe('Safe Deserialization (#10074)', () => {
+    it('supports optional runtime type guards and rejects mismatched types without unsafe casts', async () => {
+      await service.put('typed:raw', 'plain-string-value');
+      await service.put('typed:obj', { count: 42 });
+
+      const isCountObj = (val: unknown): val is { count: number } =>
+        typeof val === 'object' &&
+        val !== null &&
+        typeof (val as Record<string, unknown>).count === 'number';
+
+      expect(await service.get('typed:raw')).toBe('plain-string-value');
+      expect(await service.get('typed:raw', isCountObj)).toBeNull();
+      expect(await service.get('typed:obj', isCountObj)).toEqual({ count: 42 });
+
+      const scanned = await service.scanPrefix('typed:', isCountObj);
+      expect(scanned).toEqual([{ key: 'typed:obj', value: { count: 42 } }]);
+    });
+  });
 });

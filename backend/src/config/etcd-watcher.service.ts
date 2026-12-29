@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
   Injectable,
   Optional,
@@ -170,7 +171,7 @@ export class EtcdWatcherService
     const validation = keySchema.safeParse(rawValue);
     if (!validation.success) {
       const issues = validation.error.issues
-        .map((i: any) => `${i.path.join('.') || key}: ${i.message}`)
+        .map((i) => `${i.path.join('.') || key}: ${i.message}`)
         .join('; ');
       const err = `Schema validation failed for "${key}": ${issues}`;
 
@@ -465,6 +466,6 @@ export class EtcdWatcherService
   }
 
   private generateAuditId(): string {
-    return `audit_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+    return `audit_${Date.now()}_${randomBytes(4).toString('hex')}`;
   }
 }

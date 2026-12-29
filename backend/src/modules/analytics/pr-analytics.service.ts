@@ -100,7 +100,7 @@ export class PrAnalyticsService {
           per_page: 10,
         },
       });
-      if (!Array.isArray(response.data)) throw new Error('Invalid PR list');
+      if (!Array.isArray(response.data)) throw new BadGatewayException('Invalid PR list');
       let partial =
         response.data.length >= 10 ||
         Boolean(response.headers?.link?.includes('rel="next"'));
@@ -108,19 +108,19 @@ export class PrAnalyticsService {
       const seen = new Set<number>();
       for (const pr of response.data.slice(0, 10)) {
         if (!Number.isInteger(pr.number) || pr.number < 1)
-          throw new Error('Invalid PR id');
+          throw new BadGatewayException('Invalid PR id');
         if (seen.has(pr.number)) continue;
         seen.add(pr.number);
         const detail = await axios.get<PullSnapshot>(
           `${base}/${pr.number}`,
           options,
         );
-        if (detail.data.number !== pr.number) throw new Error('Mismatched PR');
+        if (detail.data.number !== pr.number) throw new BadGatewayException('Mismatched PR');
         const reviews = await axios.get<ReviewSnapshot[]>(
           `${base}/${pr.number}/reviews`,
           { ...options, params: { per_page: 100 } },
         );
-        if (!Array.isArray(reviews.data)) throw new Error('Invalid reviews');
+        if (!Array.isArray(reviews.data)) throw new BadGatewayException('Invalid reviews');
         const truncated =
           reviews.data.length >= 100 ||
           Boolean(reviews.headers?.link?.includes('rel="next"'));

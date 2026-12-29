@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { McpToolDefinition } from '../../../src/types/ai';
 
 @Injectable()
@@ -30,7 +30,7 @@ export class McpServerService {
   public async executeTool(toolName: string, args: Record<string, unknown>): Promise<{ success: boolean; result: unknown }> {
     const tool = this.tools.get(toolName);
     if (!tool) {
-      throw new Error(`MCP tool not found: ${toolName}`);
+      throw new NotFoundException(`MCP tool not found: ${toolName}`);
     }
     return {
       success: true,

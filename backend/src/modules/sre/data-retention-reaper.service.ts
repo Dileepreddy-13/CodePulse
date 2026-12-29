@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 // ============================================================================
 // Core Types & Modular Interfaces (Strict TypeScript 5.9, Zero 'any')
@@ -881,7 +881,7 @@ export class DataRetentionReaperService {
   public async reapDataset(dataset: string, now: number = Date.now()): Promise<ReapBatchResult> {
     const policy = this.policies.get(dataset);
     if (!policy) {
-      throw new Error(`DataRetentionPolicy not found for dataset: ${dataset}`);
+      throw new NotFoundException(`DataRetentionPolicy not found for dataset: ${dataset}`);
     }
 
     const startTime = Date.now();

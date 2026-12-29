@@ -4,6 +4,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -284,7 +285,7 @@ export class RocksDbService implements OnModuleInit, OnModuleDestroy {
    */
   async put(key: string, value: any): Promise<void> {
     if (this.isClosed) {
-      throw new Error('RocksDbService is closed');
+      throw new ServiceUnavailableException('RocksDbService is closed');
     }
 
     const rawBuffer = Buffer.isBuffer(value)
@@ -318,20 +319,23 @@ export class RocksDbService implements OnModuleInit, OnModuleDestroy {
    * Gets value by key with sub-millisecond Block Cache and MemTable resolution.
    * Utilizes Bloom filters to eliminate unnecessary disk seeks by >90% on misses.
    */
-  async get<T = any>(key: string): Promise<T | null> {
+  async get<T = any>(
+    key: string,
+    guard?: (val: unknown) => val is T,
+  ): Promise<T | null> {
     this.readOpsCount++;
 
     // 1. Check in-memory active MemTable (latest updates)
     if (this.memTable.has(key)) {
       const entry = this.memTable.get(key)!;
-      return this.deserialize<T>(entry.value);
+      return this.deserialize<T>(entry.value, guard);
     }
 
     // 2. Check Block Cache (hot reads in RAM)
     if (this.blockCache.has(key)) {
       const cached = this.blockCache.get(key)!;
       cached.lastAccessed = Date.now();
-      return this.deserialize<T>(cached.value);
+      return this.deserialize<T>(cached.value, guard);
     }
 
     // 3. Bloom filter inspection before touching disk SSTables
@@ -378,7 +382,7 @@ export class RocksDbService implements OnModuleInit, OnModuleDestroy {
       // Populate Block Cache with LRU eviction
       this.putBlockCache(key, rawBuffer);
 
-      return this.deserialize<T>(rawBuffer);
+      return this.deserialize<T>(rawBuffer, guard);
     } catch (err: any) {
       this.logger.warn(`Failed reading key '${key}' from SST: ${err.message}`);
       return null;
@@ -404,7 +408,10 @@ export class RocksDbService implements OnModuleInit, OnModuleDestroy {
   /**
    * Scans / iterates all keys matching a prefix (e.g. `ast:{commitSha}:` or `sym:{commitSha}:`).
    */
-  async scanPrefix<T = any>(prefix: string): Promise<Array<{ key: string; value: T }>> {
+  async scanPrefix<T = any>(
+    prefix: string,
+    guard?: (val: unknown) => val is T,
+  ): Promise<Array<{ key: string; value: T }>> {
     const results: Array<{ key: string; value: T }> = [];
     const seenKeys = new Set<string>();
 
@@ -412,10 +419,13 @@ export class RocksDbService implements OnModuleInit, OnModuleDestroy {
     for (const [key, entry] of this.memTable.entries()) {
       if (key.startsWith(prefix)) {
         seenKeys.add(key);
-        results.push({
-          key,
-          value: this.deserialize<T>(entry.value) as T,
-        });
+        const parsed = this.deserialize<T>(entry.value, guard);
+        if (parsed !== null) {
+          results.push({
+            key,
+            value: parsed,
+          });
+        }
       }
     }
 
@@ -963,13 +973,22 @@ export class RocksDbService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private deserialize<T>(buf: Buffer): T {
+  private deserialize<T>(
+    buf: Buffer,
+    guard?: (val: unknown) => val is T,
+  ): T | null {
     const str = buf.toString('utf8');
+    let parsed: unknown;
     try {
-      return JSON.parse(str) as T;
+      parsed = JSON.parse(str);
     } catch {
-      return str as unknown as T;
+      parsed = str;
     }
+
+    if (guard) {
+      return guard(parsed) ? parsed : null;
+    }
+    return parsed as T;
   }
 
   /**

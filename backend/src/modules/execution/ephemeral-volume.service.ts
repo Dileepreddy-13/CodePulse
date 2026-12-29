@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 export interface VolumeConfig {
   sandboxId: string;
@@ -34,7 +34,7 @@ export class EphemeralVolumeService {
 
   public writeSourceFiles(sandboxId: string, files: Record<string, string>): number {
     const vol = this.volumes.get(sandboxId);
-    if (!vol) throw new Error(`Volume ${sandboxId} not mounted`);
+    if (!vol) throw new NotFoundException(`Volume ${sandboxId} not mounted`);
     for (const [filename, content] of Object.entries(files)) {
       vol.files.set(filename, content);
     }

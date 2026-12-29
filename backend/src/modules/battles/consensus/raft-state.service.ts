@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import { WalLogService, WalCommand, WalEntry } from './wal-log.service';
 
 export type RaftRole = 'LEADER' | 'FOLLOWER' | 'CANDIDATE';
@@ -378,13 +379,10 @@ export class RaftStateService implements OnModuleDestroy {
       clearTimeout(this.electionTimeouts.get(key));
     }
 
-    const randomTimeout =
-      Math.floor(
-        Math.random() *
-          (RaftStateService.ELECTION_TIMEOUT_MAX_MS -
-            RaftStateService.ELECTION_TIMEOUT_MIN_MS +
-            1),
-      ) + RaftStateService.ELECTION_TIMEOUT_MIN_MS;
+    const randomTimeout = randomInt(
+      RaftStateService.ELECTION_TIMEOUT_MIN_MS,
+      RaftStateService.ELECTION_TIMEOUT_MAX_MS + 1,
+    );
 
     const timeout = setTimeout(() => {
       const state = this.getNode(battleId, nodeId);

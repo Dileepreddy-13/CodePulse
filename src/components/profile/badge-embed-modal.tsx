@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { Copy, Check, ShieldCheck, X, Download, QrCode } from 'lucide-react';
+import { normalizeGithubUsername } from '@/app/api/github/developer/cache-policy';
 
 interface BadgeEmbedModalProps {
   isOpen: boolean;
@@ -17,16 +19,32 @@ export const BadgeEmbedModal: React.FC<BadgeEmbedModalProps> = ({
   const [theme, setTheme] = useState<'dark' | 'cyberpunk' | 'light'>('dark');
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   if (!isOpen) return null;
 
-  const badgeUrl = `https://codepulse.dev/api/badge/${username}?theme=${theme}`;
-  const markdownSnippet = `[![CodePulse Stats](${badgeUrl})](https://codepulse.dev/u/${username})`;
+  const normalizedUsername = normalizeGithubUsername(username);
+  const badgeUrl = `https://codepulse.dev/api/badge/${normalizedUsername}?theme=${theme}`;
+  const markdownSnippet = `[![CodePulse Stats](${badgeUrl})](https://codepulse.dev/u/${normalizedUsername})`;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(markdownSnippet);
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+    }
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    copyTimerRef.current = setTimeout(() => {
+      setCopied(false);
+      copyTimerRef.current = null;
+    }, 2000);
   };
 
   return (
@@ -37,7 +55,7 @@ export const BadgeEmbedModal: React.FC<BadgeEmbedModalProps> = ({
             <ShieldCheck className="w-5 h-5 text-primary" />
             <h3 className="font-bold text-foreground text-base">GitHub README Badge Embed</h3>
           </div>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
+          <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -47,10 +65,13 @@ export const BadgeEmbedModal: React.FC<BadgeEmbedModalProps> = ({
           <div className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider mb-3">
             Live Preview
           </div>
-          <img
-            src={`/api/badge/${username}?theme=${theme}`}
+          <Image
+            src={`/api/badge/${normalizedUsername}?theme=${theme}`}
             alt="CodePulse Developer Badge"
-            className="rounded-lg shadow max-w-full"
+            width={400}
+            height={120}
+            unoptimized
+            className="rounded-lg shadow max-w-full h-auto"
             onError={e => {
               // fallback if local dev
               (e.currentTarget as HTMLElement).style.display = 'none';
@@ -64,6 +85,7 @@ export const BadgeEmbedModal: React.FC<BadgeEmbedModalProps> = ({
           <div className="flex items-center gap-2">
             {(['dark', 'cyberpunk', 'light'] as const).map(t => (
               <button
+                type="button"
                 key={t}
                 onClick={() => setTheme(t)}
                 className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition ${
@@ -86,6 +108,7 @@ export const BadgeEmbedModal: React.FC<BadgeEmbedModalProps> = ({
               {markdownSnippet}
             </pre>
             <button
+              type="button"
               onClick={handleCopy}
               className="absolute right-2 top-2 p-1.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground text-xs flex items-center gap-1 shadow"
             >
@@ -99,6 +122,7 @@ export const BadgeEmbedModal: React.FC<BadgeEmbedModalProps> = ({
         <div className="pt-2 border-t border-border/50 space-y-2">
           <div className="flex gap-2">
             <button
+              type="button"
               onClick={() => setShowQr(!showQr)}
               className="flex-1 py-2.5 px-4 rounded-xl border border-border bg-secondary hover:bg-secondary/80 text-foreground text-xs font-semibold flex items-center justify-center gap-2 transition"
             >
@@ -106,6 +130,7 @@ export const BadgeEmbedModal: React.FC<BadgeEmbedModalProps> = ({
               <span>{showQr ? "Hide QR Code" : "Show Embedded QR"}</span>
             </button>
             <button
+              type="button"
               onClick={() => {
                 const vcPayload = {
                   "@context": [
@@ -144,9 +169,12 @@ export const BadgeEmbedModal: React.FC<BadgeEmbedModalProps> = ({
           {showQr && (
             <div className="p-4 rounded-xl bg-background/80 border border-border flex flex-col items-center justify-center">
               <div className="w-32 h-32 bg-white p-2 rounded-lg flex items-center justify-center shadow">
-                <img
+                <Image
                   src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=https://codepulse.dev/u/${username}`}
                   alt="W3C Verifiable Credential QR"
+                  width={112}
+                  height={112}
+                  unoptimized
                   className="w-28 h-28"
                 />
               </div>

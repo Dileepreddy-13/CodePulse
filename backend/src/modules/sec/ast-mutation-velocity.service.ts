@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 
 export interface CodeMutationEvent {
@@ -81,13 +82,19 @@ export class AstMutationVelocityService {
   public static readonly COMPLEX_AST_NODE_THRESHOLD = 15;
   public static readonly COMPLEX_AST_DEPTH_THRESHOLD = 3;
 
-  private readonly arbitrationSecretKey: string =
-    process.env.ANTI_CHEAT_ARBITRATION_SECRET || 'codepulse-secret-arbitration-audit-master-salt-2026';
+  private readonly arbitrationSecretKey: string;
 
   // Active shadow inspection sessions: Map<sessionId, { reason: string, startedAt: number }>
   private readonly shadowInspections = new Map<string, { reason: string; startedAt: number }>();
   // Active referee tickets
   private readonly arbitrationTickets = new Map<string, RefereeArbitrationTicket>();
+
+  constructor(@Optional() private readonly configService?: ConfigService) {
+    this.arbitrationSecretKey =
+      this.configService?.get<string>('ANTI_CHEAT_ARBITRATION_SECRET') ||
+      process.env.ANTI_CHEAT_ARBITRATION_SECRET ||
+      'codepulse-secret-arbitration-audit-master-salt-2026';
+  }
 
   /**
    * Lightweight AST parser & structural complexity scanner

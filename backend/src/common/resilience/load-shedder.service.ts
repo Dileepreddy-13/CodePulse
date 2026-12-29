@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 
 export enum PriorityTier {
@@ -218,7 +219,7 @@ export class LoadShedderService {
     const baseBatch = 100 * multiplier;
     for (let i = 0; i < baseBatch; i++) {
       // 40% Critical battle traffic, 30% Standard, 30% Low analytics
-      const rand = Math.random();
+      const rand = randomInt(0, 1_000_000) / 1_000_000;
       if (rand < 0.4) {
         criticalCount++;
         const decision = this.shouldAdmitRequest(PriorityTier.CRITICAL, spikeMetrics);

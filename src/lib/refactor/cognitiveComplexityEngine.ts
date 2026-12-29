@@ -45,13 +45,17 @@ async function loadTreeSitterTsParser(): Promise<TreeSitterParserLike | null> {
     try {
         const treeSitterModuleId: string = 'web-tree-sitter';
         const mod = (await import(/* webpackIgnore: true */ treeSitterModuleId)) as WebTreeSitterModule;
-        const Parser = (mod.default ?? mod) as unknown as WebTreeSitterConstructor;
+        const Parser = mod.default;
+        if (typeof Parser !== 'function') {
+            cachedTsParser = null;
+            return null;
+        }
         await Parser.init();
         const wasmPath = path.join(process.cwd(), 'public', 'wasm', 'tree-sitter-typescript.wasm');
         const lang = await Parser.Language.load(wasmPath);
         const parser = new Parser();
         parser.setLanguage(lang);
-        cachedTsParser = parser as unknown as TreeSitterParserLike;
+        cachedTsParser = parser;
         return cachedTsParser;
     } catch {
         cachedTsParser = null;

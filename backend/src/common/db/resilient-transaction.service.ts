@@ -6,6 +6,8 @@
  * Applies exponential backoff with randomized jitter and retries up to maxRetries times.
  */
 
+import { randomInt } from 'node:crypto';
+
 export type IsolationLevel = 'ReadCommitted' | 'RepeatableRead' | 'Serializable';
 
 export interface ResilientTransactionOptions {
@@ -43,10 +45,11 @@ export class ResilientTransactionService {
     this.defaultIsolationLevel = options.isolationLevel ?? 'ReadCommitted';
   }
 
-  public isRetryableError(error: any): boolean {
-    if (!error) return false;
-    const code = error.code || (error.meta && error.meta.code) || '';
-    const message = (error.message || '').toLowerCase();
+  public isRetryableError(error: unknown): boolean {
+    if (!error || typeof error !== 'object') return false;
+    const errObj = error as { code?: string; meta?: { code?: string }; message?: string };
+    const code = errObj.code || (errObj.meta && errObj.meta.code) || '';
+    const message = (errObj.message || '').toLowerCase();
 
     // 40P01 = PostgreSQL deadlock_detected
     // 40001 = PostgreSQL serialization_failure
@@ -64,7 +67,8 @@ export class ResilientTransactionService {
   private calculateJitterDelay(attempt: number, initialDelay: number, maxDelay: number): number {
     // Full jitter exponential backoff: Uniform(0, min(maxDelay, initialDelay * 2^attempt))
     const backoff = Math.min(maxDelay, initialDelay * Math.pow(2, attempt));
-    return Math.floor(initialDelay + Math.random() * (backoff - initialDelay + 1));
+    const span = Math.floor(backoff - initialDelay) + 1;
+    return Math.floor(initialDelay) + (span > 0 ? randomInt(0, span) : 0);
   }
 
   public async executeTransaction<T>(
