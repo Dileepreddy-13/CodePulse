@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export interface KinematicState {
   x: number;
   y: number;
@@ -25,10 +27,10 @@ export class DeadReckoningInterpolator {
     this.maxSpeedUnitsPerSec = options.maxSpeedUnitsPerSec ?? 1000;
 
     if (this.maxExtrapolationMs < 0) {
-      throw new Error('maxExtrapolationMs must be non-negative');
+      throw new BadRequestException('maxExtrapolationMs must be non-negative');
     }
     if (this.maxSpeedUnitsPerSec <= 0) {
-      throw new Error('maxSpeedUnitsPerSec must be positive');
+      throw new BadRequestException('maxSpeedUnitsPerSec must be positive');
     }
   }
 
