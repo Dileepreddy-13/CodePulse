@@ -311,7 +311,14 @@ export class ThreatDetectorService implements OnModuleInit, OnModuleDestroy {
       client
         .connect()
         .then(() => {
-          this.redisClient = client as unknown as ThreatRedisLike;
+          if (this.isThreatRedisLike(client)) {
+            this.redisClient = client;
+          } else {
+            this.logger.warn(
+              'Redis client missing required ThreatRedisLike methods; using in-memory sliding windows.',
+            );
+            this.redisClient = null;
+          }
         })
         .catch(() => {
           this.logger.warn(
@@ -322,6 +329,23 @@ export class ThreatDetectorService implements OnModuleInit, OnModuleDestroy {
     } catch {
       this.redisClient = null;
     }
+  }
+
+  private isThreatRedisLike(client: unknown): client is ThreatRedisLike {
+    if (typeof client !== 'object' || client === null) {
+      return false;
+    }
+    const c = client as Record<string, unknown>;
+    return (
+      typeof c.zadd === 'function' &&
+      typeof c.zremrangebyscore === 'function' &&
+      typeof c.zcard === 'function' &&
+      typeof c.zrange === 'function' &&
+      typeof c.expire === 'function' &&
+      typeof c.get === 'function' &&
+      typeof c.set === 'function' &&
+      typeof c.disconnect === 'function'
+    );
   }
 
   onModuleDestroy(): void {
