@@ -110,13 +110,17 @@ export class WebRtcBattleMesh {
   private handleFecPacketDecoded(rawBytes: Uint8Array): void {
     try {
       const decodedText = new TextDecoder().decode(rawBytes);
-      const parsed = JSON.parse(decodedText);
+      const parsed: unknown = JSON.parse(decodedText);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return;
+      }
+      const msg = parsed as Record<string, any>;
 
-      if (parsed.type === 'cursor') {
+      if (msg.type === 'cursor') {
         const sample: CursorStateSample = {
-          lineNumber: parsed.lineNumber,
-          column: parsed.column,
-          timestampMs: parsed.timestampMs || Date.now(),
+          lineNumber: msg.lineNumber,
+          column: msg.column,
+          timestampMs: msg.timestampMs || Date.now(),
         };
         this.interpolator.pushAuthoritativeCursor(sample);
         this.config.onCursorUpdate?.(sample);
