@@ -111,12 +111,14 @@ export default function AnalyticsPage() {
     );
   }
 
-  const userRecord = currentUser as unknown as {
-    stats?: AnalyticsStats;
-    rating?: AnalyticsRating;
-  };
-  const stats: AnalyticsStats = userRecord.stats || {};
-  const rating: AnalyticsRating = userRecord.rating || {};
+  const stats: AnalyticsStats =
+    "stats" in currentUser && typeof currentUser.stats === "object" && currentUser.stats !== null
+      ? (currentUser.stats as AnalyticsStats)
+      : {};
+  const rating: AnalyticsRating =
+    "rating" in currentUser && typeof currentUser.rating === "object" && currentUser.rating !== null
+      ? (currentUser.rating as AnalyticsRating)
+      : {};
   const languages = currentUser.languages || [];
   const repos = currentUser.repositories || [];
   const productivity = calculateProductivity({

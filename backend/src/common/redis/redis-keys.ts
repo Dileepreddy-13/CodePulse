@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 /**
  * Centralized Redis & Cache Key Registry and Namespaced Key Builder.
  *
@@ -215,10 +217,12 @@ export const REDIS_KEY_REGISTRY: readonly RedisKeyPolicy[] = [
 function assertValidSegment(segment: string | number, label: string): string {
   const normalized = String(segment).trim();
   if (!normalized) {
-    throw new Error(`Redis key ${label} must be a non-empty value`);
+    throw new BadRequestException(`Redis key ${label} must be a non-empty value`);
   }
   if (/[\r\n\0]/.test(normalized)) {
-    throw new Error(`Redis key ${label} contains illegal control characters`);
+    throw new BadRequestException(
+      `Redis key ${label} contains illegal control characters`,
+    );
   }
   return normalized;
 }

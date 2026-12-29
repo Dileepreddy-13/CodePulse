@@ -1,4 +1,5 @@
-import { Injectable, LoggerService as INestLogger } from '@nestjs/common';
+import { Injectable, LoggerService as INestLogger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PiiRedactorService } from './pii-redactor.service';
 
 export type LogLevel = 'log' | 'info' | 'error' | 'warn' | 'debug' | 'verbose';
@@ -23,8 +24,16 @@ export interface FormattedLogEntry {
   sanitized: boolean;
 }
 
-export function resolveConfiguredLogLevel(raw?: string): LogLevel {
-  const normalized = (raw ?? process.env.LOG_LEVEL ?? 'info')
+export function resolveConfiguredLogLevel(
+  raw?: string,
+  configService?: ConfigService,
+): LogLevel {
+  const normalized = (
+    raw ??
+    configService?.get<string>('LOG_LEVEL') ??
+    process.env.LOG_LEVEL ??
+    'info'
+  )
     .trim()
     .toLowerCase();
   if (
@@ -48,7 +57,10 @@ export function shouldEmitLog(level: LogLevel, minLevel: LogLevel): boolean {
 export class LoggerService implements INestLogger {
   private static instance: LoggerService;
 
-  constructor(private readonly piiRedactor: PiiRedactorService) {
+  constructor(
+    private readonly piiRedactor: PiiRedactorService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
     LoggerService.instance = this;
   }
 
@@ -119,7 +131,11 @@ export class LoggerService implements INestLogger {
       requestId = (optionalParams[0] as { requestId: string }).requestId;
     }
 
-    const service = process.env.SERVICE_NAME?.trim() || 'codepulse-backend';
+    const service =
+      (
+        this.configService?.get<string>('SERVICE_NAME') ??
+        process.env.SERVICE_NAME
+      )?.trim() || 'codepulse-backend';
 
     return {
       level,

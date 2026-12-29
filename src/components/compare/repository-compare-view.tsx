@@ -97,10 +97,17 @@ function formatCommitRecency(lastCommitAt: string | null): string {
 async function fetchInspectedRepository(
   fullName: string,
 ): Promise<RepositoryCompareData> {
-  const res = await fetch(
-    `/api/github/repository-inspector?repo=${encodeURIComponent(fullName)}`,
-    { headers: { Accept: "application/json" } },
-  );
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+  let res: Response;
+  try {
+    res = await fetch(
+      `/api/github/repository-inspector?repo=${encodeURIComponent(fullName)}`,
+      { headers: { Accept: "application/json" }, signal: controller.signal },
+    );
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (!res.ok) {
     let message = `Unable to load "${fullName}" (HTTP ${res.status}).`;

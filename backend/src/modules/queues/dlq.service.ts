@@ -54,6 +54,15 @@ export class DeadLetterQueueService {
       const encoded = JSON.stringify(job.data);
       if (!encoded || Buffer.byteLength(encoded) > 1024 * 1024)
         throw new Error('Invalid quarantine payload');
+      let parsedPayload: unknown;
+      try {
+        parsedPayload = JSON.parse(encoded);
+      } catch {
+        throw new Error('Invalid quarantine JSON payload');
+      }
+      if (parsedPayload === undefined) {
+        throw new Error('Invalid quarantine payload');
+      }
       const id = createHash('sha256')
         .update(JSON.stringify([job.queueName, job.id]))
         .digest('hex');
@@ -61,7 +70,7 @@ export class DeadLetterQueueService {
         sourceQueue: job.queueName,
         sourceId: job.id,
         name: job.name,
-        payload: JSON.parse(encoded) as unknown,
+        payload: parsedPayload,
         error: error.message.slice(0, 4096),
         stack: (error.stack ?? '').slice(0, 32768),
         failedAt: new Date().toISOString(),
@@ -79,13 +88,23 @@ export class DeadLetterQueueService {
         lua: COUNT_ONCE,
       });
       // Supports BullMQ's new Redis adapter and its earlier raw ioredis client.
-      const commands = client as unknown as {
-        runCommand?: (name: string, args: string[]) => Promise<unknown>;
-        codepulseCountDlq?: (...args: string[]) => Promise<unknown>;
-      };
-      const counted = commands.runCommand
-        ? await commands.runCommand('codepulseCountDlq', [MARKERS, METRIC, id])
-        : await commands.codepulseCountDlq!(MARKERS, METRIC, id);
+      const runCommand: unknown = Reflect.get(client, 'runCommand');
+      const countDlq: unknown = Reflect.get(client, 'codepulseCountDlq');
+      const counted =
+        typeof runCommand === 'function'
+          ? await (runCommand as (name: string, args: string[]) => Promise<unknown>).call(
+              client,
+              'codepulseCountDlq',
+              [MARKERS, METRIC, id],
+            )
+          : typeof countDlq === 'function'
+            ? await (countDlq as (...args: string[]) => Promise<unknown>).call(
+                client,
+                MARKERS,
+                METRIC,
+                id,
+              )
+            : 0;
       if (Number(counted) === 1) await this.alert(id, data);
       // Source remains failed and retained, even if quarantine storage fails.
     } catch {

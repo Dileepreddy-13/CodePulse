@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export interface KvCacheBlock {
   blockId: string;
   sizeBytes: number;
@@ -18,10 +20,10 @@ export class OnnxKvCacheEvictor {
     private readonly quantizeFactor = 0.5,
   ) {
     if (maxBytes <= 0) {
-      throw new Error('maxBytes must be positive');
+      throw new BadRequestException('maxBytes must be positive');
     }
     if (quantizeFactor <= 0 || quantizeFactor >= 1) {
-      throw new Error('quantizeFactor must be between 0 and 1');
+      throw new BadRequestException('quantizeFactor must be between 0 and 1');
     }
   }
 

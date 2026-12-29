@@ -450,6 +450,7 @@ export class DiscordOAuthService {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: body.toString(),
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!tokenResponse.ok) {
@@ -469,6 +470,7 @@ export class DiscordOAuthService {
       headers: {
         Authorization: `Bearer ${tokenPayload.access_token}`,
       },
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!userResponse.ok) {

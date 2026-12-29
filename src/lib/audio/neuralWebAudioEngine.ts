@@ -22,7 +22,13 @@ export class NeuralWebAudioEngine {
     public init(): void {
         if (typeof window === 'undefined' || this.ctx) return;
 
-        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        const rawWebkitAudio: unknown = Reflect.get(window, 'webkitAudioContext');
+        const AudioCtx =
+            window.AudioContext ||
+            (typeof rawWebkitAudio === 'function'
+                ? (rawWebkitAudio as typeof AudioContext)
+                : undefined);
+        if (!AudioCtx) return;
         this.ctx = new AudioCtx();
 
         this.masterGain = this.ctx.createGain();

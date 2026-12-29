@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export class WasmFuelExhaustedError extends Error {
   constructor(used: number, limit: number) {
     super(`WASM fuel exhausted: used ${used} > limit ${limit}`);
@@ -20,12 +22,12 @@ export class WasmSandboxPolicy {
     private readonly fuelLimit: number,
     allowedSyscalls: string[],
   ) {
-    if (fuelLimit <= 0) throw new Error('fuelLimit must be positive');
+    if (fuelLimit <= 0) throw new BadRequestException('fuelLimit must be positive');
     this.allowedSyscalls = new Set(allowedSyscalls);
   }
 
   consumeFuel(amount: number): number {
-    if (amount < 0) throw new Error('fuel amount must be non-negative');
+    if (amount < 0) throw new BadRequestException('fuel amount must be non-negative');
     if (this.fuelUsed + amount > this.fuelLimit) {
       throw new WasmFuelExhaustedError(this.fuelUsed + amount, this.fuelLimit);
     }

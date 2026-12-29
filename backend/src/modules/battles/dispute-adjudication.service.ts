@@ -8,6 +8,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 
 export type DisputeRulingAction =
@@ -66,15 +67,22 @@ export interface MatchDisputeCase {
 @Injectable()
 export class DisputeAdjudicationService {
   private readonly logger = new Logger(DisputeAdjudicationService.name);
-  private readonly signingSecret =
-    process.env.DISPUTE_SIGNING_SECRET ||
-    process.env.JWT_SECRET ||
-    'codepulse-dispute-hmac-secret-key';
+  private readonly signingSecret: string;
   private readonly disputes = new Map<string, MatchDisputeCase>();
   private readonly immutableAuditLog: AdjudicationAuditEntry[] = [];
   private readonly notificationsSent: Array<{ playerId: string; disputeId: string; message: string }> = [];
 
-  constructor(@Optional() private readonly prisma?: PrismaService) {}
+  constructor(
+    @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
+    this.signingSecret =
+      this.configService?.get<string>('DISPUTE_SIGNING_SECRET') ||
+      this.configService?.get<string>('JWT_SECRET') ||
+      process.env.DISPUTE_SIGNING_SECRET ||
+      process.env.JWT_SECRET ||
+      'codepulse-dispute-hmac-secret-key';
+  }
 
   createDisputeTrace(params: {
     disputeId: string;

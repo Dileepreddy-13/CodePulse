@@ -86,7 +86,18 @@ export class DataArchiverService {
         take: batchSize,
         orderBy: { startedAt: 'asc' },
       });
-      records = rows as unknown as HistoricalBattleRecord[];
+      records = rows.map((row) => ({
+        id: row.id,
+        challengerId: row.challengerId,
+        opponentId: row.opponentId ?? '',
+        status: row.status,
+        category: row.category,
+        challengerScore: row.challengerScore,
+        opponentScore: row.opponentScore,
+        winnerId: row.winnerId,
+        startedAt: row.startedAt,
+        endsAt: row.endsAt,
+      }));
     }
 
     if (records.length === 0) {

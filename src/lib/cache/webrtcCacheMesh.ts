@@ -59,7 +59,7 @@ export class WebRtcBuildCacheNode {
     }
 
     public async announcePresence(): Promise<void> {
-        await fetch('/api/p2p-cache', {
+        await this.fetchWithTimeout('/api/p2p-cache', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -124,7 +124,7 @@ export class WebRtcBuildCacheNode {
         signalType: WebRtcSignalMessage['signalType'],
         payload: unknown
     ): Promise<void> {
-        await fetch('/api/p2p-cache', {
+        await this.fetchWithTimeout('/api/p2p-cache', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -138,7 +138,7 @@ export class WebRtcBuildCacheNode {
 
     private async pollSignalingInbox(): Promise<void> {
         if (typeof RTCPeerConnection === 'undefined') return;
-        const res = await fetch(
+        const res = await this.fetchWithTimeout(
             `/api/p2p-cache?peerId=${encodeURIComponent(this.peerId)}&pollSignals=1`
         );
         if (!res.ok) return;
@@ -213,7 +213,7 @@ export class WebRtcBuildCacheNode {
                 p.advertisedRoots.includes(manifest.rootCid)
         );
 
-        const res = await fetch('/api/p2p-cache', {
+        const res = await this.fetchWithTimeout('/api/p2p-cache', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -292,5 +292,19 @@ export class WebRtcBuildCacheNode {
         }
         this.connections.clear();
         this.dataChannels.clear();
+    }
+
+    private async fetchWithTimeout(
+        input: string,
+        init: RequestInit = {},
+        timeoutMs = 10_000,
+    ): Promise<Response> {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+            return await fetch(input, { ...init, signal: controller.signal });
+        } finally {
+            clearTimeout(timer);
+        }
     }
 }

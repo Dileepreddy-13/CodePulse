@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
 import { RedisService } from '../redis/redis.service';
 import { RedisKeys } from '../redis/redis-keys';
@@ -40,16 +41,23 @@ export class ReplicaRouter implements OnModuleDestroy {
   constructor(
     @Optional() primaryPrismaClient?: PrismaClient,
     @Optional() private readonly redis?: RedisService,
+    @Optional() private readonly configService?: ConfigService,
   ) {
+    const primaryUrl =
+      this.configService?.get<string>('DATABASE_URL') ||
+      process.env.DATABASE_URL ||
+      'postgresql://postgres:postgres@localhost:5432/codepulse';
     this.primaryClient = primaryPrismaClient || new PrismaClient({
       datasources: {
         db: {
-          url: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/codepulse',
+          url: primaryUrl,
         },
       },
     });
 
-    const replicaUrl = process.env.DATABASE_REPLICA_URL;
+    const replicaUrl =
+      this.configService?.get<string>('DATABASE_REPLICA_URL') ??
+      process.env.DATABASE_REPLICA_URL;
     if (replicaUrl) {
       try {
         this.replicaClient = new PrismaClient({

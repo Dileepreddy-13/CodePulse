@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 
 export interface OverageRecord {
   tenantId: string;
@@ -14,10 +14,10 @@ export class RateLimitOverageLedgerService {
 
   public recordOverage(tenantId: string, count: number): number {
     if (typeof tenantId !== 'string' || tenantId.trim().length === 0) {
-      throw new Error('tenantId must be a non-empty string');
+      throw new BadRequestException('tenantId must be a non-empty string');
     }
     if (!Number.isInteger(count) || count < 0) {
-      throw new Error('count must be a non-negative integer');
+      throw new BadRequestException('count must be a non-negative integer');
     }
     const cur = (this.overages.get(tenantId) || 0) + count;
     this.overages.set(tenantId, cur);
@@ -26,10 +26,10 @@ export class RateLimitOverageLedgerService {
 
   public settleOverage(tenantId: string, costPerThousand: number = 0.50): OverageRecord {
     if (typeof tenantId !== 'string' || tenantId.trim().length === 0) {
-      throw new Error('tenantId must be a non-empty string');
+      throw new BadRequestException('tenantId must be a non-empty string');
     }
     if (!Number.isFinite(costPerThousand) || costPerThousand < 0) {
-      throw new Error('costPerThousand must be a finite non-negative number');
+      throw new BadRequestException('costPerThousand must be a finite non-negative number');
     }
     const count = this.overages.get(tenantId) || 0;
     const cost = (count / 1000) * costPerThousand;

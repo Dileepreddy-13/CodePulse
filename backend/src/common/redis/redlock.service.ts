@@ -1,4 +1,10 @@
-import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  Optional,
+} from '@nestjs/common';
 import { createHash, randomBytes, randomInt } from 'crypto';
 import { RedisService } from './redis.service';
 
@@ -426,7 +432,9 @@ export class RedlockService implements OnModuleDestroy {
     });
 
     if (!lease) {
-      throw new Error(`Failed to acquire distributed Redlock for '${resourceKey}'`);
+      throw new ConflictException(
+        `Failed to acquire distributed Redlock for '${resourceKey}'`,
+      );
     }
 
     try {

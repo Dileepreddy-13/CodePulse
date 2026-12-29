@@ -179,9 +179,22 @@ export class OAuthPkceService {
   private syncToRedis(code: string, data: AuthorizationCodeData, ttlSec: number): void {
     if (this.redis) {
       try {
-        const client = (this.redis as unknown as { getClient?: () => { setex?: (k: string, s: number, v: string) => Promise<unknown> } }).getClient?.();
-        if (client?.setex) {
-          client.setex(RedisKeys.oauthPkceCode(code), ttlSec, JSON.stringify(data)).catch(() => {});
+        const getClient: unknown = Reflect.get(this.redis, 'getClient');
+        const rawClient: unknown =
+          typeof getClient === 'function' ? getClient.call(this.redis) : undefined;
+        const setex: unknown =
+          rawClient && typeof rawClient === 'object'
+            ? Reflect.get(rawClient, 'setex')
+            : undefined;
+        if (typeof setex === 'function') {
+          Promise.resolve(
+            setex.call(
+              rawClient,
+              RedisKeys.oauthPkceCode(code),
+              ttlSec,
+              JSON.stringify(data),
+            ),
+          ).catch(() => {});
         }
       } catch {
         // non-blocking
@@ -192,9 +205,17 @@ export class OAuthPkceService {
   private deleteFromRedis(code: string): void {
     if (this.redis) {
       try {
-        const client = (this.redis as unknown as { getClient?: () => { del?: (k: string) => Promise<unknown> } }).getClient?.();
-        if (client?.del) {
-          client.del(RedisKeys.oauthPkceCode(code)).catch(() => {});
+        const getClient: unknown = Reflect.get(this.redis, 'getClient');
+        const rawClient: unknown =
+          typeof getClient === 'function' ? getClient.call(this.redis) : undefined;
+        const del: unknown =
+          rawClient && typeof rawClient === 'object'
+            ? Reflect.get(rawClient, 'del')
+            : undefined;
+        if (typeof del === 'function') {
+          Promise.resolve(
+            del.call(rawClient, RedisKeys.oauthPkceCode(code)),
+          ).catch(() => {});
         }
       } catch {
         // non-blocking

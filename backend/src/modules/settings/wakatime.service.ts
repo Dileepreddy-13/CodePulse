@@ -15,6 +15,30 @@ import {
 } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 
+function toPrismaInputJsonValue(value: unknown): Prisma.InputJsonValue {
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+  ) {
+    return value ?? '';
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => toPrismaInputJsonValue(item));
+  }
+  if (typeof value === 'object') {
+    const out: Record<string, Prisma.InputJsonValue> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (v !== undefined) {
+        out[k] = toPrismaInputJsonValue(v);
+      }
+    }
+    return out;
+  }
+  return String(value);
+}
+
 export const WAKATIME_CACHE_TTL_MS = 30 * 60 * 1000;
 export const WAKATIME_TIMEOUT_MS = 6000;
 const DEV_FALLBACK_KEY_SEED = 'dev-only-wakatime-encryption-secret';
@@ -392,13 +416,13 @@ export class WakaTimeService {
     await this.prisma.user.update({
       where: { id: userId },
       data: {
-        settings: {
+        settings: toPrismaInputJsonValue({
           ...prevSettings,
           integrations: {
             ...prevIntegrations,
             wakatime: nextWaka,
           },
-        } as unknown as Prisma.InputJsonValue,
+        }),
       },
       select: { settings: true },
     });
@@ -431,10 +455,10 @@ export class WakaTimeService {
     await this.prisma.user.update({
       where: { id: userId },
       data: {
-        settings: {
+        settings: toPrismaInputJsonValue({
           ...prevSettings,
           integrations: prevIntegrations,
-        } as unknown as Prisma.InputJsonValue,
+        }),
       },
       select: { settings: true },
     });
@@ -458,7 +482,7 @@ export class WakaTimeService {
       await this.prisma.user.update({
         where: { id: userId },
         data: {
-          settings: {
+          settings: toPrismaInputJsonValue({
             ...prevSettings,
             integrations: {
               ...prevIntegrations,
@@ -468,7 +492,7 @@ export class WakaTimeService {
                 cachedStats: summary,
               },
             },
-          } as unknown as Prisma.InputJsonValue,
+          }),
         },
         select: { id: true },
       });

@@ -7,8 +7,10 @@ import {
   ConnectedSocket,
   OnGatewayConnection,
   OnGatewayDisconnect,
+  WsException,
 } from '@nestjs/websockets';
-import { Injectable, Logger, UseGuards } from '@nestjs/common';
+import { Injectable, Logger, Optional, UseGuards } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { Socket } from 'socket.io';
 import { WS_CORS_OPTIONS } from '../../common/config/ws-cors';
 import {
@@ -96,6 +98,8 @@ export class VoiceCodeAssistantGateway
   server: any;
 
   private readonly sessions = new Map<string, VoiceSessionState>();
+
+  constructor(@Optional() private readonly configService?: ConfigService) {}
   private readonly socketToSession = new Map<string, string>();
 
   handleConnection(client: Socket): void {
@@ -165,9 +169,12 @@ export class VoiceCodeAssistantGateway
     }
     const sessionId =
       payload.sessionId || `voice-sess-${Date.now()}-${randomUUID()}`;
+    const geminiKey =
+      this.configService?.get<string>('GEMINI_API_KEY') ||
+      process.env.GEMINI_API_KEY;
     const provider: RealtimeProvider =
       payload.provider ??
-      (process.env.GEMINI_API_KEY ? 'GEMINI_LIVE' : 'OPENAI_REALTIME');
+      (geminiKey ? 'GEMINI_LIVE' : 'OPENAI_REALTIME');
     const codec: AudioCodec = payload.codec ?? 'OPUS';
     const sampleRateHz = payload.sampleRateHz ?? (codec === 'OPUS' ? 48000 : 16000);
     const systemPrompt = this.buildContextualSystemPrompt(payload.editorContext);
@@ -275,7 +282,7 @@ export class VoiceCodeAssistantGateway
     const t0 = performance.now();
     const session = this.sessions.get(payload.sessionId);
     if (!session) {
-      throw new Error(`Unknown voice session: ${payload.sessionId}`);
+      throw new WsException(`Unknown voice session: ${payload.sessionId}`);
     }
 
     // Detect transient sequence gaps (dropped UDP/WebSocket audio packets) without aborting stream

@@ -57,9 +57,21 @@ export class GuildBattlesService {
 
   constructor(private readonly prisma: PrismaService) {}
 
+  private isGuildDelegate(value: unknown): value is GuildDelegate {
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      typeof (value as Record<string, unknown>).findMany === 'function'
+    );
+  }
+
   private async queryTopGuilds(take: number): Promise<PersistedGuildRow[]> {
-    const delegate = (this.prisma as unknown as { guild?: GuildDelegate }).guild;
-    if (!delegate || typeof delegate.findMany !== 'function') {
+    const candidate = this.prisma as object | undefined;
+    if (!candidate || !('guild' in candidate)) {
+      return [];
+    }
+    const delegate = (candidate as { guild?: unknown }).guild;
+    if (!this.isGuildDelegate(delegate)) {
       return [];
     }
     return delegate.findMany({

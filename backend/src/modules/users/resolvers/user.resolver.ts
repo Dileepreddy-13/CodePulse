@@ -20,6 +20,66 @@ export interface TeamMetrics {
   badgeCount: number;
 }
 
+interface RepositoryDelegate {
+  groupBy?: (args: Record<string, unknown>) => Promise<
+    Array<{
+      userId: string;
+      _count: { _all: number };
+      _sum: { stars: number | null };
+    }>
+  >;
+  findMany: (args: Record<string, unknown>) => Promise<
+    Array<{ userId?: string; stars?: number | null }>
+  >;
+}
+
+interface BattleDelegate {
+  groupBy?: (args: Record<string, unknown>) => Promise<
+    Array<{ winnerId: string | null; _count: { _all: number } }>
+  >;
+  findMany?: (args: Record<string, unknown>) => Promise<
+    Array<{ winnerId?: string | null }>
+  >;
+  count: (args: Record<string, unknown>) => Promise<number>;
+}
+
+interface UserBadgeDelegate {
+  groupBy?: (args: Record<string, unknown>) => Promise<
+    Array<{ userId: string; _count: { _all: number } }>
+  >;
+  findMany?: (args: Record<string, unknown>) => Promise<
+    Array<{ userId?: string }>
+  >;
+  count: (args: Record<string, unknown>) => Promise<number>;
+}
+
+function isRepositoryDelegate(value: unknown): value is RepositoryDelegate {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'findMany' in value &&
+    typeof (value as { findMany: unknown }).findMany === 'function'
+  );
+}
+
+function isBattleDelegate(value: unknown): value is BattleDelegate {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'count' in value &&
+    typeof (value as { count: unknown }).count === 'function'
+  );
+}
+
+function isUserBadgeDelegate(value: unknown): value is UserBadgeDelegate {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'count' in value &&
+    typeof (value as { count: unknown }).count === 'function'
+  );
+}
+
 const USER_ENTITY_SELECT = {
   id: true,
   username: true,
@@ -168,36 +228,19 @@ export class UserResolver {
     }
 
     const uniqueIds = Array.from(new Set(userIds));
-    const repoDelegate = this.prisma.repository as unknown as {
-      groupBy?: (args: Record<string, unknown>) => Promise<
-        Array<{
-          userId: string;
-          _count: { _all: number };
-          _sum: { stars: number | null };
-        }>
-      >;
-      findMany: (args: Record<string, unknown>) => Promise<
-        Array<{ userId?: string; stars?: number | null }>
-      >;
-    };
-    const battleDelegate = this.prisma.battle as unknown as {
-      groupBy?: (args: Record<string, unknown>) => Promise<
-        Array<{ winnerId: string | null; _count: { _all: number } }>
-      >;
-      findMany?: (args: Record<string, unknown>) => Promise<
-        Array<{ winnerId?: string | null }>
-      >;
-      count: (args: Record<string, unknown>) => Promise<number>;
-    };
-    const badgeDelegate = this.prisma.userBadge as unknown as {
-      groupBy?: (args: Record<string, unknown>) => Promise<
-        Array<{ userId: string; _count: { _all: number } }>
-      >;
-      findMany?: (args: Record<string, unknown>) => Promise<
-        Array<{ userId?: string }>
-      >;
-      count: (args: Record<string, unknown>) => Promise<number>;
-    };
+    const repoDelegate = isRepositoryDelegate(this.prisma.repository)
+      ? this.prisma.repository
+      : null;
+    const battleDelegate = isBattleDelegate(this.prisma.battle)
+      ? this.prisma.battle
+      : null;
+    const badgeDelegate = isUserBadgeDelegate(this.prisma.userBadge)
+      ? this.prisma.userBadge
+      : null;
+
+    if (!repoDelegate || !battleDelegate || !badgeDelegate) {
+      return userIds.map(() => ({ ...EMPTY_TEAM_METRICS }));
+    }
 
     if (
       typeof repoDelegate?.groupBy === 'function' &&

@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export interface LockLease {
   resource: string;
   ownerId: string;
@@ -37,10 +39,10 @@ export class InMemoryFencingLockStore implements FencingLockStore {
     nowMs: number,
   ): Promise<LockLease | null> {
     if (!resource?.trim() || !ownerId?.trim()) {
-      throw new Error('resource and ownerId are required');
+      throw new BadRequestException('resource and ownerId are required');
     }
     if (ttlMs <= 0) {
-      throw new Error('ttlMs must be positive');
+      throw new BadRequestException('ttlMs must be positive');
     }
 
     const existing = this.leases.get(resource);

@@ -152,6 +152,16 @@ export class DistributedLeaderElectionService implements OnModuleDestroy {
     }
   }
 
+  private isRedisLuaClient(client: unknown): client is RedisLuaClient {
+    if (typeof client !== 'object' || client === null) {
+      return false;
+    }
+    const c = client as Record<string, unknown>;
+    return (
+      typeof c.evalsha === 'function' || typeof c.eval === 'function'
+    );
+  }
+
   /**
    * Continuous background heartbeat renewing the Redlock lease before it expires.
    */
@@ -165,9 +175,9 @@ export class DistributedLeaderElectionService implements OnModuleDestroy {
       void (async () => {
         try {
           const client = this.redis?.getClient();
-          if (client) {
+          if (this.isRedisLuaClient(client)) {
             const renewed = await this.executeLuaSha(
-              client as unknown as RedisLuaClient,
+              client,
               LUA_RENEW_SCRIPT,
               LUA_RENEW_SHA,
               1,
@@ -220,9 +230,9 @@ export class DistributedLeaderElectionService implements OnModuleDestroy {
 
     try {
       const client = this.redis?.getClient();
-      if (client) {
+      if (this.isRedisLuaClient(client)) {
         await this.executeLuaSha(
-          client as unknown as RedisLuaClient,
+          client,
           LUA_RELEASE_SCRIPT,
           LUA_RELEASE_SHA,
           1,
