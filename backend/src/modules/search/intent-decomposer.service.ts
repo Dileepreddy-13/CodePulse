@@ -187,9 +187,11 @@ export class IntentDecomposerService {
     try {
       const cached = await this.redisService.get(cacheKey);
       if (cached) {
-        this.logger.debug(`Intent cache hit for key: ${cacheKey}`);
-        const parsed: DecomposedIntent = JSON.parse(cached);
-        return { intent: parsed, cached: true, cacheKey };
+        const parsed: unknown = JSON.parse(cached);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          this.logger.debug(`Intent cache hit for key: ${cacheKey}`);
+          return { intent: parsed as DecomposedIntent, cached: true, cacheKey };
+        }
       }
     } catch (err: any) {
       this.logger.warn(`Redis get error for intent cache: ${err.message}`);
