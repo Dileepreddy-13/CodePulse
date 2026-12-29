@@ -4,7 +4,11 @@ export class MsgPackCacheSerializerService {
     return Buffer.from(JSON.stringify(obj), 'utf8');
   }
 
-  public deserialize<T>(buf: Buffer): T {
-    return JSON.parse(buf.toString('utf8'));
+  public deserialize<T>(buf: Buffer): T | null {
+    try {
+      return JSON.parse(buf.toString('utf8')) as T;
+    } catch {
+      return null;
+    }
   }
 }
