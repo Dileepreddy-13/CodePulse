@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import {
   DAILY_MATCH_THRESHOLD,
   MAX_SEASON_PASS_LEVEL,
@@ -209,7 +210,7 @@ export class SeasonPassService {
     let maxLevel = 1;
 
     for (let i = 0; i < playerCount; i++) {
-      const randomXp = Math.floor(Math.random() * 50000);
+      const randomXp = randomInt(0, 50000);
       const lvl1 = XpMatrixCalculator.xpToLevel(randomXp);
       const lvl2 = XpMatrixCalculator.xpToLevel(randomXp + 500);
 
