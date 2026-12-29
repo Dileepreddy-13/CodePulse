@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { ChallengeDefinition, WarmupProgress } from '../../types/sre';
 
 export class CacheWarmupWorker {
@@ -15,7 +16,7 @@ export class CacheWarmupWorker {
         batch.map(async item => {
           try {
             if (!item.id || !item.slug) {
-              throw new Error('Invalid challenge definition');
+              throw new BadRequestException('Invalid challenge definition');
             }
             this.cache.set(item.id, item);
             this.cache.set(item.slug, item);

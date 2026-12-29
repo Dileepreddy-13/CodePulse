@@ -29,12 +29,12 @@ export class DeepReadinessCheckService {
         responseTimeMs: Date.now() - start,
         details: { writable: isWritable }
       };
-    } catch (e: any) {
+    } catch (e: unknown) {
       return {
         name: 'PostgreSQL',
         status: 'DOWN',
         responseTimeMs: Date.now() - start,
-        error: e.message
+        error: e instanceof Error ? e.message : String(e)
       };
     }
   }
@@ -48,12 +48,12 @@ export class DeepReadinessCheckService {
         status: pong ? 'UP' : 'DOWN',
         responseTimeMs: Date.now() - start
       };
-    } catch (e: any) {
+    } catch (e: unknown) {
       return {
         name: 'Redis',
         status: 'DOWN',
         responseTimeMs: Date.now() - start,
-        error: e.message
+        error: e instanceof Error ? e.message : String(e)
       };
     }
   }
@@ -67,12 +67,12 @@ export class DeepReadinessCheckService {
         status: active ? 'UP' : 'DOWN',
         responseTimeMs: Date.now() - start
       };
-    } catch (e: any) {
+    } catch (e: unknown) {
       return {
         name: 'Kafka',
         status: 'DOWN',
         responseTimeMs: Date.now() - start,
-        error: e.message
+        error: e instanceof Error ? e.message : String(e)
       };
     }
   }

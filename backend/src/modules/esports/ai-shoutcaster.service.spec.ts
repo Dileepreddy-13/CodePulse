@@ -152,5 +152,37 @@ describe('AiShoutcasterService (Live Esports Commentary & TTS Streaming)', () =>
       expect(elapsed).toBeLessThan(800); // Triggers within 800ms
       expect(result.chunks.length).toBeGreaterThan(0);
     });
+
+    it('reads SHOUTCASTER_COOLDOWN_MS from ConfigService instead of raw process.env', async () => {
+      const prev = process.env.SHOUTCASTER_COOLDOWN_MS;
+      process.env.SHOUTCASTER_COOLDOWN_MS = '9000';
+      try {
+        const mockConfig = {
+          get: jest.fn((key: string) =>
+            key === 'SHOUTCASTER_COOLDOWN_MS' ? '300' : undefined,
+          ),
+        };
+        const configured = new AiShoutcasterService(mockConfig as any);
+
+        const first = await configured.processMatchEvent({
+          battleId: 'battle-cfg',
+          eventType: 'test_case_pass',
+          actorUsername: 'neo',
+          timestampMs: 10_000,
+        });
+        expect(first.throttled).toBe(false);
+
+        const second = await configured.processMatchEvent({
+          battleId: 'battle-cfg',
+          eventType: 'test_case_pass',
+          actorUsername: 'neo',
+          timestampMs: 15_000,
+        });
+        expect(second.throttled).toBe(false);
+      } finally {
+        if (prev === undefined) delete process.env.SHOUTCASTER_COOLDOWN_MS;
+        else process.env.SHOUTCASTER_COOLDOWN_MS = prev;
+      }
+    });
   });
 });

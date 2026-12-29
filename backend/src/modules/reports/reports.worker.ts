@@ -1,5 +1,5 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Logger } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { ReportsService } from './reports.service';
 
@@ -14,7 +14,7 @@ export class ReportsWorker extends WorkerHost {
   async process(job: Job<{ jobId: string }>): Promise<any> {
     this.logger.log(`Starting BullMQ processing for report job ${job.data?.jobId}`);
     if (!job.data?.jobId) {
-      throw new Error('Missing jobId in report compilation job data');
+      throw new BadRequestException('Missing jobId in report compilation job data');
     }
 
     const artifact = await this.reportsService.processReportJob(job.data.jobId);

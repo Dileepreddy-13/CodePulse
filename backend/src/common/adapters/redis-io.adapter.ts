@@ -21,15 +21,11 @@ export class RedisIoAdapter extends IoAdapter {
 
   public getAllowedOrigins(): string[] {
     const corsEnv =
-      this.configService?.get<string>('CORS_ORIGINS') ??
-      process.env.CORS_ORIGINS ??
-      '';
+      this.configService?.get<string>('CORS_ORIGINS') ?? '';
     const frontendUrl =
-      this.configService?.get<string>('FRONTEND_URL') ??
-      process.env.FRONTEND_URL ??
-      '';
+      this.configService?.get<string>('FRONTEND_URL') ?? '';
     const nodeEnv =
-      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+      this.configService?.get<string>('NODE_ENV');
 
     const configured = corsEnv
       .split(',')

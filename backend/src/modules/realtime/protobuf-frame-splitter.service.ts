@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 
 @Injectable()
 export class ProtobufFrameSplitterService {
@@ -21,7 +21,7 @@ export class ProtobufFrameSplitterService {
       if (frameLength <= 0 || frameLength > 16 * 1024 * 1024) {
         // Corrupted frame size boundary guard
         this.pendingBuffers.delete(socketId);
-        throw new Error(`Invalid protobuf frame length: ${frameLength}`);
+        throw new BadRequestException(`Invalid protobuf frame length: ${frameLength}`);
       }
 
       if (combined.length - offset - 4 < frameLength) {

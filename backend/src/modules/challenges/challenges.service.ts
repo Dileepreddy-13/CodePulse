@@ -191,7 +191,8 @@ export class ChallengesService {
           processSingle(tx),
         );
       } else {
-        await processSingle(this.prisma as unknown as Prisma.TransactionClient);
+        const txClient: Prisma.TransactionClient = this.prisma;
+        await processSingle(txClient);
       }
     }
   }

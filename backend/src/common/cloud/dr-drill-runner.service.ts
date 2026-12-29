@@ -10,10 +10,15 @@ export interface DrDrillResult {
   isSuccessful: boolean;
 }
 
+export interface DrTableRow {
+  id: string | number;
+  [key: string]: unknown;
+}
+
 export class DrDrillRunnerService {
   public async executeDrill(
-    primaryData: Record<string, any[]>,
-    restoredBackupData: Record<string, any[]>
+    primaryData: Record<string, DrTableRow[]>,
+    restoredBackupData: Record<string, DrTableRow[]>
   ): Promise<DrDrillResult> {
     const start = Date.now();
     const tableChecksums: DrDrillResult['tableChecksums'] = {};
@@ -42,7 +47,7 @@ export class DrDrillRunnerService {
     };
   }
 
-  private computeTableChecksum(rows: any[]): string {
+  private computeTableChecksum(rows: DrTableRow[]): string {
     const normalized = JSON.stringify(
       [...rows].sort((a, b) => (a.id > b.id ? 1 : -1))
     );

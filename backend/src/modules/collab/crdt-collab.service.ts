@@ -1,7 +1,9 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import * as zlib from 'zlib';
 import Redis from 'ioredis';
+import { RedisKeys } from '../../common/redis/redis-keys';
 
 export type CollabRole = 'pair_programmer' | 'spectator' | 'editor';
 export type CollabPermissionMode = 'read-write' | 'read-only';
@@ -63,12 +65,14 @@ export class CrdtCollabService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly configService?: ConfigService,
   ) {
     this.initRedisClient();
   }
 
   private initRedisClient() {
-    const redisUrl = process.env.REDIS_URL;
+    const redisUrl =
+      this.configService?.get<string>('REDIS_URL') || process.env.REDIS_URL;
     if (redisUrl) {
       try {
         this.redisClient = new Redis(redisUrl, {
@@ -314,25 +318,28 @@ export class CrdtCollabService implements OnModuleInit, OnModuleDestroy {
    * Decodes compressed binary update back into operations
    */
   public decodeBinaryUpdate(compressed: Buffer | string, docId = 'default'): CrdtBinaryUpdate[] {
-    const buffer = Buffer.isBuffer(compressed) ? compressed : Buffer.from(compressed, 'base64');
-    const decompressed = zlib.inflateRawSync(buffer);
-    let compact: unknown;
     try {
-      compact = JSON.parse(decompressed.toString('utf8'));
+      const buffer = Buffer.isBuffer(compressed) ? compressed : Buffer.from(compressed, 'base64');
+      const decompressed = zlib.inflateRawSync(buffer);
+      const compact: unknown = JSON.parse(decompressed.toString('utf8'));
+      if (!Array.isArray(compact)) {
+        return [];
+      }
+      return compact
+        .filter((c): c is unknown[] => Array.isArray(c) && c.length >= 5)
+        .map((c) => ({
+          id: String(c[0]),
+          docId,
+          clientId: Number(c[1]),
+          clock: Number(c[2]),
+          type: c[3] === 1 ? 'insert' : 'delete',
+          position: Number(c[4]),
+          char: c[5] ? String(c[5]) : undefined,
+          timestamp: Date.now(),
+        }));
     } catch {
       return [];
     }
-    if (!Array.isArray(compact)) return [];
-    return compact.map((c: any) => ({
-      id: c[0],
-      docId,
-      clientId: c[1],
-      clock: c[2],
-      type: c[3] === 1 ? 'insert' : 'delete',
-      position: c[4],
-      char: c[5] || undefined,
-      timestamp: Date.now(),
-    }));
   }
 
   /**
@@ -360,7 +367,7 @@ export class CrdtCollabService implements OnModuleInit, OnModuleDestroy {
         if (this.redisClient && this.redisClient.status === 'ready') {
           try {
             await this.redisClient.set(
-              `crdt:checkpoint:${docId}`,
+              RedisKeys.crdtCheckpoint(docId),
               JSON.stringify({
                 docId,
                 stateVector: session.stateVector,
@@ -392,10 +399,14 @@ export class CrdtCollabService implements OnModuleInit, OnModuleDestroy {
   public async getLatestCheckpoint(docId: string): Promise<string | null> {
     if (this.redisClient && this.redisClient.status === 'ready') {
       try {
-        const data = await this.redisClient.get(`crdt:checkpoint:${docId}`);
+        const data = await this.redisClient.get(RedisKeys.crdtCheckpoint(docId));
         if (data) {
-          const parsed = JSON.parse(data);
-          return parsed.snapshot || null;
+          const parsed: unknown = JSON.parse(data);
+          if (parsed && typeof parsed === 'object' && 'snapshot' in parsed) {
+            const snap = (parsed as { snapshot?: unknown }).snapshot;
+            return typeof snap === 'string' ? snap : null;
+          }
+          return null;
         }
       } catch (err: any) {
         this.logger.warn(`Redis get checkpoint failed: ${err.message}`);

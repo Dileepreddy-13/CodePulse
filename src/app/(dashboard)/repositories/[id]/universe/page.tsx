@@ -49,9 +49,11 @@ export default function RepositoryUniversePage() {
   const [selectedNode, setSelectedNode] = useState<UniverseNode | null>(null);
 
   const repo = useMemo<DetailedRepository | null>(() => {
-    if (!currentUser) return null;
-    const repositories =
-      ((currentUser as unknown as { repositories?: DetailedRepository[] }).repositories) ?? [];
+    if (!currentUser || typeof currentUser !== "object" || !("repositories" in currentUser)) {
+      return null;
+    }
+    const candidate = (currentUser as { repositories?: unknown }).repositories;
+    const repositories = Array.isArray(candidate) ? (candidate as DetailedRepository[]) : [];
     return repositories.find((item) => item.name === repoName) ?? null;
   }, [currentUser, repoName]);
 

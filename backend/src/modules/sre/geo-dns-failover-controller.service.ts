@@ -1,3 +1,5 @@
+import { ServiceUnavailableException } from '@nestjs/common';
+
 export class GeoDNSFailoverControllerService {
   public resolveDNSTarget(clientRegion: string, regionStatus: Record<string, { healthy: boolean; latencyMs: number }>): string {
     const direct = regionStatus[clientRegion];
@@ -16,7 +18,7 @@ export class GeoDNSFailoverControllerService {
       }
     }
 
-    if (!bestRegion) throw new Error('No healthy regions available');
+    if (!bestRegion) throw new ServiceUnavailableException('No healthy regions available');
     return bestRegion;
   }
 }

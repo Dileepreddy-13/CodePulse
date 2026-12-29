@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Body, Query, UseGuards, Optional } from '@nestjs/common';
 import { PowChallengeGuard } from '../../common/guards/pow-challenge.guard';
-import { ApiTags, ApiOperation, ApiQuery } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { ApiBearerAuth, ApiTags, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { SearchService } from './search.service';
 import { RagCodeSearchService } from './rag-code-search.service';
 import { IntentDecomposerService } from './intent-decomposer.service';
@@ -41,6 +42,8 @@ export class SearchController {
   }
 
   @Post('code/index')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Index a repository TypeScript file into hierarchical AST multi-vector chunks' })
   async indexCodeFile(@Body() dto: IndexCodeFileDto) {
     const chunks = await this.ragCodeSearch?.indexFile(dto);

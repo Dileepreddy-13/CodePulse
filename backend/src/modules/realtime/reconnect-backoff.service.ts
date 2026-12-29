@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import { ReconnectState } from '../../../src/types/realtime';
 
 @Injectable()
@@ -14,7 +15,7 @@ export class ReconnectBackoffService {
     }
     state.attempts++;
     const base = Math.min(1000 * Math.pow(2, state.attempts - 1), 30000);
-    const jitter = Math.floor(Math.random() * 200);
+    const jitter = randomInt(0, 200);
     return base + jitter;
   }
 

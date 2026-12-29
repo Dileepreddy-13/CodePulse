@@ -133,7 +133,7 @@ export function upgradeDocumentToOpenApi31(
   doc: OpenAPIObject,
 ): OpenApi31Document {
   const transformed = transformNodeTo31(
-    JSON.parse(JSON.stringify(doc)),
+    structuredClone(doc),
   ) as Omit<OpenAPIObject, 'openapi'>;
 
   return {

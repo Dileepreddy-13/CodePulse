@@ -5,9 +5,16 @@ import ReactECharts from "echarts-for-react";
 import { Star, Zap, Target, TrendingUp } from "lucide-react";
 import { AnimatedCounter } from "@/components/animations/animated-counter";
 import { formatNumber, cn } from "@/lib/utils";
+import { ChartDataDisclosure } from "./chart-data-table";
+
+export interface RepoStarGrowthInput {
+  stars?: number;
+  repoCreatedAt?: string | Date;
+  createdAt?: string | Date;
+}
 
 interface RepoStarGrowthChartProps {
-  repo: any;
+  repo: RepoStarGrowthInput;
   className?: string;
 }
 
@@ -68,6 +75,10 @@ export function RepoStarGrowthChart({ repo, className }: RepoStarGrowthChartProp
 
     return {
       backgroundColor: "transparent",
+      aria: {
+        enabled: true,
+        decal: { show: true },
+      },
       tooltip: {
         trigger: "axis",
         backgroundColor: "rgba(10,15,30,0.95)",
@@ -75,7 +86,7 @@ export function RepoStarGrowthChart({ repo, className }: RepoStarGrowthChartProp
         borderWidth: 1,
         padding: [10, 14],
         textStyle: { color: "#fff", fontSize: 13 },
-        formatter: (params: any[]) => {
+        formatter: (params: Array<{ name?: string; value?: number | null; seriesName?: string }>) => {
           const point = params.find((p) => p.value !== null && p.value !== undefined);
           if (!point) return "";
           const isProjection = point.seriesName === "Forecast (30d)";
@@ -114,6 +125,7 @@ export function RepoStarGrowthChart({ repo, className }: RepoStarGrowthChartProp
           name: "Star Growth",
           type: "line",
           smooth: 0.35,
+          symbol: "circle",
           showSymbol: false,
           data: historicalData,
           lineStyle: { width: 3, color: "#f59e0b" },
@@ -132,8 +144,9 @@ export function RepoStarGrowthChart({ repo, className }: RepoStarGrowthChartProp
           name: "Forecast (30d)",
           type: "line",
           smooth: false,
+          symbol: "diamond",
           showSymbol: true,
-          symbolSize: 6,
+          symbolSize: 7,
           data: projectedData,
           lineStyle: { width: 2.5, type: "dashed", color: "#fbbf24" },
           itemStyle: { color: "#fbbf24" },
@@ -192,6 +205,33 @@ export function RepoStarGrowthChart({ repo, className }: RepoStarGrowthChartProp
             theme="dark"
           />
         </div>
+
+        <ChartDataDisclosure
+          title="Star Growth & Velocity Projection"
+          summary={`Currently ${formatNumber(currentStars)} stars (+${monthlyVelocity} stars/month); next milestone ${formatNumber(nextMilestone)} stars estimated in ${daysToMilestone} days.`}
+          columns={[
+            { key: "month", label: "Period" },
+            { key: "series", label: "Series" },
+            { key: "stars", label: "Stars", align: "right" },
+          ]}
+          rows={months.map((label, idx) => {
+            const isForecast = projectedData[idx] !== null && idx === months.length - 1;
+            const value = isForecast ? projectedData[idx] : historicalData[idx];
+            return {
+              id: `${label}-${idx}`,
+              cells: {
+                month: label,
+                series: isForecast ? "Forecast (30d)" : "Historical",
+                stars: value ?? 0,
+              },
+              badge: {
+                color: isForecast ? "#fbbf24" : "#f59e0b",
+                pattern: isForecast ? "dashed" : "solid",
+                symbol: isForecast ? "◆" : "●",
+              },
+            };
+          })}
+        />
       </div>
     </div>
   );

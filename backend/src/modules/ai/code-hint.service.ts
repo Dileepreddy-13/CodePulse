@@ -13,6 +13,15 @@ import {
   RequestHintDto,
 } from './dto/code-hint.dto';
 
+interface BattleHintRecord {
+  id: string;
+  challengerId: string;
+  category?: string | null;
+  challengerXpPenalty?: number | null;
+  opponentXpPenalty?: number | null;
+  hintHistory?: unknown;
+}
+
 @Injectable()
 export class CodeHintService {
   private readonly logger = new Logger(CodeHintService.name);
@@ -40,20 +49,20 @@ export class CodeHintService {
     this.enforceRateLimit(battleId, userId);
 
     // 2. Fetch battle and problem context if database is available
-    let battle: any = null;
+    let battle: BattleHintRecord | null = null;
     let problemTitle = dto.problemTitle || 'Algorithmic Challenge';
     let problemDescription = dto.problemDescription || '';
 
     if (this.prisma) {
       try {
-        battle = await this.prisma.battle.findUnique({
+        battle = (await this.prisma.battle.findUnique({
           where: { id: battleId },
-        });
+        })) as unknown as BattleHintRecord | null;
         if (battle && !dto.problemTitle) {
           problemTitle = `Challenge (${battle.category || 'Algorithms'})`;
         }
-      } catch (err: any) {
-        this.logger.debug(`Could not load battle from DB: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`Could not load battle from DB: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -90,8 +99,8 @@ export class CodeHintService {
     if (this.prisma && battle) {
       try {
         await this.recordHintInBattle(battle, userId, hintRecord);
-      } catch (err: any) {
-        this.logger.warn(`Failed persisting hint record in battle: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.warn(`Failed persisting hint record in battle: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -243,12 +252,13 @@ export class CodeHintService {
       throw new NotFoundException(`Battle ${battleId} not found`);
     }
 
+    const typedBattle = battle as unknown as BattleHintRecord;
     const isChallenger = battle.challengerId === winnerId;
     const penaltyRate = isChallenger
-      ? (battle as any).challengerXpPenalty || 0
-      : (battle as any).opponentXpPenalty || 0;
+      ? typedBattle.challengerXpPenalty || 0
+      : typedBattle.opponentXpPenalty || 0;
 
-    const history: HintUsageRecord[] = ((battle as any).hintHistory as any) || [];
+    const history: HintUsageRecord[] = (typedBattle.hintHistory as HintUsageRecord[] | undefined) || [];
     const winnerHints = history.filter((h) => h.userId === winnerId);
 
     const deduction = Math.round(baseWinnerXp * penaltyRate);
@@ -455,14 +465,14 @@ export class CodeHintService {
    * Persists hint usage in Battle model
    */
   private async recordHintInBattle(
-    battle: any,
+    battle: BattleHintRecord,
     userId: string,
     record: HintUsageRecord,
   ): Promise<void> {
     if (!this.prisma) return;
 
     const isChallenger = battle.challengerId === userId;
-    const currentHistory: HintUsageRecord[] = (battle.hintHistory as any) || [];
+    const currentHistory: HintUsageRecord[] = (battle.hintHistory as HintUsageRecord[] | undefined) || [];
     const updatedHistory = [...currentHistory, record];
 
     const userHints = updatedHistory.filter((h) => h.userId === userId);
@@ -471,7 +481,11 @@ export class CodeHintService {
       Number(userHints.reduce((sum, h) => sum + h.penaltyPercentage, 0).toFixed(3)),
     );
 
-    const updateData: any = {
+    const updateData: {
+      hintHistory: HintUsageRecord[];
+      challengerXpPenalty?: number;
+      opponentXpPenalty?: number;
+    } = {
       hintHistory: updatedHistory,
     };
 
@@ -483,7 +497,7 @@ export class CodeHintService {
 
     await this.prisma.battle.update({
       where: { id: battle.id },
-      data: updateData,
+      data: updateData as unknown as Parameters<typeof this.prisma.battle.update>[0]['data'],
     });
   }
 

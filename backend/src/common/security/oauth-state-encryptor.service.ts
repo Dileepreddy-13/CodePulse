@@ -36,7 +36,16 @@ export class OAuthStateEncryptorService {
       let decrypted = decipher.update(ciphertext, 'base64url', 'utf8');
       decrypted += decipher.final('utf8');
 
-      const payload = JSON.parse(decrypted) as OAuthStatePayload;
+      const rawPayload: unknown = JSON.parse(decrypted);
+      if (
+        !rawPayload ||
+        typeof rawPayload !== 'object' ||
+        Array.isArray(rawPayload) ||
+        typeof (rawPayload as { issuedAt?: unknown }).issuedAt !== 'number'
+      ) {
+        return { valid: false, error: 'Malformed OAuth state payload' };
+      }
+      const payload = rawPayload as OAuthStatePayload;
       if (now - payload.issuedAt > this.ttlMs) {
         return { valid: false, error: 'OAuth state token has expired' };
       }

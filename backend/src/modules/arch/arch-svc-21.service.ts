@@ -1,3 +1,5 @@
+import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+
 /**
  * Architecture Service 21: Distributed Snowflake ID Generator
  * Subsystem: NTP Backward Jump Resilience
@@ -20,7 +22,7 @@ export class SnowflakeIdGeneratorService {
     this.nodeId = nodeId;
     this.epoch = epoch;
     if (nodeId < 0n || nodeId >= (1n << this.nodeIdBits)) {
-      throw new Error('Node ID out of range [0, 1023]');
+      throw new BadRequestException('Node ID out of range [0, 1023]');
     }
   }
 
@@ -33,7 +35,7 @@ export class SnowflakeIdGeneratorService {
         // NTP drift resilience: advance monotonically to last known timestamp
         now = this.lastTimestamp;
       } else {
-        throw new Error('Clock moved backwards by ' + drift + 'ms, refusing to generate ID');
+        throw new ServiceUnavailableException('Clock moved backwards by ' + drift + 'ms, refusing to generate ID');
       }
     }
 

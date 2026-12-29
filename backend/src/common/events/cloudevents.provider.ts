@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import * as crypto from 'crypto';
 
 export interface CloudEvent<T = Record<string, unknown>> {
@@ -30,7 +30,9 @@ export class CloudEventsProvider {
    */
   createEvent<T>(options: CreateCloudEventOptions<T>): CloudEvent<T> {
     if (!options.source || !options.type) {
-      throw new Error('CloudEvent requires source and type attributes');
+      throw new BadRequestException(
+        'CloudEvent requires source and type attributes',
+      );
     }
 
     return {
@@ -81,9 +83,14 @@ export class CloudEventsProvider {
    */
   deserialize<T = Record<string, unknown>>(payload: Uint8Array | string): CloudEvent<T> {
     const raw = typeof payload === 'string' ? payload : Buffer.from(payload).toString('utf-8');
-    const parsed = JSON.parse(raw);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new BadRequestException('Invalid CloudEvents 1.0 payload format');
+    }
     if (!this.validateEvent(parsed)) {
-      throw new Error('Invalid CloudEvents 1.0 payload format');
+      throw new BadRequestException('Invalid CloudEvents 1.0 payload format');
     }
     return parsed as CloudEvent<T>;
   }

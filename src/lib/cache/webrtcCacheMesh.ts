@@ -59,7 +59,7 @@ export class WebRtcBuildCacheNode {
     }
 
     public async announcePresence(): Promise<void> {
-        await fetch('/api/p2p-cache', {
+        await this.fetchWithTimeout('/api/p2p-cache', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -103,8 +103,15 @@ export class WebRtcBuildCacheNode {
 
         channel.onmessage = async (event) => {
             if (typeof event.data === 'string') {
-                const msg = JSON.parse(event.data) as { type: string; sha256?: string };
-                if (msg.type === 'CAS_GET_BLOCK' && msg.sha256) {
+                let parsed: unknown;
+                try {
+                    parsed = JSON.parse(event.data);
+                } catch {
+                    return;
+                }
+                if (typeof parsed !== 'object' || parsed === null) return;
+                const msg = parsed as { type?: unknown; sha256?: unknown };
+                if (msg.type === 'CAS_GET_BLOCK' && typeof msg.sha256 === 'string') {
                     const block = this.localCasBlocks.get(msg.sha256);
                     if (block) {
                         // Prefix 64-byte ASCII SHA-256 header + raw binary chunk payload
@@ -124,7 +131,7 @@ export class WebRtcBuildCacheNode {
         signalType: WebRtcSignalMessage['signalType'],
         payload: unknown
     ): Promise<void> {
-        await fetch('/api/p2p-cache', {
+        await this.fetchWithTimeout('/api/p2p-cache', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -138,7 +145,7 @@ export class WebRtcBuildCacheNode {
 
     private async pollSignalingInbox(): Promise<void> {
         if (typeof RTCPeerConnection === 'undefined') return;
-        const res = await fetch(
+        const res = await this.fetchWithTimeout(
             `/api/p2p-cache?peerId=${encodeURIComponent(this.peerId)}&pollSignals=1`
         );
         if (!res.ok) return;
@@ -213,7 +220,7 @@ export class WebRtcBuildCacheNode {
                 p.advertisedRoots.includes(manifest.rootCid)
         );
 
-        const res = await fetch('/api/p2p-cache', {
+        const res = await this.fetchWithTimeout('/api/p2p-cache', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -292,5 +299,19 @@ export class WebRtcBuildCacheNode {
         }
         this.connections.clear();
         this.dataChannels.clear();
+    }
+
+    private async fetchWithTimeout(
+        input: string,
+        init: RequestInit = {},
+        timeoutMs = 10_000,
+    ): Promise<Response> {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+            return await fetch(input, { ...init, signal: controller.signal });
+        } finally {
+            clearTimeout(timer);
+        }
     }
 }

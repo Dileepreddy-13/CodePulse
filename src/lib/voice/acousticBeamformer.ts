@@ -37,9 +37,15 @@ export class AcousticBeamformerProcessor {
             },
         });
 
+        const rawWebkitAudio: unknown = Reflect.get(window, 'webkitAudioContext');
         const AudioCtx =
             window.AudioContext ||
-            (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+            (typeof rawWebkitAudio === 'function'
+                ? (rawWebkitAudio as typeof AudioContext)
+                : undefined);
+        if (!AudioCtx) {
+            throw new Error('Web Audio API is not supported in this browser');
+        }
         this.ctx = new AudioCtx();
 
         const source = this.ctx.createMediaStreamSource(this.stream);

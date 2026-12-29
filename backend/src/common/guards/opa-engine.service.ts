@@ -61,8 +61,8 @@ export class OpaEngineService {
         this.logger.warn(`OPA policy not found at ${targetPath}, using built-in compiled rules`);
         this.policyContent = 'default allow := false';
       }
-    } catch (err: any) {
-      this.logger.error(`Failed to load OPA policy from ${targetPath}: ${err.message}`);
+    } catch (err: unknown) {
+      this.logger.error(`Failed to load OPA policy from ${targetPath}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 

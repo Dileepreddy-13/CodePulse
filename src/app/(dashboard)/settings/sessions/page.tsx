@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { SessionItem, type DeviceSession } from "@/components/settings/session-item";
-import { apiClient, extractData } from "@/lib/api-client";
+import { apiClient, extractData, type ApiResponse } from "@/lib/api-client";
 
 interface BackendSessionRecord {
   id?: string;
@@ -33,11 +33,13 @@ interface BackendSessionRecord {
 }
 
 async function loadBackendSessions(): Promise<DeviceSession[] | null> {
-  const response = await apiClient.get("/auth/sessions");
+  const response = await apiClient.get<BackendSessionRecord[] | ApiResponse<BackendSessionRecord[]>>("/auth/sessions");
   const raw = response.data;
   const list = Array.isArray(raw)
     ? raw
-    : extractData<BackendSessionRecord[]>(response as any);
+    : raw && typeof raw === "object" && "data" in raw
+      ? extractData<BackendSessionRecord[]>({ data: raw })
+      : [];
 
   if (!Array.isArray(list) || list.length === 0) return null;
 

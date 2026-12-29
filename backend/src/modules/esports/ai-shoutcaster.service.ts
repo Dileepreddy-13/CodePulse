@@ -97,9 +97,7 @@ export class AiShoutcasterService {
 
   constructor(@Optional() private readonly configService?: ConfigService) {
     const configuredCooldown = Number(
-      this.configService?.get<string>('SHOUTCASTER_COOLDOWN_MS') ??
-        process.env.SHOUTCASTER_COOLDOWN_MS ??
-        2500,
+      this.configService?.get<string>('SHOUTCASTER_COOLDOWN_MS') ?? 2500,
     );
     this.minCooldownMs = Number.isFinite(configuredCooldown)
       ? Math.max(250, configuredCooldown)
@@ -371,17 +369,16 @@ export class AiShoutcasterService {
   ): Promise<TtsSynthesisResult> {
     const startMs = performance.now();
     const elevenLabsKey =
-      this.configService?.get<string>('ELEVENLABS_API_KEY') ??
-      process.env.ELEVENLABS_API_KEY;
+      this.configService?.get<string>('ELEVENLABS_API_KEY');
 
     if (elevenLabsKey && typeof fetch === 'function') {
       const voiceId =
         script.style === 'HYPE_CASTER'
           ? 'JBFqnCBsd6RMkjVDRZzb'
           : '21m00Tcm4TlvDq8ikWAM';
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 550);
       try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 550);
         const response = await fetch(
           `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/stream?output_format=mp3_44100_128`,
           {
@@ -397,7 +394,6 @@ export class AiShoutcasterService {
             signal: controller.signal,
           },
         );
-        clearTimeout(timeout);
 
         if (response.ok) {
           const arrayBuf = await response.arrayBuffer();
@@ -411,6 +407,8 @@ export class AiShoutcasterService {
         }
       } catch {
         // Fall through to deterministic low-latency PCM WAV synthesizer
+      } finally {
+        clearTimeout(timeout);
       }
     }
 

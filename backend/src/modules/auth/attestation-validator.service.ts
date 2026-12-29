@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   Logger,
   OnModuleDestroy,
@@ -305,8 +306,10 @@ export class AttestationValidatorService
         10,
       );
 
+    const nodeEnv =
+      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
     this.disableRedis =
-      options?.disableRedis ?? process.env.NODE_ENV === 'test';
+      options?.disableRedis ?? nodeEnv === 'test';
   }
 
   onModuleInit(): void {
@@ -348,7 +351,19 @@ export class AttestationValidatorService
       client
         .connect()
         .then(async () => {
-          this.redisClient = client as unknown as MdsRedisLike;
+          this.redisClient = {
+            get status() {
+              return client.status;
+            },
+            get: (key: string) => client.get(key),
+            set: (
+              key: string,
+              value: string,
+              expiryMode: 'EX',
+              ttlSeconds: number,
+            ) => client.set(key, value, expiryMode, ttlSeconds),
+            disconnect: () => client.disconnect(),
+          };
           await this.loadMdsFromCacheOrRemote(false);
         })
         .catch(() => {
@@ -435,11 +450,20 @@ export class AttestationValidatorService
   parseFidoMds3JwtBlob(jwtBlob: string): FidoMds3CachePayload {
     const segments = jwtBlob.trim().split('.');
     if (segments.length < 2) {
-      throw new Error('Malformed FIDO MDS3 JWT BLOB');
+      throw new BadRequestException('Malformed FIDO MDS3 JWT BLOB');
     }
 
     const payloadJson = Buffer.from(segments[1], 'base64url').toString('utf8');
-    const decoded = JSON.parse(payloadJson) as {
+    let decodedRaw: unknown;
+    try {
+      decodedRaw = JSON.parse(payloadJson);
+    } catch {
+      throw new BadRequestException('Malformed MDS3 JWT payload JSON');
+    }
+    if (!decodedRaw || typeof decodedRaw !== 'object' || Array.isArray(decodedRaw)) {
+      throw new BadRequestException('Invalid MDS3 JWT payload shape');
+    }
+    const decoded = decodedRaw as {
       nextUpdate?: string;
       entries?: Array<{
         aaguid?: string;
@@ -589,11 +613,11 @@ export class AttestationValidatorService
         origin?: string;
       };
     } catch {
-      throw new Error('Invalid clientDataJSON: unable to parse JSON');
+      throw new BadRequestException('Invalid clientDataJSON: unable to parse JSON');
     }
 
     if (clientData.type !== 'webauthn.create') {
-      throw new Error(
+      throw new BadRequestException(
         `Invalid clientDataJSON.type "${String(clientData.type)}": expected "webauthn.create"`,
       );
     }
@@ -602,18 +626,18 @@ export class AttestationValidatorService
       input.expectedChallenge &&
       clientData.challenge !== input.expectedChallenge
     ) {
-      throw new Error('WebAuthn challenge mismatch in clientDataJSON');
+      throw new BadRequestException('WebAuthn challenge mismatch in clientDataJSON');
     }
 
     if (input.expectedOrigin && clientData.origin !== input.expectedOrigin) {
-      throw new Error(
+      throw new BadRequestException(
         `WebAuthn origin mismatch: received "${String(clientData.origin)}", expected "${input.expectedOrigin}"`,
       );
     }
 
     const decodedAttObj = decodeCbor(attObjBuffer) as Record<string, unknown>;
     if (!decodedAttObj || typeof decodedAttObj !== 'object') {
-      throw new Error('Invalid CBOR attestationObject');
+      throw new BadRequestException('Invalid CBOR attestationObject');
     }
 
     const fmt = String(decodedAttObj.fmt || '') as SupportedAttestationFormat;
@@ -621,19 +645,19 @@ export class AttestationValidatorService
     const attStmt = (decodedAttObj.attStmt ?? {}) as Record<string, unknown>;
 
     if (!Buffer.isBuffer(authDataRaw)) {
-      throw new Error('Missing binary authData in attestationObject');
+      throw new BadRequestException('Missing binary authData in attestationObject');
     }
 
     const parsedAuthData = this.parseAuthenticatorData(authDataRaw);
     if (!parsedAuthData.flags.userPresent) {
-      throw new Error('Authenticator User Present (UP) flag is not set');
+      throw new BadRequestException('Authenticator User Present (UP) flag is not set');
     }
     if (
       !parsedAuthData.flags.attestedCredentialData ||
       !parsedAuthData.credentialId ||
       !parsedAuthData.coseKey
     ) {
-      throw new Error(
+      throw new BadRequestException(
         'Authenticator data missing attested credential data (AT flag)',
       );
     }
@@ -643,7 +667,7 @@ export class AttestationValidatorService
         .update(input.expectedRpId)
         .digest();
       if (!parsedAuthData.rpIdHash.equals(expectedRpHash)) {
-        throw new Error(
+        throw new BadRequestException(
           `RP ID hash mismatch for expected RP ID "${input.expectedRpId}"`,
         );
       }
@@ -713,7 +737,7 @@ export class AttestationValidatorService
         );
 
       default:
-        throw new Error(`Unsupported WebAuthn attestation format: "${fmt}"`);
+        throw new BadRequestException(`Unsupported WebAuthn attestation format: "${fmt}"`);
     }
   }
 
@@ -792,7 +816,7 @@ export class AttestationValidatorService
     const alg = attStmt.alg;
     const sig = attStmt.sig;
     if (typeof alg !== 'number' || !Buffer.isBuffer(sig)) {
-      throw new Error('Invalid packed attStmt: missing numeric alg or binary sig');
+      throw new BadRequestException('Invalid packed attStmt: missing numeric alg or binary sig');
     }
 
     const signedData = Buffer.concat([authDataRaw, clientDataHash]);
@@ -801,7 +825,7 @@ export class AttestationValidatorService
     if (Array.isArray(x5cRaw) && x5cRaw.length > 0) {
       const certBuffers = x5cRaw.map((item) => {
         if (!Buffer.isBuffer(item)) {
-          throw new Error('Invalid packed x5c entry: expected DER Buffer');
+          throw new BadRequestException('Invalid packed x5c entry: expected DER Buffer');
         }
         return item;
       });
@@ -811,7 +835,7 @@ export class AttestationValidatorService
 
       const certAaguid = extractCertificateAaguid(leafCert);
       if (certAaguid && certAaguid !== parsedAuthData.aaguid) {
-        throw new Error(
+        throw new BadRequestException(
           `Certificate AAGUID (${certAaguid}) does not match authenticatorData AAGUID (${parsedAuthData.aaguid})`,
         );
       }
@@ -823,7 +847,7 @@ export class AttestationValidatorService
         leafCert.publicKey,
       );
       if (!sigValid) {
-        throw new Error(
+        throw new BadRequestException(
           'Packed attestation signature verification failed against leaf certificate',
         );
       }
@@ -846,7 +870,7 @@ export class AttestationValidatorService
     }
 
     if (alg !== parsedAuthData.coseKey?.alg) {
-      throw new Error(
+      throw new BadRequestException(
         `Packed self-attestation algorithm (${alg}) does not match credential key algorithm (${String(parsedAuthData.coseKey?.alg)})`,
       );
     }
@@ -858,7 +882,7 @@ export class AttestationValidatorService
       credentialPublicKeyObj,
     );
     if (!selfSigValid) {
-      throw new Error('Packed self-attestation signature verification failed');
+      throw new BadRequestException('Packed self-attestation signature verification failed');
     }
 
     const hardwareModel = this.lookupHardwareByAaguid(
@@ -893,12 +917,12 @@ export class AttestationValidatorService
     const sig = attStmt.sig;
 
     if (!Array.isArray(x5cRaw) || x5cRaw.length === 0 || !Buffer.isBuffer(sig)) {
-      throw new Error('Invalid fido-u2f attStmt: requires x5c array and sig Buffer');
+      throw new BadRequestException('Invalid fido-u2f attStmt: requires x5c array and sig Buffer');
     }
 
     const certBuffers = x5cRaw.map((item) => {
       if (!Buffer.isBuffer(item)) {
-        throw new Error('Invalid fido-u2f x5c entry: expected DER Buffer');
+        throw new BadRequestException('Invalid fido-u2f x5c entry: expected DER Buffer');
       }
       return item;
     });
@@ -915,7 +939,7 @@ export class AttestationValidatorService
       coseKey.x.length !== 32 ||
       coseKey.y.length !== 32
     ) {
-      throw new Error(
+      throw new BadRequestException(
         'FIDO-U2F requires an EC2 P-256 credential public key (32-byte X and Y)',
       );
     }
@@ -939,7 +963,7 @@ export class AttestationValidatorService
     verifier.end();
 
     if (!verifier.verify(leafCert.publicKey, sig)) {
-      throw new Error(
+      throw new BadRequestException(
         'FIDO-U2F attestation signature verification failed against attestation certificate',
       );
     }
@@ -983,7 +1007,7 @@ export class AttestationValidatorService
     const x5cRaw = attStmt.x5c;
 
     if (ver !== '2.0') {
-      throw new Error(`Unsupported TPM attestation version: "${String(ver)}"`);
+      throw new BadRequestException(`Unsupported TPM attestation version: "${String(ver)}"`);
     }
     if (
       typeof alg !== 'number' ||
@@ -993,19 +1017,19 @@ export class AttestationValidatorService
       !Array.isArray(x5cRaw) ||
       x5cRaw.length === 0
     ) {
-      throw new Error(
+      throw new BadRequestException(
         'Invalid TPM attStmt: requires alg, sig, certInfo, pubArea, and x5c',
       );
     }
 
     const parsedCertInfo = parseTpmsAttest(certInfo);
     if (parsedCertInfo.magic !== TPM_GENERATED_VALUE) {
-      throw new Error(
+      throw new BadRequestException(
         `Invalid TPM certInfo magic: 0x${parsedCertInfo.magic.toString(16)} (expected 0xff544347)`,
       );
     }
     if (parsedCertInfo.type !== TPM_ST_ATTEST_CERTIFY) {
-      throw new Error(
+      throw new BadRequestException(
         `Invalid TPM certInfo type: 0x${parsedCertInfo.type.toString(16)} (expected 0x8017)`,
       );
     }
@@ -1014,7 +1038,7 @@ export class AttestationValidatorService
       .update(Buffer.concat([authDataRaw, clientDataHash]))
       .digest();
     if (!parsedCertInfo.extraData.equals(expectedAttToBeSigned)) {
-      throw new Error(
+      throw new BadRequestException(
         'TPM certInfo extraData does not match SHA-256(authData || clientDataHash)',
       );
     }
@@ -1030,7 +1054,7 @@ export class AttestationValidatorService
       pubAreaDigest,
     ]);
     if (!parsedCertInfo.attestedName.equals(expectedName)) {
-      throw new Error('TPM certInfo attested.name does not match pubArea digest');
+      throw new BadRequestException('TPM certInfo attested.name does not match pubArea digest');
     }
 
     const coseKey = parsedAuthData.coseKey!;
@@ -1041,17 +1065,17 @@ export class AttestationValidatorService
         !parsedPubArea.uniqueX?.equals(coseKey.x) ||
         !parsedPubArea.uniqueY?.equals(coseKey.y)
       ) {
-        throw new Error('TPM ECC public key coordinates do not match COSE key');
+        throw new BadRequestException('TPM ECC public key coordinates do not match COSE key');
       }
     } else if (parsedPubArea.type === TPM_ALG_RSA) {
       if (!coseKey.n || !parsedPubArea.uniqueRsaN?.equals(coseKey.n)) {
-        throw new Error('TPM RSA modulus does not match COSE key');
+        throw new BadRequestException('TPM RSA modulus does not match COSE key');
       }
     }
 
     const certBuffers = x5cRaw.map((item) => {
       if (!Buffer.isBuffer(item)) {
-        throw new Error('Invalid TPM x5c entry: expected DER Buffer');
+        throw new BadRequestException('Invalid TPM x5c entry: expected DER Buffer');
       }
       return item;
     });
@@ -1060,14 +1084,14 @@ export class AttestationValidatorService
 
     const certAaguid = extractCertificateAaguid(aikCert);
     if (certAaguid && certAaguid !== parsedAuthData.aaguid) {
-      throw new Error(
+      throw new BadRequestException(
         `TPM AIK certificate AAGUID (${certAaguid}) does not match authData AAGUID (${parsedAuthData.aaguid})`,
       );
     }
 
     const sigValid = verifyCoseSignature(alg, certInfo, sig, aikCert.publicKey);
     if (!sigValid) {
-      throw new Error('TPM attestation signature verification failed');
+      throw new BadRequestException('TPM attestation signature verification failed');
     }
 
     const hardwareModel = this.lookupHardwareByAaguid(
@@ -1096,7 +1120,7 @@ export class AttestationValidatorService
     chain: X509Certificate[];
   } {
     if (this.trustedRootCAs.size === 0) {
-      throw new Error(
+      throw new BadRequestException(
         'No trusted FIDO Root CA certificates loaded in trust store',
       );
     }
@@ -1110,7 +1134,7 @@ export class AttestationValidatorService
       const validTo = new Date(cert.validTo);
 
       if (now < validFrom || now > validTo) {
-        throw new Error(
+        throw new BadRequestException(
           `Attestation certificate "${cert.subject}" is expired or not yet valid (${cert.validFrom} - ${cert.validTo})`,
         );
       }
@@ -1118,12 +1142,12 @@ export class AttestationValidatorService
       if (i + 1 < chain.length) {
         const issuer = chain[i + 1];
         if (cert.issuer !== issuer.subject) {
-          throw new Error(
+          throw new BadRequestException(
             `Certificate chain broken: "${cert.subject}" issuer "${cert.issuer}" does not match "${issuer.subject}"`,
           );
         }
         if (!cert.verify(issuer.publicKey)) {
-          throw new Error(
+          throw new BadRequestException(
             `Cryptographic signature check failed between "${cert.subject}" and intermediate "${issuer.subject}"`,
           );
         }
@@ -1153,14 +1177,14 @@ export class AttestationValidatorService
       }
     }
 
-    throw new Error(
+    throw new BadRequestException(
       `Untrusted attestation certificate chain: issuer "${topCert.issuer}" does not chain to any trusted FIDO Root CA`,
     );
   }
 
   parseAuthenticatorData(authData: Buffer): ParsedAuthenticatorData {
     if (authData.length < 37) {
-      throw new Error(
+      throw new BadRequestException(
         `authenticatorData too short (${authData.length} bytes; minimum 37 bytes)`,
       );
     }
@@ -1188,7 +1212,7 @@ export class AttestationValidatorService
     }
 
     if (authData.length < 55) {
-      throw new Error(
+      throw new BadRequestException(
         'authenticatorData with AT flag set is missing AAGUID and credentialIdLength',
       );
     }
@@ -1198,7 +1222,7 @@ export class AttestationValidatorService
     const credIdLen = authData.readUInt16BE(53);
 
     if (authData.length < 55 + credIdLen) {
-      throw new Error('authenticatorData truncated inside credentialId');
+      throw new BadRequestException('authenticatorData truncated inside credentialId');
     }
 
     const credentialId = authData.subarray(55, 55 + credIdLen);
@@ -1224,7 +1248,7 @@ export class AttestationValidatorService
 
 export function formatAaguidUuid(bytes: Buffer): string {
   if (bytes.length !== 16) {
-    throw new Error(`AAGUID must be 16 bytes, got ${bytes.length}`);
+    throw new BadRequestException(`AAGUID must be 16 bytes, got ${bytes.length}`);
   }
   const hex = bytes.toString('hex');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
@@ -1284,7 +1308,7 @@ function parseCoseKeyMap(map: Record<number, unknown>): CosePublicKey {
     const x = map[-2];
     const y = map[-3];
     if (!Buffer.isBuffer(x) || !Buffer.isBuffer(y)) {
-      throw new Error('COSE EC2 key missing x or y coordinate');
+      throw new BadRequestException('COSE EC2 key missing x or y coordinate');
     }
     return { kty, alg, crv, x, y };
   }
@@ -1293,7 +1317,7 @@ function parseCoseKeyMap(map: Record<number, unknown>): CosePublicKey {
     const n = map[-1];
     const e = map[-2];
     if (!Buffer.isBuffer(n) || !Buffer.isBuffer(e)) {
-      throw new Error('COSE RSA key missing n or e parameter');
+      throw new BadRequestException('COSE RSA key missing n or e parameter');
     }
     return { kty, alg, n, e };
   }
@@ -1302,12 +1326,12 @@ function parseCoseKeyMap(map: Record<number, unknown>): CosePublicKey {
     const crv = Number(map[-1]);
     const x = map[-2];
     if (!Buffer.isBuffer(x)) {
-      throw new Error('COSE OKP key missing x coordinate');
+      throw new BadRequestException('COSE OKP key missing x coordinate');
     }
     return { kty, alg, crv, x };
   }
 
-  throw new Error(`Unsupported COSE key type (kty=${kty})`);
+  throw new BadRequestException(`Unsupported COSE key type (kty=${kty})`);
 }
 
 export function coseKeyToNodePublicKey(cose: CosePublicKey): KeyObject {
@@ -1319,7 +1343,7 @@ export function coseKeyToNodePublicKey(cose: CosePublicKey): KeyObject {
     };
     const crvName = crvMap[cose.crv ?? 1];
     if (!crvName) {
-      throw new Error(`Unsupported COSE EC2 curve: ${String(cose.crv)}`);
+      throw new BadRequestException(`Unsupported COSE EC2 curve: ${String(cose.crv)}`);
     }
     return createPublicKey({
       key: {
@@ -1354,7 +1378,7 @@ export function coseKeyToNodePublicKey(cose: CosePublicKey): KeyObject {
     });
   }
 
-  throw new Error('Cannot convert COSE key to Node KeyObject');
+  throw new BadRequestException('Cannot convert COSE key to Node KeyObject');
 }
 
 function verifyCoseSignature(
@@ -1398,7 +1422,7 @@ function verifyCoseSignature(
 
   const hashName = algMap[alg];
   if (!hashName) {
-    throw new Error(`Unsupported COSE signature algorithm: ${alg}`);
+    throw new BadRequestException(`Unsupported COSE signature algorithm: ${alg}`);
   }
 
   const verifier = createVerify(hashName);
@@ -1415,7 +1439,7 @@ function parseTpmsAttest(buf: Buffer): {
 } {
   let offset = 0;
   if (buf.length < 12) {
-    throw new Error('TPM certInfo buffer too short');
+    throw new BadRequestException('TPM certInfo buffer too short');
   }
 
   const magic = buf.readUInt32BE(offset);
@@ -1450,7 +1474,7 @@ function parseTpmtPublic(buf: Buffer): {
 } {
   let offset = 0;
   if (buf.length < 10) {
-    throw new Error('TPM pubArea buffer too short');
+    throw new BadRequestException('TPM pubArea buffer too short');
   }
 
   const type = buf.readUInt16BE(offset);
@@ -1475,7 +1499,7 @@ function parseTpmtPublic(buf: Buffer): {
     const curveId = buf.readUInt16BE(offset);
     offset += 2;
     if (curveId !== TPM_ECC_NIST_P256 && curveId !== TPM_ECC_NIST_P384) {
-      throw new Error(`Unsupported TPM ECC curve ID: 0x${curveId.toString(16)}`);
+      throw new BadRequestException(`Unsupported TPM ECC curve ID: 0x${curveId.toString(16)}`);
     }
     offset += 2;
 
@@ -1510,7 +1534,7 @@ function parseTpmtPublic(buf: Buffer): {
     return { type, nameAlg, uniqueRsaN };
   }
 
-  throw new Error(`Unsupported TPM pubArea algorithm type: 0x${type.toString(16)}`);
+  throw new BadRequestException(`Unsupported TPM pubArea algorithm type: 0x${type.toString(16)}`);
 }
 
 function tpmAlgToNodeHash(alg: number): string {
@@ -1524,7 +1548,7 @@ function tpmAlgToNodeHash(alg: number): string {
     case TPM_ALG_SHA512:
       return 'sha512';
     default:
-      throw new Error(`Unsupported TPM nameAlg: 0x${alg.toString(16)}`);
+      throw new BadRequestException(`Unsupported TPM nameAlg: 0x${alg.toString(16)}`);
   }
 }
 
@@ -1561,12 +1585,12 @@ export function decodeCborWithLength(buf: Buffer): {
       offset += 8;
       return hi * 0x100000000 + lo;
     }
-    throw new Error(`Unsupported CBOR additional info: ${addl}`);
+    throw new BadRequestException(`Unsupported CBOR additional info: ${addl}`);
   }
 
   function decodeItem(): unknown {
     if (offset >= buf.length) {
-      throw new Error('Unexpected end of CBOR input');
+      throw new BadRequestException('Unexpected end of CBOR input');
     }
     const initial = buf.readUInt8(offset);
     offset += 1;
@@ -1613,10 +1637,10 @@ export function decodeCborWithLength(buf: Buffer): {
         if (addl === 21) return true;
         if (addl === 22) return null;
         if (addl === 23) return undefined;
-        throw new Error(`Unsupported CBOR simple value: ${addl}`);
+        throw new BadRequestException(`Unsupported CBOR simple value: ${addl}`);
       }
       default:
-        throw new Error(`Unsupported CBOR major type: ${major}`);
+        throw new BadRequestException(`Unsupported CBOR major type: ${major}`);
     }
   }
 

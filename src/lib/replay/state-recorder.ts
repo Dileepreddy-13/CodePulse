@@ -310,11 +310,22 @@ export class StateRecorder {
   }
 
   importSessionJson(jsonStr: string): void {
-    const parsed = JSON.parse(jsonStr);
-    this.actions = parsed.actions || [];
-    this.snapshots = parsed.snapshots || [];
-    this.currentSeq = this.actions.length;
-    this.lastSnapshotTime =
-      this.snapshots.length > 0 ? this.snapshots[this.snapshots.length - 1].timestamp : 0;
+    try {
+      const parsed: unknown = JSON.parse(jsonStr);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return;
+      }
+      const record = parsed as {
+        actions?: ReplayDeltaAction[];
+        snapshots?: ReplaySnapshot[];
+      };
+      this.actions = Array.isArray(record.actions) ? record.actions : [];
+      this.snapshots = Array.isArray(record.snapshots) ? record.snapshots : [];
+      this.currentSeq = this.actions.length;
+      this.lastSnapshotTime =
+        this.snapshots.length > 0 ? this.snapshots[this.snapshots.length - 1].timestamp : 0;
+    } catch {
+      // Ignore malformed replay session JSON
+    }
   }
 }

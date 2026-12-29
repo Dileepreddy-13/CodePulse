@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 // ============================================================================
 // Core Types & Modular Interfaces (Strict TypeScript 5.9, Zero 'any')
@@ -816,7 +816,7 @@ export class TenantBillingMeterService {
   public getRateCard(tier: BillingTier): BillingRateCard {
     const card = this.rateCards.get(tier);
     if (!card) {
-      throw new Error(`Rate card not found for billing tier: ${tier}`);
+      throw new NotFoundException(`Rate card not found for billing tier: ${tier}`);
     }
     return card;
   }

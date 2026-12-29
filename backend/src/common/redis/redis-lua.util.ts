@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 
 export interface RedisEvalShaClient {
@@ -27,7 +28,7 @@ export async function executeRedisLuaSha(
   ...args: (string | number)[]
 ): Promise<unknown> {
   if (typeof client.evalsha !== 'function') {
-    throw new Error('Redis client does not support evalsha');
+    throw new ServiceUnavailableException('Redis client does not support evalsha');
   }
   try {
     return await client.evalsha(sha1, numKeys, ...args);

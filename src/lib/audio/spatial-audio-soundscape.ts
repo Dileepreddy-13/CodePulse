@@ -213,11 +213,10 @@ export class SpatialAudioSoundscapeEngine {
         pannerNode.positionZ.setValueAtTime(position.z, this.audioContext.currentTime);
       } else {
         // Fallback for older Web Audio API
-        (pannerNode as unknown as { setPosition: (x: number, y: number, z: number) => void }).setPosition(
-          position.x,
-          position.y,
-          position.z,
-        );
+        const legacySetPosition: unknown = Reflect.get(pannerNode, 'setPosition');
+        if (typeof legacySetPosition === 'function') {
+          legacySetPosition.call(pannerNode, position.x, position.y, position.z);
+        }
       }
 
       gainNode = this.audioContext.createGain();
@@ -254,11 +253,18 @@ export class SpatialAudioSoundscapeEngine {
         channel.pannerNode.positionY.setValueAtTime(position.y, this.audioContext.currentTime);
         channel.pannerNode.positionZ.setValueAtTime(position.z, this.audioContext.currentTime);
       } else {
-        (channel.pannerNode as unknown as { setPosition: (x: number, y: number, z: number) => void }).setPosition(
-          position.x,
-          position.y,
-          position.z,
+        const legacySetPosition: unknown = Reflect.get(
+          channel.pannerNode,
+          'setPosition',
         );
+        if (typeof legacySetPosition === 'function') {
+          legacySetPosition.call(
+            channel.pannerNode,
+            position.x,
+            position.y,
+            position.z,
+          );
+        }
       }
     }
   }

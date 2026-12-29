@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 export class MonteCarloSimulationService {
   public simulateCompletionDays(remainingStoryPoints: number, historicalVelocities: number[], iterations: number = 1000): {
     p50Days: number;
@@ -10,7 +12,8 @@ export class MonteCarloSimulationService {
       let days = 0;
       while (pointsLeft > 0) {
         days++;
-        const randVel = historicalVelocities[Math.floor(Math.random() * historicalVelocities.length)] || 1;
+        const randIdx = historicalVelocities.length > 0 ? randomInt(0, historicalVelocities.length) : 0;
+        const randVel = historicalVelocities[randIdx] || 1;
         pointsLeft -= randVel;
       }
       results.push(days);
