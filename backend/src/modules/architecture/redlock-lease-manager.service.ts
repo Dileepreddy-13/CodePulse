@@ -1,3 +1,5 @@
+import * as crypto from 'crypto';
+
 export interface RedlockLock {
   resource: string;
   value: string;
@@ -17,7 +19,7 @@ export class RedlockLeaseManager {
   }
 
   public acquire(resource: string, ttlMs: number): RedlockLock | null {
-    const lockVal = Math.random().toString(36).substring(2, 15);
+    const lockVal = crypto.randomBytes(16).toString('hex');
     const start = Date.now();
 
     // Check simulated instances
