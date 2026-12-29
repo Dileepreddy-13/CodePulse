@@ -70,17 +70,14 @@ export class RedisStreamsService implements OnModuleInit, OnModuleDestroy {
 
     const host =
       this.configService?.get<string>('REDIS_HOST') ||
-      process.env.REDIS_HOST ||
       'localhost';
     const port = parseInt(
       this.configService?.get<string>('REDIS_PORT') ||
-        process.env.REDIS_PORT ||
         '6379',
       10,
     );
     const password =
       this.configService?.get<string>('REDIS_PASSWORD') ||
-      process.env.REDIS_PASSWORD ||
       undefined;
 
     try {
