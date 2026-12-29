@@ -376,9 +376,9 @@ export class AiShoutcasterService {
         script.style === 'HYPE_CASTER'
           ? 'JBFqnCBsd6RMkjVDRZzb'
           : '21m00Tcm4TlvDq8ikWAM';
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 550);
       try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 550);
         const response = await fetch(
           `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/stream?output_format=mp3_44100_128`,
           {
@@ -394,7 +394,6 @@ export class AiShoutcasterService {
             signal: controller.signal,
           },
         );
-        clearTimeout(timeout);
 
         if (response.ok) {
           const arrayBuf = await response.arrayBuffer();
@@ -408,6 +407,8 @@ export class AiShoutcasterService {
         }
       } catch {
         // Fall through to deterministic low-latency PCM WAV synthesizer
+      } finally {
+        clearTimeout(timeout);
       }
     }
 
