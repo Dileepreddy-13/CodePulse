@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 
 export type RedisConnectionState = 'ONLINE' | 'RECONNECTING' | 'OFFLINE_FALLBACK';
@@ -20,7 +21,7 @@ export class RedisResilienceManagerService implements OnModuleDestroy {
   private state: RedisConnectionState = 'ONLINE';
 
   // In-memory LRU fallback cache
-  private readonly fallbackCache = new Map<string, CacheEntry<any>>();
+  private readonly fallbackCache = new Map<string, CacheEntry<unknown>>();
   private readonly MAX_CACHE_ENTRIES = 5000;
   private reconnectTimer?: NodeJS.Timeout;
 
@@ -37,7 +38,7 @@ export class RedisResilienceManagerService implements OnModuleDestroy {
   public computeNextBackoffMs(): number {
     const min = this.baseBackoffMs;
     const max = this.currentBackoffMs * 3;
-    const randomBetween = min + Math.random() * (max - min);
+    const randomBetween = min + (randomInt(0, 1_000_000) / 1_000_000) * (max - min);
     this.currentBackoffMs = Math.min(this.maxBackoffMs, Math.round(randomBetween));
     return this.currentBackoffMs;
   }
@@ -67,7 +68,7 @@ export class RedisResilienceManagerService implements OnModuleDestroy {
   /**
    * Saves a value into the fallback LRU cache for stale read fallback.
    */
-  public setFallback(key: string, value: any, ttlMs = 300000): void {
+  public setFallback<T = unknown>(key: string, value: T, ttlMs = 300000): void {
     if (this.fallbackCache.size >= this.MAX_CACHE_ENTRIES) {
       // Evict oldest entry
       const oldestKey = this.fallbackCache.keys().next().value;

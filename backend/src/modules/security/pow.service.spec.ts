@@ -176,4 +176,36 @@ describe('PowService', () => {
     expect(replay.valid).toBe(false);
     expect(replay.reason).toContain('replay attack blocked');
   });
+
+  it('should read configuration from ConfigService and fail fast in production without secret', () => {
+    const mockConfig = {
+      get: jest.fn((key: string) => {
+        const map: Record<string, string> = {
+          NODE_ENV: 'test',
+          POW_HMAC_SECRET: 'config-service-secret-32bytes-long',
+          POW_NORMAL_DIFFICULTY: '3',
+          POW_SURGE_DIFFICULTY: '5',
+          POW_SURGE_THRESHOLD_PER_MIN: '12',
+          POW_TTL_SECONDS: '90',
+        };
+        return map[key];
+      }),
+    };
+
+    const configuredService = new PowService(mockConfig as any);
+    const challenge = configuredService.generateChallenge();
+    expect(challenge.difficulty).toBe(3);
+    expect(challenge.ttlSeconds).toBe(90);
+    configuredService.onModuleDestroy();
+
+    const prodMissingSecretConfig = {
+      get: jest.fn((key: string) =>
+        key === 'NODE_ENV' ? 'production' : undefined,
+      ),
+    };
+
+    expect(() => new PowService(prodMissingSecretConfig as any)).toThrow(
+      'POW_HMAC_SECRET or JWT_SECRET must be configured via ConfigService in production.',
+    );
+  });
 });

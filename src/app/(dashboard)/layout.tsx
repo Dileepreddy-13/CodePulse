@@ -23,6 +23,7 @@ import {
 } from "@/hooks/api/use-auth";
 import { OfflineBanner } from "@/components/feedback/offline-banner";
 import { BattleSocketProvider } from "@/components/providers/battle-socket-provider";
+import { DashboardPageSkeleton } from "@/components/layout/dashboard-skeleton";
 
 export default function DashboardLayout({
   children,
@@ -51,6 +52,19 @@ export default function DashboardLayout({
 
   useEffect(() => {
     if (!hasToken) {
+      // During SSR hydration, useSyncExternalStore commits getServerSnapshot (false)
+      // before switching to the client snapshot; verify localStorage before redirecting.
+      try {
+        if (
+          typeof window !== "undefined" &&
+          (localStorage.getItem("devbattle_session_active") === "1" ||
+            Boolean(localStorage.getItem("devbattle_token")))
+        ) {
+          return;
+        }
+      } catch {
+        // Proceed with redirect if storage is inaccessible
+      }
       router.replace("/login");
     }
   }, [hasToken, router]);
@@ -106,12 +120,20 @@ export default function DashboardLayout({
   }
 
   if (!hasToken) {
-    return null;
+    return (
+      <div data-testid="dashboard-auth-skeleton" className="min-h-screen p-6">
+        <DashboardPageSkeleton />
+      </div>
+    );
   }
 
   if (isError) {
     if (isUnauthorizedError) {
-      return null;
+      return (
+        <div data-testid="dashboard-auth-skeleton" className="min-h-screen p-6">
+          <DashboardPageSkeleton />
+        </div>
+      );
     }
     return (
       <div

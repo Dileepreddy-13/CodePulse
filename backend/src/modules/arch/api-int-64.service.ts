@@ -3,6 +3,8 @@
  * Subsystem: API Communication Protocols & Ingress Management [API-INT-64]
  */
 
+import { ServiceUnavailableException } from '@nestjs/common';
+
 export interface SubgraphResolver {
   name: string;
   query: (field: string, args: Record<string, unknown>) => Promise<unknown>;
@@ -50,7 +52,7 @@ export class GraphqlSchemaStitchingGatewayService {
     const challengeSubgraph = this.subgraphs.get('challenges');
 
     if (!battleSubgraph || !challengeSubgraph) {
-      throw new Error('Both battles and challenges subgraphs must be registered');
+      throw new ServiceUnavailableException('Both battles and challenges subgraphs must be registered');
     }
 
     const battle: any = await battleSubgraph.query('getBattle', { id: battleId });

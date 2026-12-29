@@ -189,7 +189,7 @@ export class ShardedMatchmakingQueueService implements OnModuleDestroy {
 
         const bracket: '1200' | '1600' | '2100' =
           p1.elo < 1400 ? '1200' : p1.elo < 1900 ? '1600' : '2100';
-        const ghostElo = Math.max(100, p1.elo + (Math.floor(Math.random() * 30) - 15));
+        const ghostElo = Math.max(100, p1.elo + (crypto.randomInt(0, 30) - 15));
 
         matches.push({
           matchId: `match_bot_${Date.now()}_${p1.userId}`,

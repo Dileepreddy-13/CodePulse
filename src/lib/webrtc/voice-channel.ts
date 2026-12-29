@@ -79,15 +79,17 @@ export class WebRtcVoiceChannel {
     }
 
     if (!this.localStream) {
-      this.localStream =
-        typeof MediaStream !== 'undefined'
-          ? new MediaStream()
-          : ({
-              getTracks: () => [],
-              getAudioTracks: () => [],
-              addTrack: () => undefined,
-              removeTrack: () => undefined,
-            } as unknown as MediaStream);
+      if (typeof MediaStream !== 'undefined') {
+        this.localStream = new MediaStream();
+      } else {
+        const fallbackStream: unknown = {
+          getTracks: () => [],
+          getAudioTracks: () => [],
+          addTrack: () => undefined,
+          removeTrack: () => undefined,
+        };
+        this.localStream = fallbackStream as MediaStream;
+      }
     }
 
     return this.localStream;

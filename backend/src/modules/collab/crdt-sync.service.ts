@@ -137,16 +137,25 @@ export class CrdtSyncService implements OnModuleInit, OnModuleDestroy {
    * Decompresses CRDT update blob back into operations
    */
   public decompressUpdateBlob(compressed: Buffer): CrdtOperation[] {
-    const decompressed = zlib.inflateRawSync(compressed);
-    const compact = JSON.parse(decompressed.toString('utf8'));
-    return compact.map((c: any) => ({
-      id: c[0],
-      clientId: c[1],
-      clock: c[2],
-      type: c[3] === 1 ? 'insert' : 'delete',
-      position: c[4],
-      char: c[5] || undefined,
-    }));
+    try {
+      const decompressed = zlib.inflateRawSync(compressed);
+      const compact: unknown = JSON.parse(decompressed.toString('utf8'));
+      if (!Array.isArray(compact)) {
+        return [];
+      }
+      return compact
+        .filter((c): c is unknown[] => Array.isArray(c) && c.length >= 5)
+        .map((c) => ({
+          id: String(c[0]),
+          clientId: Number(c[1]),
+          clock: Number(c[2]),
+          type: c[3] === 1 ? 'insert' : 'delete',
+          position: Number(c[4]),
+          char: c[5] ? String(c[5]) : undefined,
+        }));
+    } catch {
+      return [];
+    }
   }
 
   /**

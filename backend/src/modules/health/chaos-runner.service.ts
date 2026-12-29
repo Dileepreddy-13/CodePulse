@@ -4,7 +4,9 @@ import {
   Logger,
   BadRequestException,
   OnModuleDestroy,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   ChaosFaultType,
   RunChaosExperimentDto,
@@ -78,6 +80,8 @@ export class ChaosRunnerService implements OnModuleDestroy {
   // Allocated buffer handles for memory pressure rollback
   private activeMemoryHolders: Map<string, Buffer[]> = new Map();
 
+  constructor(@Optional() private readonly configService?: ConfigService) {}
+
   onModuleDestroy() {
     // Immediate rollback of all active experiments on server shutdown
     for (const [id, timer] of this.experimentTimers.entries()) {
@@ -92,8 +96,10 @@ export class ChaosRunnerService implements OnModuleDestroy {
    * Never in production platform-wide clusters.
    */
   public validateBlastRadius(dto: RunChaosExperimentDto): void {
+    const nodeEnv =
+      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
     const env =
-      process.env.NODE_ENV === 'production' && !dto.targetEnvironment
+      nodeEnv === 'production' && !dto.targetEnvironment
         ? TargetEnvironment.PRODUCTION
         : dto.targetEnvironment || TargetEnvironment.SANDBOX;
 

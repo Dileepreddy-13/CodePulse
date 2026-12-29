@@ -101,7 +101,12 @@ export class WhiteboardService {
    */
   public decompressDelta(buffer: Buffer): VectorShape[] {
     const decompressed = zlib.inflateRawSync(buffer);
-    return JSON.parse(decompressed.toString('utf8'));
+    try {
+      const parsed: unknown = JSON.parse(decompressed.toString('utf8'));
+      return Array.isArray(parsed) ? (parsed as VectorShape[]) : [];
+    } catch {
+      return [];
+    }
   }
 
   /**

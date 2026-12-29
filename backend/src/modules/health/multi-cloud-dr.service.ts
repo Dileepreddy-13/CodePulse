@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 
 export type CloudProvider = 'AWS' | 'GCP' | 'HETZNER' | 'LOCAL';
@@ -83,33 +84,19 @@ export class MultiCloudDrService {
   private readonly logger = new Logger(MultiCloudDrService.name);
 
   // Configuration
-  private currentProvider: CloudProvider =
-    (process.env.CLOUD_PROVIDER as CloudProvider) || 'AWS';
-  private currentRole: ClusterRole =
-    (process.env.CLUSTER_ROLE as ClusterRole) || 'PRIMARY';
-  private region =
-    process.env.CLOUD_REGION ||
-    (this.currentProvider === 'AWS' ? 'us-east-1' : 'us-central1');
+  private currentProvider: CloudProvider;
+  private currentRole: ClusterRole;
+  private region: string;
 
   private primaryCloud: CloudProvider = 'AWS';
   private secondaryCloud: CloudProvider = 'GCP';
   private activeTrafficCloud: CloudProvider = 'AWS';
 
-  private primaryEndpoint =
-    process.env.PRIMARY_CLOUD_ENDPOINT ||
-    'https://aws-api.codepulse.dev/api/v1/health/dr';
-  private secondaryEndpoint =
-    process.env.SECONDARY_CLOUD_ENDPOINT ||
-    'https://gcp-api.codepulse.dev/api/v1/health/dr';
+  private primaryEndpoint: string;
+  private secondaryEndpoint: string;
 
-  private failoverThreshold = parseInt(
-    process.env.DR_FAILOVER_THRESHOLD_PROBES || '3',
-    10,
-  );
-  private failoverTimeoutMs = parseInt(
-    process.env.DR_FAILOVER_TIMEOUT_MS || '20000',
-    10,
-  ); // RTO < 20s
+  private failoverThreshold: number;
+  private failoverTimeoutMs: number; // RTO < 20s
   private dnsTtlSeconds = 20;
 
   // State
@@ -129,7 +116,39 @@ export class MultiCloudDrService {
   private dnsAdapter: IDnsFailoverAdapter;
   private dbAdapter: IDatabaseReplicationAdapter;
 
-  constructor() {
+  constructor(@Optional() private readonly configService?: ConfigService) {
+    this.currentProvider =
+      (this.configService?.get<string>('CLOUD_PROVIDER') as CloudProvider) ||
+      (process.env.CLOUD_PROVIDER as CloudProvider) ||
+      'AWS';
+    this.currentRole =
+      (this.configService?.get<string>('CLUSTER_ROLE') as ClusterRole) ||
+      (process.env.CLUSTER_ROLE as ClusterRole) ||
+      'PRIMARY';
+    this.region =
+      this.configService?.get<string>('CLOUD_REGION') ||
+      process.env.CLOUD_REGION ||
+      (this.currentProvider === 'AWS' ? 'us-east-1' : 'us-central1');
+    this.primaryEndpoint =
+      this.configService?.get<string>('PRIMARY_CLOUD_ENDPOINT') ||
+      process.env.PRIMARY_CLOUD_ENDPOINT ||
+      'https://aws-api.codepulse.dev/api/v1/health/dr';
+    this.secondaryEndpoint =
+      this.configService?.get<string>('SECONDARY_CLOUD_ENDPOINT') ||
+      process.env.SECONDARY_CLOUD_ENDPOINT ||
+      'https://gcp-api.codepulse.dev/api/v1/health/dr';
+    this.failoverThreshold = parseInt(
+      this.configService?.get<string>('DR_FAILOVER_THRESHOLD_PROBES') ||
+        process.env.DR_FAILOVER_THRESHOLD_PROBES ||
+        '3',
+      10,
+    );
+    this.failoverTimeoutMs = parseInt(
+      this.configService?.get<string>('DR_FAILOVER_TIMEOUT_MS') ||
+        process.env.DR_FAILOVER_TIMEOUT_MS ||
+        '20000',
+      10,
+    );
     this.dnsAdapter = this.createDefaultDnsAdapter();
     this.dbAdapter = this.createDefaultDbAdapter();
   }

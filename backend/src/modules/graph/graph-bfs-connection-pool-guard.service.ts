@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
 
 @Injectable()
 export class GraphBfsConnectionPoolGuardService {
@@ -7,7 +8,7 @@ export class GraphBfsConnectionPoolGuardService {
 
   public acquireConnection(): string {
     this.activeLeases++;
-    return 'conn_' + Math.random().toString(36).substring(7);
+    return 'conn_' + randomBytes(4).toString('hex');
   }
 
   public releaseConnection(connId: string): void {

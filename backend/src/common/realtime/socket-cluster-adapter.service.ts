@@ -2,7 +2,7 @@ export interface BufferedEvent {
   eventId: number;
   room: string;
   event: string;
-  data: any;
+  data: unknown;
   timestamp: number;
 }
 
@@ -16,7 +16,7 @@ export class ClusteredSocketAdapterService {
   private readonly maxBufferSize = 50;
   private eventSequence = 1;
 
-  publishEvent(room: string, event: string, data: any): BufferedEvent {
+  publishEvent(room: string, event: string, data: unknown): BufferedEvent {
     const evt: BufferedEvent = {
       eventId: this.eventSequence++,
       room,

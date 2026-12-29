@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { LanguageProfile } from '../../../src/types/backend';
 
 export interface TestCase {
@@ -33,7 +33,7 @@ export class MultiLangHarnessService {
 
   public getLanguageProfile(lang: string): LanguageProfile {
     const p = this.languages.get(lang);
-    if (!p) throw new Error(`Unsupported language: ${lang}`);
+    if (!p) throw new BadRequestException(`Unsupported language: ${lang}`);
     return p;
   }
 

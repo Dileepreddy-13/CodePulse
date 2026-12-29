@@ -2,9 +2,9 @@
 
 import { useMemo } from 'react';
 import ReactECharts from 'echarts-for-react';
-import { motion } from 'motion/react';
 import { Rocket } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ChartDataDisclosure } from './chart-data-table';
 
 interface RepositoryGrowthProps {
   className?: string;
@@ -27,6 +27,10 @@ export function RepositoryGrowth({
 
     return {
       backgroundColor: 'transparent',
+      aria: {
+        enabled: true,
+        decal: { show: true },
+      },
       tooltip: {
         trigger: 'axis',
         backgroundColor: 'rgba(15, 23, 42, 0.9)',
@@ -42,8 +46,9 @@ export function RepositoryGrowth({
             type: 'dashed'
           }
         },
-        formatter: (params: any) => {
+        formatter: (params: Array<{ name?: string; value?: number }>) => {
           const p = params[0];
+          if (!p) return '';
           return `
             <div class="flex flex-col gap-1">
               <span class="text-xs text-sky-400 font-bold uppercase tracking-wider">${p.name}</span>
@@ -118,12 +123,54 @@ export function RepositoryGrowth({
     };
   }, [monthlyData]);
 
+  const totalContributions = useMemo(
+    () => monthlyData.reduce((sum, d) => sum + d.value, 0),
+    [monthlyData],
+  );
+  const peakMonth = useMemo(() => {
+    if (monthlyData.length === 0) return null;
+    return monthlyData.reduce((best, curr) =>
+      curr.value > best.value ? curr : best,
+    );
+  }, [monthlyData]);
+
+  const growthDisclosure = (
+    <ChartDataDisclosure
+      title="Contribution Growth"
+      summary={
+        monthlyData.length === 0
+          ? 'No contribution growth data recorded yet.'
+          : `${totalContributions.toLocaleString()} total contributions across ${monthlyData.length} months (peak: ${peakMonth?.value.toLocaleString() ?? 0} in ${peakMonth?.month ?? 'N/A'}).`
+      }
+      columns={[
+        { key: 'month', label: 'Month' },
+        { key: 'contributions', label: 'Contributions', align: 'right' },
+      ]}
+      rows={monthlyData.map((m, idx) => ({
+        id: `${m.month}-${idx}`,
+        cells: {
+          month: m.month,
+          contributions: m.value.toLocaleString(),
+        },
+        badge: {
+          color: '#38bdf8',
+          pattern: 'striped',
+        },
+      }))}
+      emptyMessage="No monthly contribution data yet."
+      className="mt-4 relative z-10 w-full text-left"
+    />
+  );
+
   // If no data, show empty state
   if (monthlyData.length === 0) {
     return (
-      <div className={cn("glass-card rounded-[32px] border border-white/5 p-8 relative overflow-hidden group h-full flex flex-col justify-center items-center text-center", className)}>
-        <Rocket className="w-10 h-10 text-slate-600 mb-3" />
-        <p className="text-slate-400 font-medium">No contribution data yet.</p>
+      <div className={cn("glass-card rounded-[32px] border border-white/5 p-8 relative overflow-hidden group h-full flex flex-col justify-between", className)}>
+        <div className="flex flex-col items-center justify-center text-center py-6">
+          <Rocket className="w-10 h-10 text-slate-600 mb-3" />
+          <p className="text-slate-400 font-medium">No contribution data yet.</p>
+        </div>
+        {growthDisclosure}
       </div>
     );
   }
@@ -152,6 +199,8 @@ export function RepositoryGrowth({
           theme="dark"
         />
       </div>
+
+      {growthDisclosure}
     </div>
   );
 }

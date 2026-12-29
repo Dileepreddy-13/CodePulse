@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { RedisService } from '../../common/redis/redis.service';
 import type { BattleIngestEvent } from './battles.gateway';
 
@@ -24,8 +25,14 @@ export class DistributedDisruptorRelayService implements OnModuleDestroy {
   private consumerLoopTimer: NodeJS.Timeout | null = null;
   private isConsuming = false;
 
-  constructor(@Optional() private readonly redis?: RedisService) {
-    this.podId = process.env.POD_NAME || `pod-${randomUUID()}`;
+  constructor(
+    @Optional() private readonly redis?: RedisService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
+    this.podId =
+      this.configService?.get<string>('POD_NAME') ||
+      process.env.POD_NAME ||
+      `pod-${randomUUID()}`;
   }
 
   public onModuleDestroy(): void {

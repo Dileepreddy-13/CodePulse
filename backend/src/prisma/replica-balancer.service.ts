@@ -5,6 +5,7 @@ import {
   OnModuleDestroy,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
 
 export type QueryComplexity = 'LIGHT' | 'MEDIUM' | 'HEAVY';
@@ -62,10 +63,7 @@ export class ReplicaBalancerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ReplicaBalancerService.name);
 
   // Configuration thresholds
-  private maxReplicationLagMs = parseInt(
-    process.env.MAX_REPLICATION_LAG_MS || '100',
-    10,
-  ); // Isolate replica if lag exceeds threshold
+  private maxReplicationLagMs = 100; // Isolate replica if lag exceeds threshold
   private readonly PROBE_INTERVAL_MS = 5000;
   private readonly PROBE_TIMEOUT_MS = 2000;
 
@@ -81,7 +79,15 @@ export class ReplicaBalancerService implements OnModuleInit, OnModuleDestroy {
   private readonly statuses: Map<string, ReplicaNodeStatus> = new Map();
   private readonly nodeLatencies: Map<string, number[]> = new Map();
 
-  constructor(@Optional() clientAdapter?: any) {
+  constructor(
+    @Optional() clientAdapter?: any,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
+    const rawLagMs =
+      this.configService?.get<string>('MAX_REPLICATION_LAG_MS') ||
+      process.env.MAX_REPLICATION_LAG_MS ||
+      '100';
+    this.maxReplicationLagMs = parseInt(rawLagMs, 10);
     this.clientAdapter = clientAdapter || this.createDefaultAdapter();
     this.initializeDefaultReplicaNodes();
   }
@@ -137,13 +143,17 @@ export class ReplicaBalancerService implements OnModuleInit, OnModuleDestroy {
   }
 
   private initializeDefaultReplicaNodes(): void {
+    const fallbackUrl =
+      this.configService?.get<string>('DATABASE_URL') ||
+      process.env.DATABASE_URL;
     const defaultReplicas: ReplicaNodeConfig[] = [
       {
         id: 'replica-us-east',
         name: 'PostgreSQL Read Replica 1 (us-east)',
         databaseUrl:
+          this.configService?.get<string>('DATABASE_REPLICA_URL_1') ||
           process.env.DATABASE_REPLICA_URL_1 ||
-          process.env.DATABASE_URL ||
+          fallbackUrl ||
           'postgresql://postgres:postgres@localhost:5432/codepulse_replica_1',
         weightCapacity: 100,
       },
@@ -151,8 +161,9 @@ export class ReplicaBalancerService implements OnModuleInit, OnModuleDestroy {
         id: 'replica-eu-west',
         name: 'PostgreSQL Read Replica 2 (eu-west)',
         databaseUrl:
+          this.configService?.get<string>('DATABASE_REPLICA_URL_2') ||
           process.env.DATABASE_REPLICA_URL_2 ||
-          process.env.DATABASE_URL ||
+          fallbackUrl ||
           'postgresql://postgres:postgres@localhost:5432/codepulse_replica_2',
         weightCapacity: 100,
       },
@@ -160,8 +171,9 @@ export class ReplicaBalancerService implements OnModuleInit, OnModuleDestroy {
         id: 'replica-ap-south',
         name: 'PostgreSQL Read Replica 3 (ap-south)',
         databaseUrl:
+          this.configService?.get<string>('DATABASE_REPLICA_URL_3') ||
           process.env.DATABASE_REPLICA_URL_3 ||
-          process.env.DATABASE_URL ||
+          fallbackUrl ||
           'postgresql://postgres:postgres@localhost:5432/codepulse_replica_3',
         weightCapacity: 100,
       },

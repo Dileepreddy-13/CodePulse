@@ -19,20 +19,24 @@ export class PiiDynamicMaskingInterceptorService {
   }
 
   public maskObject<T>(input: T): T {
+    return this.maskValue(input) as T;
+  }
+
+  private maskValue(input: unknown): unknown {
     if (input === null || typeof input !== 'object') {
       return input;
     }
 
     if (Array.isArray(input)) {
-      return input.map((item) => this.maskObject(item)) as unknown as T;
+      return input.map((item) => this.maskValue(item));
     }
 
     const output: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
+    for (const [key, value] of Object.entries(input)) {
       if (this.isSensitiveKey(key)) {
         output[key] = '***MASKED***';
       } else if (typeof value === 'object' && value !== null) {
-        output[key] = this.maskObject(value);
+        output[key] = this.maskValue(value);
       } else if (typeof value === 'string' && this.isEmail(value)) {
         output[key] = this.maskEmail(value);
       } else {
@@ -40,7 +44,7 @@ export class PiiDynamicMaskingInterceptorService {
       }
     }
 
-    return output as T;
+    return output;
   }
 
   private isSensitiveKey(key: string): boolean {

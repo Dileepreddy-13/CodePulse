@@ -16,6 +16,7 @@
  * `@opentelemetry/api` tracers and `prom-client` counters already satisfy, so the application can pass those in.
  * Only syntax that Node can strip is used, so the spec runs with `node --test`.
  */
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 
 // ---------------------------------------------------------------- configuration
@@ -364,8 +365,8 @@ export class ArchSvc025Service {
   // ------------------------------------------------------------ replicas
 
   public addReplica(node: ReplicaNode): void {
-    if (!node.id) throw new Error('A replica needs an id.');
-    if (this.replicas.has(node.id)) throw new Error(`Replica "${node.id}" is already registered.`);
+    if (!node.id) throw new BadRequestException('A replica needs an id.');
+    if (this.replicas.has(node.id)) throw new ConflictException(`Replica "${node.id}" is already registered.`);
     this.replicas.set(node.id, node);
     this.breakers.set(node.id, new CircuitBreaker(this.config.breakerFailureThreshold, this.config.breakerCooldownMs, this.now));
   }

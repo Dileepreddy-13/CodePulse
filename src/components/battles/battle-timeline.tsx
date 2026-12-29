@@ -1,6 +1,5 @@
 "use client";
 
-import type { ElementType } from "react";
 import React, { useMemo, useState, useEffect, useCallback } from "react";
 import { Line, LineChart, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import {
@@ -16,8 +15,8 @@ import {
   SkipBack,
   SkipForward,
   Gauge,
-  FastForward,
 } from "lucide-react";
+import type { BattleStatsSummary } from "./battle-report";
 import {
   Accordion,
   AccordionItem,
@@ -32,8 +31,8 @@ interface DevData {
   name: string;
   avatar: string;
   score: number;
-  stats: any;
-  topLanguages: any[];
+  stats: Partial<BattleStatsSummary>;
+  topLanguages: { name: string; count: number }[];
 }
 
 interface RoundStat {
@@ -413,15 +412,22 @@ export function BattleTimeline({
               <Tooltip
                 content={({ active, payload }) => {
                   if (!active || !payload?.length) return null;
-                  const entry = payload[0] as unknown as {
-                    data: { round: string; p1: number; p2: number };
-                  };
+                  const rawPayload: unknown = payload[0];
+                  const entry =
+                    rawPayload && typeof rawPayload === 'object'
+                      ? (rawPayload as {
+                          payload?: { round: string; p1: number; p2: number };
+                          data?: { round: string; p1: number; p2: number };
+                        })
+                      : undefined;
+                  const point = entry?.data ?? entry?.payload;
+                  if (!point) return null;
                   return (
                     <div className="bg-card border border-border p-2 rounded-lg text-sm shadow-lg">
-                      <div className="font-bold">{entry.data.round}</div>
+                      <div className="font-bold">{point.round}</div>
                       <div className="flex gap-2">
-                        <span className="text-primary font-medium">P1: {entry.data.p1}</span>
-                        <span className="text-destructive font-medium">P2: {entry.data.p2}</span>
+                        <span className="text-primary font-medium">P1: {point.p1}</span>
+                        <span className="text-destructive font-medium">P2: {point.p2}</span>
                       </div>
                     </div>
                   );

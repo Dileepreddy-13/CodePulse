@@ -102,8 +102,26 @@ interface SeasonResetPrismaAdapter {
 export class SeasonResetService {
   constructor(private readonly prisma: PrismaService) {}
 
+  private isSeasonResetPrismaAdapter(
+    client: unknown,
+  ): client is SeasonResetPrismaAdapter {
+    if (typeof client !== 'object' || client === null) {
+      return false;
+    }
+    const c = client as Record<string, unknown>;
+    return (
+      typeof c.$transaction === 'function' ||
+      (typeof c.battleRating === 'object' && c.battleRating !== null)
+    );
+  }
+
   private get db(): SeasonResetPrismaAdapter {
-    return this.prisma as unknown as SeasonResetPrismaAdapter;
+    if (!this.isSeasonResetPrismaAdapter(this.prisma)) {
+      throw new Error(
+        'PrismaService does not expose required season reset delegates',
+      );
+    }
+    return this.prisma;
   }
 
   @Cron('0 0 * * *')
