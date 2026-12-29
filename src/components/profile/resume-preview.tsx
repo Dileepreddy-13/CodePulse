@@ -421,7 +421,7 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                 <a
                   href={data.githubUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 hover:underline text-current"
                 >
                   <GithubIcon className="w-3 h-3 text-indigo-500" />
@@ -433,7 +433,7 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                 <a
                   href={data.portfolioUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 hover:underline text-current"
                 >
                   <Globe className="w-3 h-3 text-indigo-500" />
@@ -682,7 +682,7 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                         <a
                           href={proj.url}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="text-slate-400 hover:text-indigo-500 transition-colors"
                         >
                           <ExternalLink className="w-3 h-3" />

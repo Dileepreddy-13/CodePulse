@@ -36,6 +36,7 @@ export function RepositoryInspectorModal({ fullName, open, onClose }: {
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
     fetch(`/api/github/repository-inspector?repo=${encodeURIComponent(fullName)}`, {
       signal: controller.signal,
     })
@@ -51,9 +52,13 @@ export function RepositoryInspectorModal({ fullName, open, onClose }: {
         }
       })
       .finally(() => {
+        clearTimeout(timeoutId);
         if (!controller.signal.aborted) setLoading(false);
       });
-    return () => controller.abort();
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, [fullName, open]);
 
   const matrix = Array.from({ length: 24 }, () => Array(7).fill(0) as number[]);

@@ -1,5 +1,5 @@
 import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
@@ -13,6 +13,7 @@ import { ChallengesModule } from './modules/challenges/challenges.module';
 import { XpModule } from './modules/xp/xp.module';
 import { LevelsModule } from './modules/levels/levels.module';
 import { BadgesModule } from './modules/badges/badges.module';
+import { CertificatesModule } from './modules/certificates/certificates.module';
 import { BattlesModule } from './modules/battles/battles.module';
 import { LeaderboardsModule } from './modules/leaderboards/leaderboards.module';
 import { FriendsModule } from './modules/friends/friends.module';
@@ -22,6 +23,7 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { SearchModule } from './modules/search/search.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { SettingsModule } from './modules/settings/settings.module';
+import { DiscordModule } from './modules/discord/discord.module';
 import { RecommendationsModule } from './modules/recommendations/recommendations.module';
 import { MetricsModule } from './modules/metrics/metrics.module';
 import { DynamicConfigModule } from './config/dynamic-config.module';
@@ -38,6 +40,7 @@ import { EsportsModule } from './modules/esports/esports.module';
 import { CryptoModule } from './modules/crypto/crypto.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { GraphqlGatewayModule } from './modules/graphql/graphql.module';
+import { BookmarksModule } from './modules/bookmarks/bookmarks.module';
 import { McpModule } from './modules/mcp/mcp.module';
 import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { CollabModule } from './modules/collab/collab.module';
@@ -74,45 +77,78 @@ import { SystemMetricsService } from './common/services/system-metrics.service';
 import { LoadShedderMiddleware } from './common/middleware/load-shedder.middleware';
 import { CsrfMiddleware } from './common/middleware/csrf.middleware';
 import { CommonModule } from './common/common.module';
+import { RedisStreamsModule } from './common/redis/redis-streams.module';
+import { EventsModule as CommonEventsModule } from './common/events/events.module';
+import { ClocksModule } from './common/clocks/clocks.module';
 import { VaultModule } from './common/vault/vault.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ScheduleModule.forRoot(),
-    BullModule.forRoot({
-      connection: {
-        host: process.env.REDIS_HOST || 'localhost',
-        port: parseInt(process.env.REDIS_PORT || '6379'),
-        username: process.env.REDIS_USERNAME || undefined,
-        password: process.env.REDIS_PASSWORD || undefined,
-        tls:
-          process.env.REDIS_TLS === 'true'
-            ? {}
-            : process.env.REDIS_TLS === 'false' ||
-              ['redis', 'localhost', '127.0.0.1'].includes(process.env.REDIS_HOST || 'localhost')
-            ? undefined
-            : process.env.REDIS_PASSWORD
-            ? {}
-            : undefined,
-        lazyConnect: true,
-        maxRetriesPerRequest: null,
-        enableOfflineQueue: false,
-        retryStrategy: (times) => {
-          if (process.env.CI_SMOKE_BOOT === 'true') {
-            return null;
-          }
-          return Math.min(times * 100, 3000);
-        },
+    BullModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => {
+        const redisHost =
+          configService.get<string>('REDIS_HOST') || 'localhost';
+        const redisPort = parseInt(
+          configService.get<string>('REDIS_PORT') || '6379',
+          10,
+        );
+        const redisUsername =
+          configService.get<string>('REDIS_USERNAME') || undefined;
+        const redisPassword =
+          configService.get<string>('REDIS_PASSWORD') || undefined;
+        const redisTls = configService.get<string>('REDIS_TLS');
+        const ciSmokeBoot = configService.get<string>('CI_SMOKE_BOOT');
+
+        return {
+          connection: {
+            host: redisHost,
+            port: redisPort,
+            username: redisUsername,
+            password: redisPassword,
+            tls:
+              redisTls === 'true'
+                ? {}
+                : redisTls === 'false' ||
+                  ['redis', 'localhost', '127.0.0.1'].includes(redisHost)
+                ? undefined
+                : redisPassword
+                ? {}
+                : undefined,
+            lazyConnect: true,
+            maxRetriesPerRequest: null,
+            enableOfflineQueue: false,
+            retryStrategy: (times) => {
+              if (ciSmokeBoot === 'true') {
+                return null;
+              }
+              return Math.min(times * 100, 3000);
+            },
+          },
+        };
       },
     }),
-    CacheModule.register({
+    CacheModule.registerAsync({
       isGlobal: true,
-      ttl: 60 * 60 * 1000,
-      host: process.env.REDIS_HOST || 'localhost',
-      port: parseInt(process.env.REDIS_PORT || '6379'),
-      password: process.env.REDIS_PASSWORD || undefined,
-      tls: process.env.REDIS_PASSWORD ? {} : undefined,
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => {
+        const redisPassword =
+          configService.get<string>('REDIS_PASSWORD') || undefined;
+        return {
+          ttl: 60 * 60 * 1000,
+          host: configService.get<string>('REDIS_HOST') || 'localhost',
+          port: parseInt(
+            configService.get<string>('REDIS_PORT') || '6379',
+            10,
+          ),
+          password: redisPassword,
+          tls: redisPassword ? {} : undefined,
+        };
+      },
     }),
     ThrottlerModule.forRoot([
       {
@@ -133,6 +169,7 @@ import { VaultModule } from './common/vault/vault.module';
     XpModule,
     LevelsModule,
     BadgesModule,
+    CertificatesModule,
     BattlesModule,
     LeaderboardsModule,
     FriendsModule,
@@ -141,6 +178,7 @@ import { VaultModule } from './common/vault/vault.module';
     SearchModule,
     AdminModule,
     SettingsModule,
+    DiscordModule,
     RecommendationsModule,
     MetricsModule,
     DynamicConfigModule,
@@ -159,6 +197,9 @@ import { VaultModule } from './common/vault/vault.module';
     IdentityModule,
     GuardsModule,
     CommonModule,
+    RedisStreamsModule,
+    CommonEventsModule,
+    ClocksModule,
     VaultModule,
     GraphqlGatewayModule,
     McpModule,
@@ -170,6 +211,7 @@ import { VaultModule } from './common/vault/vault.module';
     GamificationModule,
     AudioModule,
     AiModule,
+    BookmarksModule,
     TournamentsModule,
     OpsModule,
     MessagingModule,

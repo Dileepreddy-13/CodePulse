@@ -188,11 +188,19 @@ export function useSyncGitHub(
       } catch (backendErr: unknown) {
         if (options.username && typeof window !== "undefined") {
           try {
-            const fallback = await fetch(
-              `/api/github/developer?username=${encodeURIComponent(
-                options.username
-              )}&force=true`
-            );
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 10_000);
+            let fallback: Response;
+            try {
+              fallback = await fetch(
+                `/api/github/developer?username=${encodeURIComponent(
+                  options.username
+                )}&force=true`,
+                { signal: controller.signal }
+              );
+            } finally {
+              clearTimeout(timer);
+            }
             if (fallback.ok) {
               return await fallback.json();
             }

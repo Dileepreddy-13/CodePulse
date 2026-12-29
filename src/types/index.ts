@@ -33,6 +33,22 @@ export interface DeveloperRating {
   growthScore: number;
 }
 
+export interface DiscussionTrendPoint {
+  month: string;
+  started: number;
+  answersGiven: number;
+  acceptedAnswers: number;
+  total: number;
+}
+
+export interface DiscussionStats {
+  started: number;
+  answersGiven: number;
+  acceptedAnswers: number;
+  hasActivity: boolean;
+  trend: DiscussionTrendPoint[];
+}
+
 export interface DeveloperStats {
   totalCommits: number;
   totalPRs: number;
@@ -49,6 +65,33 @@ export interface DeveloperStats {
   avgCommitsPerDay: number;
   activeDays: number;
   contributionData?: ContributionDay[];
+  discussions?: DiscussionStats;
+}
+
+export interface GistLanguageStat {
+  language: string;
+  count: number;
+}
+
+export interface PublicGistSummary {
+  id: string;
+  description: string;
+  htmlUrl: string;
+  filesCount: number;
+  primaryLanguage: string;
+  languages: string[];
+  stars: number;
+  comments: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GistsAnalyticsData {
+  username: string;
+  totalGists: number;
+  totalStars: number;
+  topLanguages: GistLanguageStat[];
+  latestGists: PublicGistSummary[];
 }
 
 // ===========================

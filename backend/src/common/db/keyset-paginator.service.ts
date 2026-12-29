@@ -19,7 +19,7 @@ export class KeysetPaginatorService {
     }
   }
 
-  buildWhereClause(score: number, id: string): { sql: string; params: any[] } {
+  buildWhereClause(score: number, id: string): { sql: string; params: Array<string | number> } {
     return {
       sql: '(score < ? OR (score = ? AND id < ?))',
       params: [score, score, id]

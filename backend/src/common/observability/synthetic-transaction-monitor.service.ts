@@ -34,14 +34,14 @@ export class SyntheticTransactionMonitorService {
         });
 
         await Promise.race([step.action(), timeoutPromise]).finally(() => clearTimeout(timer));
-      } catch (err: any) {
+      } catch (err: unknown) {
         return {
           journeyName,
           region,
           success: false,
           totalDurationMs: Date.now() - startTime,
           failedStep: step.name,
-          error: err.message || String(err),
+          error: err instanceof Error ? err.message : String(err),
           timestamp: Date.now()
         };
       }

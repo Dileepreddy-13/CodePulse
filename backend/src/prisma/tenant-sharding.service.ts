@@ -5,6 +5,7 @@ import {
   OnModuleDestroy,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
 import * as crypto from 'crypto';
 
@@ -156,13 +157,18 @@ export class TenantShardingService implements OnModuleInit, OnModuleDestroy {
     destroyClient: async (client: PrismaClient) => {
       try {
         await client.$disconnect();
-      } catch {}
+      } catch (err) {
+        this.logger.warn(
+          `Failed to disconnect shard PrismaClient: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
     },
   };
 
   constructor(
     @Optional() customShards?: ShardInstanceConfig[],
     @Optional() customFactory?: IShardClientFactory,
+    @Optional() private readonly configService?: ConfigService,
   ) {
     if (customFactory) {
       this.factory = customFactory;
@@ -173,6 +179,7 @@ export class TenantShardingService implements OnModuleInit, OnModuleDestroy {
         shardId: 'shard-core',
         name: 'Core-Shared-Cluster',
         databaseUrl:
+          this.configService?.get<string>('DATABASE_URL') ||
           process.env.DATABASE_URL ||
           'postgresql://postgres:postgres@localhost:5432/codepulse_core',
         isDefault: true,
@@ -182,6 +189,7 @@ export class TenantShardingService implements OnModuleInit, OnModuleDestroy {
         shardId: 'shard-edu-alpha',
         name: 'University-Enterprise-Shard-Alpha',
         databaseUrl:
+          this.configService?.get<string>('SHARD_ALPHA_URL') ||
           process.env.SHARD_ALPHA_URL ||
           'postgresql://postgres:postgres@localhost:5433/codepulse_shard_alpha',
         weight: 150,
@@ -190,6 +198,7 @@ export class TenantShardingService implements OnModuleInit, OnModuleDestroy {
         shardId: 'shard-edu-beta',
         name: 'University-Enterprise-Shard-Beta',
         databaseUrl:
+          this.configService?.get<string>('SHARD_BETA_URL') ||
           process.env.SHARD_BETA_URL ||
           'postgresql://postgres:postgres@localhost:5434/codepulse_shard_beta',
         weight: 150,
@@ -198,6 +207,7 @@ export class TenantShardingService implements OnModuleInit, OnModuleDestroy {
         shardId: 'shard-enterprise-gamma',
         name: 'Enterprise-Dedicated-Shard-Gamma',
         databaseUrl:
+          this.configService?.get<string>('SHARD_GAMMA_URL') ||
           process.env.SHARD_GAMMA_URL ||
           'postgresql://postgres:postgres@localhost:5435/codepulse_shard_gamma',
         weight: 150,
@@ -375,7 +385,7 @@ export class TenantShardingService implements OnModuleInit, OnModuleDestroy {
     const validResults: TMap[] = [];
     for (const res of settledResults) {
       if (res !== null) {
-        validResults.push(res as unknown as TMap);
+        validResults.push(res);
       }
     }
 

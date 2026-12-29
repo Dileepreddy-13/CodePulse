@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadGatewayException, Injectable, InternalServerErrorException, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -87,20 +88,13 @@ export class AcmeCertService {
   private readonly logger = new Logger(AcmeCertService.name);
 
   // Configuration options
-  private domain = process.env.ACME_DOMAIN || 'codepulse.dev';
-  private contactEmail =
-    process.env.ACME_CONTACT_EMAIL || 'admin@codepulse.dev';
-  private challengeType: AcmeChallengeType =
-    (process.env.ACME_CHALLENGE_TYPE as AcmeChallengeType) || 'http-01';
-  private directoryUrl =
-    process.env.ACME_DIRECTORY_URL ||
-    'https://acme-v02.api.letsencrypt.org/directory';
-  private certStorageDir =
-    process.env.SSL_CERT_DIR || path.resolve(process.cwd(), 'certs');
-  private discordWebhookUrl =
-    process.env.DISCORD_SECURITY_WEBHOOK_URL ||
-    process.env.DISCORD_BATTLE_WEBHOOK_URL;
-  private autoRenewalEnabled = process.env.ACME_AUTO_RENEWAL !== 'false';
+  private domain: string;
+  private contactEmail: string;
+  private challengeType: AcmeChallengeType;
+  private directoryUrl: string;
+  private certStorageDir: string;
+  private discordWebhookUrl: string | undefined;
+  private autoRenewalEnabled: boolean;
 
   // State
   private lastRenewalAttemptAt: string | null = null;
@@ -109,7 +103,39 @@ export class AcmeCertService {
   private activeChallenges = new Map<string, AcmeChallengeRecord>();
   private customAcmeClient: IAcmeProtocolClient | null = null;
 
-  constructor(private readonly tlsReloader: TlsReloaderService) {
+  constructor(
+    private readonly tlsReloader: TlsReloaderService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
+    this.domain =
+      this.configService?.get<string>('ACME_DOMAIN') ||
+      process.env.ACME_DOMAIN ||
+      'codepulse.dev';
+    this.contactEmail =
+      this.configService?.get<string>('ACME_CONTACT_EMAIL') ||
+      process.env.ACME_CONTACT_EMAIL ||
+      'admin@codepulse.dev';
+    this.challengeType =
+      (this.configService?.get<string>('ACME_CHALLENGE_TYPE') as AcmeChallengeType) ||
+      (process.env.ACME_CHALLENGE_TYPE as AcmeChallengeType) ||
+      'http-01';
+    this.directoryUrl =
+      this.configService?.get<string>('ACME_DIRECTORY_URL') ||
+      process.env.ACME_DIRECTORY_URL ||
+      'https://acme-v02.api.letsencrypt.org/directory';
+    this.certStorageDir =
+      this.configService?.get<string>('SSL_CERT_DIR') ||
+      process.env.SSL_CERT_DIR ||
+      path.resolve(process.cwd(), 'certs');
+    this.discordWebhookUrl =
+      this.configService?.get<string>('DISCORD_SECURITY_WEBHOOK_URL') ||
+      this.configService?.get<string>('DISCORD_BATTLE_WEBHOOK_URL') ||
+      process.env.DISCORD_SECURITY_WEBHOOK_URL ||
+      process.env.DISCORD_BATTLE_WEBHOOK_URL;
+    const autoRenewalRaw =
+      this.configService?.get<string>('ACME_AUTO_RENEWAL') ??
+      process.env.ACME_AUTO_RENEWAL;
+    this.autoRenewalEnabled = autoRenewalRaw !== 'false';
     this.ensureStorageDir();
   }
 
@@ -287,7 +313,7 @@ export class AcmeCertService {
       // Hot-reload into active HTTPS listeners with zero downtime
       const reloadResult = this.tlsReloader.reload(order.certPem, order.keyPem);
       if (!reloadResult.success) {
-        throw new Error(`TLS hot-reload failed: ${reloadResult.error}`);
+        throw new InternalServerErrorException(`TLS hot-reload failed: ${reloadResult.error}`);
       }
 
       this.lastRenewalSuccessAt = new Date().toISOString();
@@ -335,7 +361,7 @@ export class AcmeCertService {
     // 2. Order creation
     const { orderUrl, authorizations } = await client.createOrder(this.domain);
     if (!authorizations.length) {
-      throw new Error('ACME order returned no authorization URLs');
+      throw new BadGatewayException('ACME order returned no authorization URLs');
     }
 
     // 3. Challenge resolution for each auth URL
@@ -344,7 +370,7 @@ export class AcmeCertService {
 
       if (this.challengeType === 'http-01') {
         if (!auth.http01) {
-          throw new Error('ACME server did not offer HTTP-01 challenge');
+          throw new BadGatewayException('ACME server did not offer HTTP-01 challenge');
         }
 
         // Store HTTP challenge token for /.well-known/acme-challenge/:token
@@ -356,14 +382,14 @@ export class AcmeCertService {
 
         const result = await client.triggerChallengeValidation(auth.http01.url);
         if (result.status !== 'valid') {
-          throw new Error(
+          throw new BadGatewayException(
             `HTTP-01 challenge validation failed for ${this.domain} with status: ${result.status}`,
           );
         }
       } else {
         // DNS-01 challenge
         if (!auth.dns01) {
-          throw new Error('ACME server did not offer DNS-01 challenge');
+          throw new BadGatewayException('ACME server did not offer DNS-01 challenge');
         }
 
         const dnsRecordName = `_acme-challenge.${this.domain}`;
@@ -390,7 +416,7 @@ export class AcmeCertService {
             dnsRecordValue,
             `DNS-01 verification failed with status: ${result.status}`,
           );
-          throw new Error(
+          throw new BadGatewayException(
             `DNS-01 challenge validation failed for ${this.domain} (TXT record: ${dnsRecordName})`,
           );
         }

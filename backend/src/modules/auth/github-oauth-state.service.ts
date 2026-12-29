@@ -1,5 +1,6 @@
 import {
   Injectable,
+  InternalServerErrorException,
   Optional,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -13,6 +14,7 @@ import {
 } from 'node:crypto';
 import { parseCookieHeader } from '../../common/security/csrf.util';
 import { RedisService } from '../../common/redis/redis.service';
+import { RedisKeys } from '../../common/redis/redis-keys';
 
 export const GITHUB_OAUTH_STATE_COOKIE = 'github_oauth_state';
 export const GITHUB_OAUTH_STATE_HOST_COOKIE = '__Host-github_oauth_state';
@@ -53,7 +55,7 @@ export class GithubOAuthStateService {
       return configured.trim();
     }
     if (this.getConfig('NODE_ENV') === 'production') {
-      throw new Error(
+      throw new InternalServerErrorException(
         'GITHUB_OAUTH_STATE_SECRET or JWT_SECRET must be configured in production.',
       );
     }
@@ -190,7 +192,7 @@ export class GithubOAuthStateService {
     if (this.redisService) {
       const ttlSeconds = Math.max(1, Math.ceil(ttlMs / 1000));
       await this.redisService.set(
-        `oauth:gh:state:${stateHash}`,
+        RedisKeys.oauthGithubState(stateHash),
         String(expiresAt),
         ttlSeconds,
       );
@@ -258,7 +260,7 @@ export class GithubOAuthStateService {
     }
 
     if (this.redisService) {
-      const redisKey = `oauth:gh:state:${providedHash}`;
+      const redisKey = RedisKeys.oauthGithubState(providedHash);
       const rawExp = await this.redisService.get(redisKey);
       const deleted = await this.redisService.del(redisKey);
       this.pendingStates.delete(providedHash);

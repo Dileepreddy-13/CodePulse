@@ -69,9 +69,7 @@ export class MetricsService {
       help: 'Current active battles in the database',
       registers: [this.registry],
       collect: async () => {
-        const battleDelegate = (
-          this.prisma as unknown as { battle?: BattleCountDelegate } | undefined
-        )?.battle;
+        const battleDelegate = this.prisma?.battle;
         if (!battleDelegate) {
           this.activeBattles.set(0);
           return;

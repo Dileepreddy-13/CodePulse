@@ -228,7 +228,7 @@ export class FuzzingEvaluatorService {
     actualOutput: any;
     steps: number;
   } {
-    let currentInput = JSON.parse(JSON.stringify(failingInput));
+    let currentInput = structuredClone(failingInput);
     let steps = 0;
 
     const testFailure = (inp: any[]): { isFailing: boolean; expected: any; actual: any } => {

@@ -24,6 +24,7 @@ import {
   X,
   UserPlus,
   UserCheck,
+  TrendingUp,
 } from "lucide-react";
 import { LeaderboardRowSkeleton, LeaderboardTableSkeleton } from "@/components/leaderboard/leaderboard-skeleton";
 import { LeaderboardPodium, type PodiumUser } from "@/components/leaderboard/leaderboard-podium";
@@ -38,7 +39,7 @@ const GithubIcon = ({ className }: { className?: string }) => (
 );
 import { cn } from "@/lib/utils";
 
-type LeaderboardCategory = "global" | "india" | "friends";
+type LeaderboardCategory = "global" | "india" | "friends" | "trending";
 
 interface LeaderboardUser extends PodiumUser {
   publicRepos?: number;
@@ -48,6 +49,11 @@ interface LeaderboardUser extends PodiumUser {
   totalStars?: number;
   totalForks?: number;
   primaryLanguage?: string;
+  weeklyXpGain?: number;
+  rankChange?: number;
+  previousRank?: number;
+  currentXp?: number;
+  activityCount?: number;
 }
 
 function FollowButton({
@@ -157,6 +163,11 @@ const CATEGORY_META: Record<
     description: "Compete with your GitHub network and see who ranks at the top.",
     icon: Users,
   },
+  trending: {
+    title: "Weekly Trending Gainers",
+    description: "Active developers gaining the most weekly XP and climbing the rankings.",
+    icon: TrendingUp,
+  },
 };
 
 export default function LeaderboardPage() {
@@ -166,6 +177,30 @@ export default function LeaderboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedUser, setSelectedUser] = useState<LeaderboardUser | null>(null);
+  const modalCloseRef = useRef<HTMLButtonElement | null>(null);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!selectedUser) {
+      lastFocusedRef.current?.focus();
+      lastFocusedRef.current = null;
+      return;
+    }
+
+    lastFocusedRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    modalCloseRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setSelectedUser(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedUser]);
   
   // Infinite Scroll Hook
   const { ref, inView } = useInView();
@@ -269,6 +304,13 @@ export default function LeaderboardPage() {
                 <Users className="w-4 h-4" />
                 <span>Friends</span>
               </TabsTrigger>
+              <TabsTrigger
+                value="trending"
+                className="rounded-xl px-4 py-2 text-xs font-semibold gap-2 data-active:bg-primary data-active:text-white transition-all cursor-pointer"
+              >
+                <TrendingUp className="w-4 h-4" />
+                <span>Trending</span>
+              </TabsTrigger>
             </TabsList>
           </Tabs>
         </div>
@@ -356,22 +398,66 @@ export default function LeaderboardPage() {
 
                     {/* Stats Grid */}
                     <div className="grid grid-cols-4 gap-4 flex-1 mt-4 sm:mt-0 items-center justify-items-center sm:justify-items-end text-sm">
-                      <div className="flex flex-col items-center sm:items-end">
-                        <span className="text-muted-foreground text-xs flex items-center gap-1"><BookOpen className="w-3 h-3"/> Repos</span>
-                        <span className="font-medium font-mono">{user.publicRepos?.toLocaleString() || 0}</span>
-                      </div>
-                      <div className="flex flex-col items-center sm:items-end">
-                        <span className="text-muted-foreground text-xs flex items-center gap-1"><Users className="w-3 h-3"/> Followers</span>
-                        <span className="font-medium font-mono">{user.followers?.toLocaleString() || 0}</span>
-                      </div>
-                      <div className="flex flex-col items-center sm:items-end">
-                        <span className="text-muted-foreground text-xs flex items-center gap-1 text-yellow-500/80"><Star className="w-3 h-3"/> Stars</span>
-                        <span className="font-medium font-mono text-yellow-500/90">{user.totalStars?.toLocaleString() || 0}</span>
-                      </div>
-                      <div className="flex flex-col items-center sm:items-end">
-                        <span className="text-muted-foreground text-xs flex items-center gap-1 text-primary/80">Language</span>
-                        <span className="font-medium truncate max-w-[80px]">{user.primaryLanguage || 'Unknown'}</span>
-                      </div>
+                      {activeTab === "trending" ? (
+                        <>
+                          <div className="flex flex-col items-center sm:items-end">
+                            <span className="text-muted-foreground text-xs">Weekly XP</span>
+                            <span
+                              data-testid="trending-xp-gain"
+                              className="font-semibold font-mono text-emerald-400"
+                            >
+                              +{(user.weeklyXpGain ?? 0).toLocaleString()} XP
+                            </span>
+                          </div>
+                          <div className="flex flex-col items-center sm:items-end">
+                            <span className="text-muted-foreground text-xs">Rank Change</span>
+                            <span
+                              data-testid="trending-rank-change"
+                              className={cn(
+                                "font-semibold font-mono",
+                                (user.rankChange ?? 0) > 0
+                                  ? "text-emerald-400"
+                                  : (user.rankChange ?? 0) < 0
+                                    ? "text-rose-400"
+                                    : "text-muted-foreground",
+                              )}
+                            >
+                              {(user.rankChange ?? 0) > 0
+                                ? `▲ +${user.rankChange}`
+                                : (user.rankChange ?? 0) < 0
+                                  ? `▼ ${user.rankChange}`
+                                  : "— 0"}
+                            </span>
+                          </div>
+                          <div className="flex flex-col items-center sm:items-end">
+                            <span className="text-muted-foreground text-xs flex items-center gap-1 text-yellow-500/80"><Star className="w-3 h-3"/> Stars</span>
+                            <span className="font-medium font-mono text-yellow-500/90">{user.totalStars?.toLocaleString() || 0}</span>
+                          </div>
+                          <div className="flex flex-col items-center sm:items-end">
+                            <span className="text-muted-foreground text-xs flex items-center gap-1 text-primary/80">Language</span>
+                            <span className="font-medium truncate max-w-[80px]">{user.primaryLanguage || 'Unknown'}</span>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex flex-col items-center sm:items-end">
+                            <span className="text-muted-foreground text-xs flex items-center gap-1"><BookOpen className="w-3 h-3"/> Repos</span>
+                            <span className="font-medium font-mono">{user.publicRepos?.toLocaleString() || 0}</span>
+                          </div>
+                          <div className="flex flex-col items-center sm:items-end">
+                            <span className="text-muted-foreground text-xs flex items-center gap-1"><Users className="w-3 h-3"/> Followers</span>
+                            <span className="font-medium font-mono">{user.followers?.toLocaleString() || 0}</span>
+                          </div>
+                          <div className="flex flex-col items-center sm:items-end">
+                            <span className="text-muted-foreground text-xs flex items-center gap-1 text-yellow-500/80"><Star className="w-3 h-3"/> Stars</span>
+                            <span className="font-medium font-mono text-yellow-500/90">{user.totalStars?.toLocaleString() || 0}</span>
+                          </div>
+                          <div className="flex flex-col items-center sm:items-end">
+                            <span className="text-muted-foreground text-xs flex items-center gap-1 text-primary/80">Language</span>
+                            <span className="font-medium truncate max-w-[80px]">{user.primaryLanguage || 'Unknown'}</span>
+                          </div>
+                        </>
+                      )}
                     </div>
                   </motion.div>
                 );
@@ -399,8 +485,14 @@ export default function LeaderboardPage() {
 
       {/* Profile Modal with Quick Action Triggers */}
       {selectedUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setSelectedUser(null)}>
-          <motion.div 
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          onClick={() => setSelectedUser(null)}
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="leaderboard-profile-modal-title"
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -409,6 +501,7 @@ export default function LeaderboardPage() {
           >
             {/* Modal Close Button */}
             <button
+              ref={modalCloseRef}
               type="button"
               onClick={() => setSelectedUser(null)}
               className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-black/40 hover:bg-black/70 border border-white/10 flex items-center justify-center text-white/70 hover:text-white transition-colors cursor-pointer"
@@ -432,7 +525,7 @@ export default function LeaderboardPage() {
             <div className="pt-16 p-6">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h2 className="text-2xl font-bold">{selectedUser.name || selectedUser.username}</h2>
+                  <h2 id="leaderboard-profile-modal-title" className="text-2xl font-bold">{selectedUser.name || selectedUser.username}</h2>
                   <div className="flex items-center gap-2 mt-1">
                     <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
                       <GithubIcon className="w-4 h-4" /> @{selectedUser.username}
@@ -552,7 +645,7 @@ export default function LeaderboardPage() {
                 <a 
                   href={`https://github.com/${selectedUser.username}`}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   aria-label={`View GitHub profile for ${selectedUser.username} in a new tab`}
                   className="px-4 py-2 bg-white/10 text-white hover:bg-white/15 font-medium rounded-lg transition-colors text-xs flex items-center gap-2 focus:outline-none focus:ring-2 focus:ring-white/50"
                 >

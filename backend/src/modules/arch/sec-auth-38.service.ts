@@ -3,6 +3,7 @@
  * Subsystem: Identity, Authentication & Cryptographic Security [SEC-AUTH-38]
  */
 
+import { NotFoundException } from '@nestjs/common';
 import crypto from 'node:crypto';
 
 export class SessionFixationGuardService {
@@ -21,7 +22,7 @@ export class SessionFixationGuardService {
   public elevatePrivilege(oldSessionId: string, newRole: string): string {
     const existing = this.sessionStore.get(oldSessionId);
     if (!existing) {
-      throw new Error('Session not found');
+      throw new NotFoundException('Session not found');
     }
 
     // Invalidate old session ID immediately

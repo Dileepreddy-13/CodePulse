@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 /**
  * Architecture Service 62: Resilient Network Socket Reconnect Coordinator
  * Subsystem: Exponential Jitter Backoff
@@ -21,7 +23,7 @@ export class SocketReconnectCoordinatorService {
     }
 
     const exp = Math.min(this.maxDelayMs, this.baseDelayMs * Math.pow(2, this.attempts));
-    const jitter = exp * (0.8 + Math.random() * 0.4); // 80% to 120% jitter
+    const jitter = exp * (0.8 + (randomInt(0, 1_000_000) / 1_000_000) * 0.4); // 80% to 120% jitter
     this.attempts++;
 
     return {

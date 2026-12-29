@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Header,
   HttpCode,
@@ -215,11 +216,10 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthResponseDto> {
+    await this.verifyGithubOAuthState(req, res, loginDto.state);
     const result = await this.authService.authenticateWithGitHub(loginDto.code);
     setAuthCookies(req, res, result);
     return sanitizeAuthResponse(result);
-    await this.verifyGithubOAuthState(req, res, loginDto.state);
-    return this.authService.authenticateWithGitHub(loginDto.code);
   }
 
   @Post('register')
@@ -381,7 +381,7 @@ export class AuthController {
   })
   getSamlMetadata(@Query('tenant') tenant?: string): string {
     if (!this.samlSsoService) {
-      throw new Error('SamlSsoService is not initialized');
+      throw new ServiceUnavailableException('SamlSsoService is not initialized');
     }
     return this.samlSsoService.generateSpMetadataXml(tenant);
   }
@@ -393,7 +393,7 @@ export class AuthController {
   })
   async configureSamlTenant(@Body() body: SamlTenantIdpConfig) {
     if (!this.samlSsoService) {
-      throw new Error('SamlSsoService is not initialized');
+      throw new ServiceUnavailableException('SamlSsoService is not initialized');
     }
     return this.samlSsoService.configureTenantIdp(body);
   }
@@ -407,7 +407,7 @@ export class AuthController {
     @Query('relayState') relayState?: string,
   ) {
     if (!this.samlSsoService) {
-      throw new Error('SamlSsoService is not initialized');
+      throw new ServiceUnavailableException('SamlSsoService is not initialized');
     }
     return this.samlSsoService.buildAuthnRequestRedirectUrl(tenant, relayState);
   }
@@ -423,7 +423,7 @@ export class AuthController {
     @Body() body: { SAMLResponse: string; tenant?: string },
   ) {
     if (!this.samlSsoService) {
-      throw new Error('SamlSsoService is not initialized');
+      throw new ServiceUnavailableException('SamlSsoService is not initialized');
     }
     const tenant = body.tenant || queryTenant || 'default';
     return this.samlSsoService.handleAcsCallback(tenant, body.SAMLResponse);
@@ -439,7 +439,26 @@ export class AuthController {
     return engine.evaluate(input);
   }
 
+  private resolveAuthenticatedTwoFactorUserId(
+    req: Request,
+    requestedUserId?: string,
+  ): string {
+    const reqUser = (req as { user?: { id?: string; sub?: string } }).user;
+    const authUserId = reqUser?.id || reqUser?.sub;
+    if (!authUserId) {
+      throw new UnauthorizedException('Authenticated user context is required');
+    }
+    if (requestedUserId && requestedUserId !== authUserId) {
+      throw new ForbiddenException(
+        'Cannot manage two-factor authentication for another user',
+      );
+    }
+    return authUserId;
+  }
+
   @Post('2fa/generate')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
@@ -449,20 +468,20 @@ export class AuthController {
     @Body() body: TwoFactorGenerateDto,
     @Req() req: Request,
   ) {
-    const userId =
-      body.userId || (req as any).user?.id || (req as any).user?.sub;
+    const userId = this.resolveAuthenticatedTwoFactorUserId(req, body.userId);
     return this.authService.generateTwoFactorSecret(userId);
   }
 
   @Post('2fa/enable')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
       'Verify 6-digit TOTP code and activate 2FA with 10 single-use emergency backup recovery codes',
   })
   async enableTwoFactor(@Body() body: TwoFactorEnableDto, @Req() req: Request) {
-    const userId =
-      body.userId || (req as any).user?.id || (req as any).user?.sub;
+    const userId = this.resolveAuthenticatedTwoFactorUserId(req, body.userId);
     return this.authService.enableTwoFactor(userId, body.code);
   }
 
@@ -483,6 +502,8 @@ export class AuthController {
   }
 
   @Post('2fa/disable')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Disable two-factor authentication on user account',
@@ -491,8 +512,7 @@ export class AuthController {
     @Body() body: TwoFactorDisableDto,
     @Req() req: Request,
   ) {
-    const userId =
-      body.userId || (req as any).user?.id || (req as any).user?.sub;
+    const userId = this.resolveAuthenticatedTwoFactorUserId(req, body.userId);
     return this.authService.disableTwoFactor(userId, body.code);
   }
 
@@ -508,13 +528,19 @@ export class AuthController {
       'Cryptographically signed CSRF token bootstrapped and set in cookie',
   })
   getCsrfToken(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const nodeEnv =
+      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
     const isSecure =
       req.secure ||
       req.headers?.['x-forwarded-proto'] === 'https' ||
-      process.env.NODE_ENV === 'production';
+      nodeEnv === 'production';
 
     const secret =
-      process.env.CSRF_SECRET || process.env.JWT_SECRET || DEFAULT_CSRF_SECRET;
+      this.configService?.get<string>('CSRF_SECRET') ||
+      this.configService?.get<string>('JWT_SECRET') ||
+      process.env.CSRF_SECRET ||
+      process.env.JWT_SECRET ||
+      DEFAULT_CSRF_SECRET;
 
     let token = extractCsrfCookie(req);
     if (!token || !verifyCsrfTokenSignature(token, secret)) {

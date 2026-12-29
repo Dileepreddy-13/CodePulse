@@ -1,8 +1,9 @@
-import { Injectable, Logger, Optional, Inject } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, Optional, Inject } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { RedisKeys } from '../../common/redis/redis-keys';
 
 export const READONLY_ALLOWED_VIEWS = new Set([
   'mv_leaderboard_global',
@@ -165,7 +166,7 @@ export class MaterializedViewRefreshService {
     viewName: AllowedLeaderboardView = 'mv_leaderboard_global',
   ): Promise<RefreshResult> {
     if (!READONLY_ALLOWED_VIEWS.has(viewName)) {
-      throw new Error(`Disallowed materialized view: ${String(viewName)}`);
+      throw new BadRequestException(`Disallowed materialized view: ${String(viewName)}`);
     }
     if (this.isRefreshing) {
       return {
@@ -228,8 +229,8 @@ export class MaterializedViewRefreshService {
       if (this.cacheManager) {
         try {
           await Promise.all([
-            this.cacheManager.del('leaderboard:global:first:20'),
-            this.cacheManager.del('leaderboard:india:first:20'),
+            this.cacheManager.del(RedisKeys.leaderboardGlobal(undefined, 20)),
+            this.cacheManager.del(RedisKeys.leaderboardIndia(undefined, 20)),
           ]);
         } catch {
           // ignore cache deletion failure

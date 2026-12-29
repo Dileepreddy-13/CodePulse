@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import { RouteQueryResult } from '../../types/database';
 
 @Injectable()
@@ -31,7 +32,7 @@ export class ReadWriteRouterService {
       return { target: 'primary', node: this.primaryNode };
     }
 
-    const chosen = healthy[Math.floor(Math.random() * healthy.length)];
+    const chosen = healthy[randomInt(0, healthy.length)];
     return { target: 'replica', node: chosen };
   }
 }

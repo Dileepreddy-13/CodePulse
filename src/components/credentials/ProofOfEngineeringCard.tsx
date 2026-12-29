@@ -33,11 +33,18 @@ export default function ProofOfEngineeringCard({
     const { data: digest, isLoading } = useQuery<ProofOfEngineeringDigest>({
         queryKey: ['poea-digest', developerId],
         queryFn: async () => {
-            const res = await fetch(
-                `/api/federated/proof?developerId=${encodeURIComponent(developerId)}&handle=${encodeURIComponent(developerHandle)}`
-            );
-            if (!res.ok) throw new Error(`PoEA API failed (${res.status})`);
-            return res.json();
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 10_000);
+            try {
+                const res = await fetch(
+                    `/api/federated/proof?developerId=${encodeURIComponent(developerId)}&handle=${encodeURIComponent(developerHandle)}`,
+                    { signal: controller.signal }
+                );
+                if (!res.ok) throw new Error(`PoEA API failed (${res.status})`);
+                return res.json();
+            } finally {
+                clearTimeout(timer);
+            }
         },
     });
 
@@ -46,19 +53,26 @@ export default function ProofOfEngineeringCard({
             platform: FederatedPlatform;
             eventType: 'commit_push' | 'pr_review' | 'pr_merged';
         }) => {
-            const res = await fetch('/api/federated/proof', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    action: 'simulate_signed_event',
-                    developerId,
-                    developerHandle,
-                    platform: params.platform,
-                    eventType: params.eventType,
-                }),
-            });
-            if (!res.ok) throw new Error(`Ingestion failed (${res.status})`);
-            return res.json() as Promise<{ digest: ProofOfEngineeringDigest }>;
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 10_000);
+            try {
+                const res = await fetch('/api/federated/proof', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'simulate_signed_event',
+                        developerId,
+                        developerHandle,
+                        platform: params.platform,
+                        eventType: params.eventType,
+                    }),
+                    signal: controller.signal,
+                });
+                if (!res.ok) throw new Error(`Ingestion failed (${res.status})`);
+                return res.json() as Promise<{ digest: ProofOfEngineeringDigest }>;
+            } finally {
+                clearTimeout(timer);
+            }
         },
         onSuccess: (data) => {
             queryClient.setQueryData(['poea-digest', developerId], data.digest);
@@ -68,21 +82,28 @@ export default function ProofOfEngineeringCard({
 
     const verifyMutation = useMutation({
         mutationFn: async (currentDigest: ProofOfEngineeringDigest) => {
-            const res = await fetch('/api/federated/proof', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    action: 'verify_digest',
-                    digest: currentDigest,
-                }),
-            });
-            if (!res.ok) throw new Error(`Verification failed (${res.status})`);
-            return res.json() as Promise<{
-                verified: boolean;
-                validSignature: boolean;
-                validLedgerBlock: boolean;
-                validMerkleInclusion: boolean;
-            }>;
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 10_000);
+            try {
+                const res = await fetch('/api/federated/proof', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'verify_digest',
+                        digest: currentDigest,
+                    }),
+                    signal: controller.signal,
+                });
+                if (!res.ok) throw new Error(`Verification failed (${res.status})`);
+                return res.json() as Promise<{
+                    verified: boolean;
+                    validSignature: boolean;
+                    validLedgerBlock: boolean;
+                    validMerkleInclusion: boolean;
+                }>;
+            } finally {
+                clearTimeout(timer);
+            }
         },
         onSuccess: (res) => {
             setVerificationBadge(
