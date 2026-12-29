@@ -24,7 +24,7 @@ describe('ClientHsmStorageManager (HSM Storage Client #550)', () => {
       globalThis.fetch = vi.fn().mockResolvedValue({
         ok: true,
         json: async () => mockPayload,
-      } as any);
+      } as unknown as Response);
 
       const result = await client.getCommitDiff('repo-abc', 'sha-12345');
 
@@ -46,7 +46,7 @@ describe('ClientHsmStorageManager (HSM Storage Client #550)', () => {
       globalThis.fetch = vi.fn().mockResolvedValue({
         ok: true,
         json: async () => mockReplay,
-      } as any);
+      } as unknown as Response);
 
       const replay = await client.getMatchReplay('battle-xyz');
 
@@ -59,7 +59,7 @@ describe('ClientHsmStorageManager (HSM Storage Client #550)', () => {
       globalThis.fetch = vi.fn().mockResolvedValue({
         ok: false,
         status: 404,
-      } as any);
+      } as unknown as Response);
 
       await expect(client.getCommitDiff('repo-missing', 'sha-none')).rejects.toThrow(
         'Failed to retrieve commit archive sha-none (status: 404)',
@@ -80,7 +80,7 @@ describe('ClientHsmStorageManager (HSM Storage Client #550)', () => {
       globalThis.fetch = vi.fn().mockResolvedValue({
         ok: true,
         json: async () => mockRestoreProgress,
-      } as any);
+      } as unknown as Response);
 
       const progress = await client.initiateGlacierRestore('archive-cold-1', 'Expedited');
 
@@ -104,7 +104,7 @@ describe('ClientHsmStorageManager (HSM Storage Client #550)', () => {
       globalThis.fetch = vi.fn().mockResolvedValue({
         ok: true,
         json: async () => mockStatus,
-      } as any);
+      } as unknown as Response);
 
       const status = await client.getRestoreStatus('archive-cold-1');
 
@@ -133,7 +133,7 @@ describe('ClientHsmStorageManager (HSM Storage Client #550)', () => {
       globalThis.fetch = vi.fn().mockResolvedValue({
         ok: true,
         json: async () => mockMigrationResult,
-      } as any);
+      } as unknown as Response);
 
       const result = await client.triggerLifecycleMigration();
 
@@ -162,7 +162,7 @@ describe('ClientHsmStorageManager (HSM Storage Client #550)', () => {
       globalThis.fetch = vi.fn().mockResolvedValue({
         ok: true,
         json: async () => mockAudit,
-      } as any);
+      } as unknown as Response);
 
       const audit = await client.getStorageTierAudit();
 
@@ -192,6 +192,34 @@ describe('ClientHsmStorageManager (HSM Storage Client #550)', () => {
       expect(client.isRestorationRequired('COLD')).toBe(true);
       expect(client.isRestorationRequired('WARM')).toBe(false);
       expect(client.isRestorationRequired('HOT')).toBe(false);
+    });
+  });
+
+  describe('Atomic HSM Slot Failover & Health Probing', () => {
+    it('atomically fails over to a healthy standby slot using opaque key handles', async () => {
+      client.registerSlot('slot-a', 'handle-primary-v1', 'PRIMARY');
+      client.registerSlot('slot-b', 'handle-standby-v2', 'STANDBY');
+
+      globalThis.fetch = vi.fn().mockResolvedValue({ ok: true } as unknown as Response);
+
+      const result = await client.failoverSlot();
+
+      expect(result.previousSlotId).toBe('slot-a');
+      expect(result.activeSlotId).toBe('slot-b');
+      expect(result.activeKeyHandle).toBe('handle-standby-v2');
+      expect(client.getActiveSlotId()).toBe('slot-b');
+    });
+
+    it('fails closed when no healthy standby slot is available', async () => {
+      client.registerSlot('slot-a', 'handle-primary-v1', 'PRIMARY');
+      client.registerSlot('slot-b', 'handle-standby-v2', 'STANDBY');
+
+      globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 503 } as unknown as Response);
+
+      await expect(client.failoverSlot()).rejects.toThrow(
+        'No healthy standby HSM slot available for failover',
+      );
+      expect(client.getActiveSlotId()).toBe('slot-a');
     });
   });
 });

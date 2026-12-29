@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import { AbVariant, AbTestEvaluation } from '../../types/ai';
 
 export class PromptAbTestingRouter {
@@ -8,7 +9,7 @@ export class PromptAbTestingRouter {
   }
 
   routeRequest(userId: string): AbVariant {
-    if (this.variants.length === 0) throw new Error('No variants configured');
+    if (this.variants.length === 0) throw new ServiceUnavailableException('No variants configured');
     const hash = userId.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
     const index = hash % this.variants.length;
     return this.variants[index];

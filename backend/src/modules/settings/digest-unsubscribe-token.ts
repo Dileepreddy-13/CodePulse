@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, InternalServerErrorException } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 export const DIGEST_UNSUBSCRIBE_TYPE = 'weekly_digest';
@@ -33,8 +33,10 @@ export function resolveDigestUnsubscribeSecret(
     return configured.trim();
   }
 
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error(
+  const nodeEnv =
+    configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+  if (nodeEnv === 'production') {
+    throw new InternalServerErrorException(
       'DIGEST_UNSUBSCRIBE_SECRET or JWT_SECRET must be configured in production.',
     );
   }
@@ -54,7 +56,7 @@ export function signDigestUnsubscribeToken(
     throw new BadRequestException('Invalid userId for unsubscribe token');
   }
   if (!secret || typeof secret !== 'string' || !secret.trim()) {
-    throw new Error('Signing secret is required for unsubscribe token');
+    throw new BadRequestException('Signing secret is required for unsubscribe token');
   }
 
   const now =
@@ -90,7 +92,7 @@ export function verifyDigestUnsubscribeToken(
     throw new BadRequestException('Unsubscribe token is required');
   }
   if (!secret || typeof secret !== 'string' || !secret.trim()) {
-    throw new Error('Verification secret is required for unsubscribe token');
+    throw new BadRequestException('Verification secret is required for unsubscribe token');
   }
 
   const parts = token.trim().split('.');

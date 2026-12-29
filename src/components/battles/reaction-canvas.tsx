@@ -87,7 +87,9 @@ export const ReactionCanvas: React.FC<ReactionCanvasProps> = ({
     if (typeof window === "undefined" || isAudioMuted) return null;
     try {
       const AudioContextClass =
-        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        window.AudioContext ||
+        (window as Window & { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
       if (!AudioContextClass) return null;
       if (!audioCtxRef.current) {
         audioCtxRef.current = new AudioContextClass();

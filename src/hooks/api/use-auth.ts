@@ -58,10 +58,15 @@ function subscribeToAuthToken(onChange: () => void) {
 }
 
 function getAuthTokenSnapshot() {
-  return (
-    localStorage.getItem(AUTH_SESSION_FLAG_KEY) === "1" ||
-    Boolean(localStorage.getItem(LEGACY_TOKEN_KEY))
-  );
+  if (typeof window === "undefined") return false;
+  try {
+    return (
+      localStorage.getItem(AUTH_SESSION_FLAG_KEY) === "1" ||
+      Boolean(localStorage.getItem(LEGACY_TOKEN_KEY))
+    );
+  } catch {
+    return false;
+  }
 }
 
 function getServerAuthTokenSnapshot() {
@@ -77,7 +82,12 @@ export function useHasAuthToken() {
 }
 
 export function markAuthSession() {
-  localStorage.setItem(AUTH_SESSION_FLAG_KEY, "1");
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(AUTH_SESSION_FLAG_KEY, "1");
+  } catch {
+    // Ignore storage access failures in private browsing
+  }
   localStorage.removeItem(LEGACY_TOKEN_KEY);
   window.dispatchEvent(new Event(AUTH_SESSION_EVENT));
 }

@@ -289,8 +289,11 @@ export class MultiAgentReviewerService {
 
     this.audits.push(result);
 
-    if (this.prisma && (this.prisma as any).aiReviewAudit?.create) {
-      await (this.prisma as any).aiReviewAudit.create({
+    const prismaClient = this.prisma as unknown as {
+      aiReviewAudit?: { create: (args: { data: Record<string, unknown> }) => Promise<unknown> };
+    };
+    if (this.prisma && prismaClient.aiReviewAudit?.create) {
+      await prismaClient.aiReviewAudit.create({
         data: {
           prNumber: input.prNumber,
           authorLogin: input.authorLogin,

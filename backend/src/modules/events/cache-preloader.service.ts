@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import { RedisService } from '../../common/redis/redis.service';
 
 export interface PreloadEntry<T = any> {
@@ -40,7 +41,8 @@ export class CachePreloaderService {
     data: T,
     baseTtlSeconds = 3600
   ): Promise<void> {
-    const jitter = Math.floor(Math.random() * (baseTtlSeconds * 0.15));
+    const maxJitter = Math.floor(baseTtlSeconds * 0.15);
+    const jitter = maxJitter > 0 ? randomInt(0, maxJitter) : 0;
     const effectiveTtl = baseTtlSeconds + jitter;
     const now = Date.now();
 
@@ -70,15 +72,21 @@ export class CachePreloaderService {
   /**
    * Reads a pre-warmed entity from cache (Redis or local store).
    */
-  public async get<T>(cacheKey: string): Promise<T | null> {
+  public async get<T>(
+    cacheKey: string,
+    guard?: (val: unknown) => val is T,
+  ): Promise<T | null> {
     const now = Date.now();
 
     if (this.redisService) {
       try {
         const redisVal = await this.redisService.get(cacheKey);
         if (redisVal) {
-          this.cacheHits++;
-          return JSON.parse(redisVal) as T;
+          const parsed: unknown = JSON.parse(redisVal);
+          if (parsed !== null && parsed !== undefined && (!guard || guard(parsed))) {
+            this.cacheHits++;
+            return parsed as T;
+          }
         }
       } catch {
         // Fallback to local store

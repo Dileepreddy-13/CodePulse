@@ -1,3 +1,6 @@
+import { Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { randomBytes } from 'node:crypto';
 import {
   trace,
   context,
@@ -81,12 +84,8 @@ export function formatW3CTraceparent(traceId: string, spanId: string, sampled = 
  * Generates random hexadecimal IDs conforming to W3C specifications
  */
 export function generateRandomHex(length: number): string {
-  const hexChars = '0123456789abcdef';
-  let result = '';
-  for (let i = 0; i < length; i++) {
-    result += hexChars[Math.floor(Math.random() * 16)];
-  }
-  return result;
+  if (length <= 0) return '';
+  return randomBytes(Math.ceil(length / 2)).toString('hex').slice(0, length);
 }
 
 /**
@@ -97,13 +96,32 @@ export class BackendTracer {
   private readonly tracer: Tracer;
   private readonly config: TelemetryExporterConfig;
 
-  constructor(customConfig?: Partial<TelemetryExporterConfig>) {
+  constructor(
+    customConfig?: Partial<TelemetryExporterConfig>,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
     this.config = {
-      serviceName: process.env.OTEL_SERVICE_NAME || 'codepulse-backend',
-      serviceVersion: process.env.OTEL_SERVICE_VERSION || '1.0.0',
-      otlpEndpoint: process.env.OTEL_EXPORTER_OTLP_ENDPOINT || 'http://localhost:4318/v1/traces',
-      exportFormat: (process.env.OTEL_EXPORTER_TYPE as 'grpc' | 'http') || 'http',
-      sampleRate: parseFloat(process.env.OTEL_SAMPLE_RATE || '1.0'),
+      serviceName:
+        this.configService?.get<string>('OTEL_SERVICE_NAME') ||
+        process.env.OTEL_SERVICE_NAME ||
+        'codepulse-backend',
+      serviceVersion:
+        this.configService?.get<string>('OTEL_SERVICE_VERSION') ||
+        process.env.OTEL_SERVICE_VERSION ||
+        '1.0.0',
+      otlpEndpoint:
+        this.configService?.get<string>('OTEL_EXPORTER_OTLP_ENDPOINT') ||
+        process.env.OTEL_EXPORTER_OTLP_ENDPOINT ||
+        'http://localhost:4318/v1/traces',
+      exportFormat:
+        (this.configService?.get<string>('OTEL_EXPORTER_TYPE') as 'grpc' | 'http') ||
+        (process.env.OTEL_EXPORTER_TYPE as 'grpc' | 'http') ||
+        'http',
+      sampleRate: parseFloat(
+        this.configService?.get<string>('OTEL_SAMPLE_RATE') ||
+          process.env.OTEL_SAMPLE_RATE ||
+          '1.0',
+      ),
       ...customConfig,
     };
 

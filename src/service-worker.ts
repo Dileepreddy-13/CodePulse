@@ -21,9 +21,15 @@ self.addEventListener('install', (event: ExtendableEvent) => {
         // Resilient fallback: cache available assets so a single missing resource does not abort installation
         await Promise.allSettled(
           PRECACHE_URLS.map(async (url) => {
-            const response = await fetch(url);
-            if (response.ok) {
-              await cache.put(url, response);
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 8000);
+            try {
+              const response = await fetch(url, { signal: controller.signal });
+              if (response.ok) {
+                await cache.put(url, response);
+              }
+            } finally {
+              clearTimeout(timer);
             }
           }),
         );
@@ -55,9 +61,12 @@ self.addEventListener('fetch', (event: FetchEvent) => {
   if (event.request.method !== 'GET') return;
 
   if (url.pathname.startsWith('/api/problems') || url.pathname.startsWith('/_next/static/')) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { signal: controller.signal })
         .then((networkResponse) => {
+          clearTimeout(timer);
           if (networkResponse && networkResponse.status === 200) {
             const responseClone = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => {
@@ -67,6 +76,7 @@ self.addEventListener('fetch', (event: FetchEvent) => {
           return networkResponse;
         })
         .catch(() => {
+          clearTimeout(timer);
           return caches.match(event.request).then((cachedResponse) => {
             if (cachedResponse) return cachedResponse;
             return new Response(JSON.stringify({ offline: true, error: 'Network unavailable' }), {

@@ -187,7 +187,15 @@ export class ProtoGatewayService {
    */
   public decodeEnvelope(payload: Buffer | ArrayBuffer | Uint8Array | string): BattleEventEnvelope {
     if (typeof payload === 'string') {
-      const parsed = JSON.parse(payload);
+      let parsed: Record<string, any> = {};
+      try {
+        const raw: unknown = JSON.parse(payload);
+        if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+          parsed = raw as Record<string, any>;
+        }
+      } catch {
+        parsed = {};
+      }
       return {
         version: 1,
         timestamp: parsed.timestamp || Date.now(),

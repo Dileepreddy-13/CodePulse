@@ -178,12 +178,13 @@ export class HsmArchivalService {
       const decompressed = await gunzip(batch.dataPayloadGz);
       let parsed: { columns?: Record<string, any[]> };
       try {
-        parsed = JSON.parse(decompressed.toString('utf-8'));
+        const raw: unknown = JSON.parse(decompressed.toString('utf-8'));
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+          throw new Error('Invalid archived batch payload shape');
+        }
+        parsed = raw as { columns?: Record<string, any[]> };
       } catch {
-        throw new Error(`Corrupted archival payload for batch ${batchId}`);
-      }
-      if (!parsed || typeof parsed !== 'object' || !parsed.columns) {
-        throw new Error(`Invalid archival payload shape for batch ${batchId}`);
+        throw new Error('Malformed archived batch JSON payload');
       }
 
       const records: ArchivedBattleSubmission[] = [];
@@ -251,7 +252,16 @@ export class HsmArchivalService {
     }
 
     const decompressed = await gunzip(batch.dataPayloadGz);
-    const parsed = JSON.parse(decompressed.toString('utf-8'));
+    let parsed: { columns?: Record<string, any[]> };
+    try {
+      const raw: unknown = JSON.parse(decompressed.toString('utf-8'));
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        throw new Error('Invalid archived batch payload shape');
+      }
+      parsed = raw as { columns?: Record<string, any[]> };
+    } catch {
+      throw new Error('Malformed archived batch JSON payload');
+    }
 
     const records: ArchivedBattleSubmission[] = [];
     const col = parsed.columns;

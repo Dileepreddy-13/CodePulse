@@ -1,8 +1,17 @@
 export interface ObservabilityLogEntry {
   level: "info" | "warn" | "error";
   message: string;
+  requestId: string;
+  route: string;
   context?: Record<string, string | number | boolean | null>;
   timestamp: string;
+}
+
+function generateRequestId(): string {
+  if (typeof globalThis.crypto?.randomUUID === "function") {
+    return globalThis.crypto.randomUUID();
+  }
+  return `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export class ErrorLogger {
@@ -13,9 +22,22 @@ export class ErrorLogger {
     message: string,
     context?: Record<string, string | number | boolean | null>,
   ): ObservabilityLogEntry {
+    const requestId =
+      typeof context?.requestId === "string" && context.requestId.trim()
+        ? context.requestId.trim()
+        : generateRequestId();
+    const route =
+      typeof context?.route === "string" && context.route.trim()
+        ? context.route.trim()
+        : typeof context?.url === "string" && context.url.trim()
+          ? context.url.trim()
+          : "unknown";
+
     const entry: ObservabilityLogEntry = {
       level,
       message,
+      requestId,
+      route,
       context,
       timestamp: new Date().toISOString(),
     };
@@ -136,7 +158,9 @@ export function attachAuth401RefreshInterceptor<TResponse = unknown>({
         return await client(originalConfig);
       } catch (refreshError: unknown) {
         logger.error("Failed to refresh session after 401 response", {
+          route: originalConfig.url ?? "unknown",
           url: originalConfig.url ?? "unknown",
+          requestId: originalConfig.headers?.["x-request-id"] ?? null,
           status: 401,
         });
         onRefreshFailed?.(refreshError);

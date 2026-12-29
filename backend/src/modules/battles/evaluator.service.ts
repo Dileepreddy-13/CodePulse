@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import * as vm from 'vm';
 
 export interface BattlePerformanceMetrics {
@@ -252,7 +253,7 @@ export class EvaluatorService {
   public initiateSuddenDeath(battleId: string, customPuzzleId?: string): SuddenDeathSession {
     const puzzle =
       this.puzzles.find((p) => p.puzzleId === customPuzzleId) ||
-      this.puzzles[Math.floor(Math.random() * this.puzzles.length)];
+      this.puzzles[randomInt(0, this.puzzles.length)];
 
     const now = Date.now();
     const durationSeconds = 180; // 3 minutes

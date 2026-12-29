@@ -66,12 +66,12 @@ export class DeepHealthCheckService {
         status: 'UP',
         latencyMs: Date.now() - start
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
       return {
         name: dep.name,
         status: 'DOWN',
         latencyMs: Date.now() - start,
-        error: err.message || String(err)
+        error: err instanceof Error ? err.message : String(err)
       };
     }
   }

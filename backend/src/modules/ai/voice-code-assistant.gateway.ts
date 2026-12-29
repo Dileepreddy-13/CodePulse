@@ -5,10 +5,22 @@ import {
   SubscribeMessage,
   MessageBody,
   ConnectedSocket,
+  OnGatewayConnection,
   OnGatewayDisconnect,
+  WsException,
 } from '@nestjs/websockets';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional, UseGuards } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Socket } from 'socket.io';
 import { WS_CORS_OPTIONS } from '../../common/config/ws-cors';
+import {
+  WsJwtAuthGuard,
+  WsRateLimitGuard,
+  WsConnectionRateLimiter,
+  authenticateWsHandshake,
+  enforceWsEventSecurity,
+  assertWsActorMatchesUser,
+} from '../../common/security/ws-security';
 
 export type AudioCodec = 'OPUS' | 'PCM16';
 export type RealtimeProvider = 'GEMINI_LIVE' | 'OPENAI_REALTIME';
@@ -68,20 +80,39 @@ export interface VoiceSessionState {
 }
 
 @Injectable()
+@UseGuards(WsJwtAuthGuard, WsRateLimitGuard)
 @WebSocketGateway({
   namespace: '/voice-code-assistant',
   cors: WS_CORS_OPTIONS,
 })
-export class VoiceCodeAssistantGateway implements OnGatewayDisconnect {
+export class VoiceCodeAssistantGateway
+  implements OnGatewayConnection, OnGatewayDisconnect
+{
   private readonly logger = new Logger(VoiceCodeAssistantGateway.name);
+  private readonly rateLimiter = new WsConnectionRateLimiter(
+    'VoiceCodeAssistantGateway',
+    { windowMs: 10_000, maxEvents: 120, maxAbuseStrikes: 3 },
+  );
 
   @WebSocketServer()
   server: any;
 
   private readonly sessions = new Map<string, VoiceSessionState>();
+
+  constructor(@Optional() private readonly configService?: ConfigService) {}
   private readonly socketToSession = new Map<string, string>();
 
+  handleConnection(client: Socket): void {
+    authenticateWsHandshake(
+      client,
+      this.logger,
+      'VoiceCodeAssistantGateway',
+      this.rateLimiter,
+    );
+  }
+
   handleDisconnect(client: any): void {
+    this.rateLimiter.clear(client?.id);
     const socketId = client?.id;
     if (!socketId) return;
     const sessionId = this.socketToSession.get(socketId);
@@ -121,11 +152,29 @@ export class VoiceCodeAssistantGateway implements OnGatewayDisconnect {
     @MessageBody() payload: VoiceSessionStartPayload,
     @ConnectedSocket() client?: any,
   ) {
+    if (client) {
+      const guard = enforceWsEventSecurity(
+        client as Socket,
+        this.logger,
+        'VoiceCodeAssistantGateway',
+        'voice.session.start',
+        this.rateLimiter,
+      );
+      if (!guard.allowed) {
+        return { event: 'auth_error', data: { message: 'Unauthorized or rate limited' } } as any;
+      }
+      if (!assertWsActorMatchesUser(client as Socket, payload?.userId, this.logger, 'VoiceCodeAssistantGateway')) {
+        return { event: 'auth_error', data: { message: 'Forbidden' } } as any;
+      }
+    }
     const sessionId =
       payload.sessionId || `voice-sess-${Date.now()}-${randomUUID()}`;
+    const geminiKey =
+      this.configService?.get<string>('GEMINI_API_KEY') ||
+      process.env.GEMINI_API_KEY;
     const provider: RealtimeProvider =
       payload.provider ??
-      (process.env.GEMINI_API_KEY ? 'GEMINI_LIVE' : 'OPENAI_REALTIME');
+      (geminiKey ? 'GEMINI_LIVE' : 'OPENAI_REALTIME');
     const codec: AudioCodec = payload.codec ?? 'OPUS';
     const sampleRateHz = payload.sampleRateHz ?? (codec === 'OPUS' ? 48000 : 16000);
     const systemPrompt = this.buildContextualSystemPrompt(payload.editorContext);
@@ -189,9 +238,25 @@ export class VoiceCodeAssistantGateway implements OnGatewayDisconnect {
     @MessageBody() payload: { sessionId: string; lastReceivedSequenceId?: number },
     @ConnectedSocket() client?: any,
   ) {
+    if (client) {
+      const guard = enforceWsEventSecurity(
+        client as Socket,
+        this.logger,
+        'VoiceCodeAssistantGateway',
+        'voice.session.reconnect',
+        this.rateLimiter,
+      );
+      if (!guard.allowed) {
+        return { event: 'auth_error', data: { message: 'Unauthorized or rate limited' } };
+      }
+    }
     const session = this.sessions.get(payload.sessionId);
     if (!session) {
       return { event: 'voice.error', data: { message: 'Session expired or not found' } };
+    }
+    const authUserId = client?.data?.user?.sub as string | undefined;
+    if (authUserId && session.userId !== authUserId) {
+      return { event: 'auth_error', data: { message: 'Forbidden session access' } };
     }
     session.reconnectCount += 1;
     session.socketId = client?.id;
@@ -217,7 +282,7 @@ export class VoiceCodeAssistantGateway implements OnGatewayDisconnect {
     const t0 = performance.now();
     const session = this.sessions.get(payload.sessionId);
     if (!session) {
-      throw new Error(`Unknown voice session: ${payload.sessionId}`);
+      throw new WsException(`Unknown voice session: ${payload.sessionId}`);
     }
 
     // Detect transient sequence gaps (dropped UDP/WebSocket audio packets) without aborting stream

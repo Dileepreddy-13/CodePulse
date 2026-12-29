@@ -77,8 +77,23 @@ export class RatingDecayService {
 
   constructor(private readonly prisma: PrismaService) {}
 
+  private isRatingDecayPrismaAdapter(
+    client: unknown,
+  ): client is RatingDecayPrismaAdapter {
+    if (typeof client !== 'object' || client === null) {
+      return false;
+    }
+    const c = client as Record<string, unknown>;
+    return typeof c.battleRating === 'object' && c.battleRating !== null;
+  }
+
   private get db(): RatingDecayPrismaAdapter {
-    return this.prisma as unknown as RatingDecayPrismaAdapter;
+    if (!this.isRatingDecayPrismaAdapter(this.prisma)) {
+      throw new Error(
+        'PrismaService does not expose required rating decay delegates',
+      );
+    }
+    return this.prisma;
   }
 
   private async *eligibleRatings(cutoff: Date): AsyncGenerator<BattleRating> {

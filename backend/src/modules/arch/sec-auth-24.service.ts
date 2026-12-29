@@ -3,6 +3,7 @@
  * Subsystem: Identity, Authentication & Cryptographic Security [SEC-AUTH-24]
  */
 
+import { BadRequestException } from '@nestjs/common';
 import crypto from 'node:crypto';
 
 export class TenantExportEncryptionService {
@@ -19,7 +20,7 @@ export class TenantExportEncryptionService {
     pgpArmoredKey: string
   ): { encryptedPayload: string; checksum: string } {
     if (!this.validatePgpPublicKey(pgpArmoredKey)) {
-      throw new Error('Invalid PGP public key provided for compliance export');
+      throw new BadRequestException('Invalid PGP public key provided for compliance export');
     }
 
     // In production, encrypt using OpenPGP.js / GPG. Here, simulate with authenticated AES payload

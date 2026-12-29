@@ -3,7 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 @Injectable()
 export class RbacCacheInvalidationGuardService {
   private readonly logger = new Logger(RbacCacheInvalidationGuardService.name);
-  private cache = new Map<string, any>();
+  private cache = new Map<string, unknown>();
   private childToParents = new Map<string, Set<string>>();
 
   public registerRelation(childRole: string, parentRole: string): void {
@@ -13,24 +13,35 @@ export class RbacCacheInvalidationGuardService {
     this.childToParents.get(childRole)!.add(parentRole);
   }
 
-  public setCache(key: string, val: any): void {
+  public setCache(key: string, val: unknown): void {
     this.cache.set(key, val);
   }
 
   public invalidateRoleHierarchy(role: string): number {
-    let evicted = 0;
-    if (this.cache.has(role)) {
-      this.cache.delete(role);
-      evicted++;
+    if (typeof role !== 'string' || role.trim().length === 0) {
+      return 0;
     }
 
-    // Cascade to all parent roles that inherit this child
-    const parents = this.childToParents.get(role);
-    if (parents) {
-      for (const p of parents) {
-        if (this.cache.has(p)) {
-          this.cache.delete(p);
-          evicted++;
+    let evicted = 0;
+    const visited = new Set<string>();
+    const queue: string[] = [role];
+
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      if (visited.has(current)) continue;
+      visited.add(current);
+
+      if (this.cache.has(current)) {
+        this.cache.delete(current);
+        evicted++;
+      }
+
+      const parents = this.childToParents.get(current);
+      if (parents) {
+        for (const p of parents) {
+          if (!visited.has(p)) {
+            queue.push(p);
+          }
         }
       }
     }

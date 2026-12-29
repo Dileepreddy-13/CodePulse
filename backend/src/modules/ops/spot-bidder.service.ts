@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { randomBytes, randomInt } from 'node:crypto';
 
 export type CloudProvider = 'AWS' | 'GCP' | 'AZURE' | 'HETZNER';
 
@@ -170,11 +171,11 @@ export class SpotBidderService {
     nodeCount: number,
     provisioner: ProvisionerType = 'TERRAFORM',
   ): Promise<SpotBidOrder> {
-    const orderId = `bid-${candidate.provider.toLowerCase()}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const orderId = `bid-${candidate.provider.toLowerCase()}-${Date.now()}-${randomInt(0, 1000)}`;
     const instanceIds: string[] = [];
 
     for (let i = 0; i < nodeCount; i++) {
-      const instId = `i-${candidate.provider.toLowerCase()}-${Math.random().toString(36).substring(2, 9)}`;
+      const instId = `i-${candidate.provider.toLowerCase()}-${randomBytes(4).toString('hex')}`;
       instanceIds.push(instId);
       this.activeInstances.set(instId, {
         orderId,

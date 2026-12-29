@@ -3,6 +3,7 @@
  * Subsystem: Identity, Authentication & Cryptographic Security [SEC-AUTH-23]
  */
 
+import { HttpException, HttpStatus } from '@nestjs/common';
 import crypto from 'node:crypto';
 
 export class PasswordResetTokenManagerService {
@@ -20,7 +21,7 @@ export class PasswordResetTokenManagerService {
     const now = Date.now();
     const lastRequest = this.requestCooldowns.get(email) || 0;
     if (now - lastRequest < 60000) {
-      throw new Error('Rate limit exceeded: Please wait before requesting another reset email');
+      throw new HttpException('Rate limit exceeded: Please wait before requesting another reset email', HttpStatus.TOO_MANY_REQUESTS);
     }
 
     const rawToken = crypto.randomBytes(32).toString('hex');

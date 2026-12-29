@@ -6,6 +6,7 @@ import {
   OnModuleInit,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { NodeRegistryService } from './node-registry.service';
 import type {
   GossipUpdate,
@@ -44,8 +45,13 @@ export class SwimGossipService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly registry: NodeRegistryService,
     @Optional() config?: SwimConfig,
+    @Optional() configService?: ConfigService,
   ) {
-    this.localNodeId = config?.localNodeId ?? process.env.POD_NAME ?? `swim-node-${randomUUID()}`;
+    this.localNodeId =
+      config?.localNodeId ??
+      configService?.get<string>('POD_NAME') ??
+      process.env.POD_NAME ??
+      `swim-node-${randomUUID()}`;
     this.localAddress = config?.localAddress ?? '127.0.0.1';
     this.localPort = config?.localPort ?? 8000;
     this.probeIntervalMs = config?.probeIntervalMs ?? 1000;

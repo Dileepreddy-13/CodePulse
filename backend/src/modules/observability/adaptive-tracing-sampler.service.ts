@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 
 @Injectable()
 export class AdaptiveTracingSamplerService {
@@ -15,7 +16,7 @@ export class AdaptiveTracingSamplerService {
     return this.sampleRate;
   }
 
-  public shouldSample(rand = Math.random()): boolean {
+  public shouldSample(rand = randomInt(0, 1_000_000) / 1_000_000): boolean {
     return rand < this.sampleRate;
   }
 }

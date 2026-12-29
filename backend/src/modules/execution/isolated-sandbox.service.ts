@@ -74,7 +74,11 @@ export class IsolatedSandboxService {
         try {
           killedByWatchdog = true;
           child.kill('SIGKILL');
-        } catch {}
+        } catch (err) {
+          this.logger.warn(
+            `Watchdog failed to kill sandboxed child process: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
       }, timeoutMs);
 
       await new Promise<void>((resolve) => {

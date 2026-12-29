@@ -100,7 +100,7 @@ export class RecommendationsService {
             (n) => typeof n !== 'number' || !Number.isFinite(n) || n < 0,
           )
         )
-          throw new Error('Invalid language response');
+          throw new BadGatewayException('Invalid language response');
       } catch {
         // Never cache fabricated recommendations on upstream failure.
         throw new BadGatewayException(

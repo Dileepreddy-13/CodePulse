@@ -1,6 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { RedisService } from '../redis/redis.service';
+import { RedisKeys } from '../redis/redis-keys';
 
 export type IdempotencyState = 'ACQUIRED' | 'IN_FLIGHT' | 'COMPLETED' | 'PAYLOAD_MISMATCH';
 
@@ -49,7 +50,7 @@ export class IdempotencyService {
     payloadHash: string,
     ttlSeconds: number = 120,
   ): Promise<{ state: IdempotencyState; record?: StoredIdempotencyRecord }> {
-    const redisKey = `idempotency:${key}`;
+    const redisKey = RedisKeys.idempotency(key);
     const now = Date.now();
 
     // Check Redis if connected
@@ -58,14 +59,23 @@ export class IdempotencyService {
       if (client) {
         const raw = await client.get(redisKey);
         if (raw) {
-          const parsed = JSON.parse(raw) as StoredIdempotencyRecord;
-          if (parsed.payloadHash !== payloadHash) {
-            return { state: 'PAYLOAD_MISMATCH', record: parsed };
+          const parsed: unknown = JSON.parse(raw);
+          if (
+            parsed &&
+            typeof parsed === 'object' &&
+            !Array.isArray(parsed) &&
+            typeof (parsed as { payloadHash?: unknown }).payloadHash === 'string' &&
+            typeof (parsed as { state?: unknown }).state === 'string'
+          ) {
+            const record = parsed as StoredIdempotencyRecord;
+            if (record.payloadHash !== payloadHash) {
+              return { state: 'PAYLOAD_MISMATCH', record };
+            }
+            if (record.state === 'IN_FLIGHT') {
+              return { state: 'IN_FLIGHT', record };
+            }
+            return { state: 'COMPLETED', record };
           }
-          if (parsed.state === 'IN_FLIGHT') {
-            return { state: 'IN_FLIGHT', record: parsed };
-          }
-          return { state: 'COMPLETED', record: parsed };
         }
 
         // Key not found: acquire mutex in Redis
@@ -133,7 +143,7 @@ export class IdempotencyService {
     try {
       const client = this.redis?.getClient();
       if (client) {
-        await client.set(`idempotency:${key}`, JSON.stringify(record), 'EX', ttlSeconds);
+        await client.set(RedisKeys.idempotency(key), JSON.stringify(record), 'EX', ttlSeconds);
         return;
       }
     } catch (err: unknown) {
@@ -152,7 +162,7 @@ export class IdempotencyService {
     try {
       const client = this.redis?.getClient();
       if (client) {
-        await client.del(`idempotency:${key}`);
+        await client.del(RedisKeys.idempotency(key));
       }
     } catch {
       // Ignore

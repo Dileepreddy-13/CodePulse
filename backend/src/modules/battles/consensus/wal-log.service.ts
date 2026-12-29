@@ -95,26 +95,26 @@ export class WalLogService {
 
     // Persist committed authoritative entry to Postgres if available
     try {
-      const prismaAny = this.prisma as unknown as {
-        battleWalEntry?: {
-          upsert: (args: unknown) => Promise<unknown>;
-        };
-      };
-      if (prismaAny?.battleWalEntry) {
-        await prismaAny.battleWalEntry.upsert({
-          where: { battleId_index: { battleId, index } },
-          create: {
-            battleId,
-            term: target.term,
-            index: target.index,
-            command: target.command,
-            payload: target.payload,
-            applied: true,
-          },
-          update: {
-            applied: true,
-          },
-        });
+      if (this.prisma && typeof this.prisma === 'object' && 'battleWalEntry' in this.prisma) {
+        const walDelegate = (this.prisma as {
+          battleWalEntry?: { upsert?: (args: unknown) => Promise<unknown> };
+        }).battleWalEntry;
+        if (walDelegate && typeof walDelegate.upsert === 'function') {
+          await walDelegate.upsert({
+            where: { battleId_index: { battleId, index } },
+            create: {
+              battleId,
+              term: target.term,
+              index: target.index,
+              command: target.command,
+              payload: target.payload,
+              applied: true,
+            },
+            update: {
+              applied: true,
+            },
+          });
+        }
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);

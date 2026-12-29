@@ -5,7 +5,7 @@ export interface SpotPreemptionNotice {
 
 export interface CheckpointDump {
   taskId: string;
-  statePayload: Record<string, any>;
+  statePayload: Record<string, unknown>;
   savedToSharedStorage: boolean;
 }
 
@@ -13,7 +13,7 @@ export class SpotPreemptionWatchdogService {
   private isPreemptionTriggered = false;
   private checkpoints: CheckpointDump[] = [];
 
-  public handleTerminationNotice(notice: SpotPreemptionNotice, runningTasks: Array<{ id: string; state: any }>): {
+  public handleTerminationNotice(notice: SpotPreemptionNotice, runningTasks: Array<{ id: string; state: Record<string, unknown> }>): {
     preemptionHandled: boolean;
     checkpointsSaved: number;
   } {

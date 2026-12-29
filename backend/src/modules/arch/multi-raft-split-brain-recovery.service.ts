@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 
 export interface RaftNodeState {
   nodeId: string;
@@ -12,7 +12,7 @@ export class MultiRaftSplitBrainRecoveryService {
 
   public resolveSplitBrain(clusterNodes: RaftNodeState[]): { authoritativeNodeId: string; highestTerm: number; reconciledCommitIndex: number } {
     if (!clusterNodes || clusterNodes.length === 0) {
-      throw new Error('NO_NODES_AVAILABLE');
+      throw new ServiceUnavailableException('NO_NODES_AVAILABLE');
     }
 
     let authoritative = clusterNodes[0];

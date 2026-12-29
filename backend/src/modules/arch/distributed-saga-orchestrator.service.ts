@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 
 export interface SagaStep {
   name: string;
@@ -18,7 +18,7 @@ export class DistributedSagaOrchestratorService {
       try {
         const ok = await step.execute();
         if (!ok) {
-          throw new Error(`Step ${step.name} failed`);
+          throw new InternalServerErrorException(`Step ${step.name} failed`);
         }
         executed.push(step);
       } catch (err) {
