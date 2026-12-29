@@ -45,10 +45,12 @@ export default function RepositoriesPage() {
 
   // Load Pinned from Local Storage
   useEffect(() => {
-    const saved = localStorage.getItem("pinnedRepos");
-    if (saved) {
-      try { setPinnedRepoIds(JSON.parse(saved)); } catch (e) {}
-    }
+    try {
+      const saved = localStorage.getItem("pinnedRepos");
+      if (saved) {
+        setPinnedRepoIds(JSON.parse(saved));
+      }
+    } catch {}
   }, []);
 
   const repos = useMemo(() => {
