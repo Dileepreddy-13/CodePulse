@@ -98,10 +98,21 @@ export class DynamicConfigReloaderService implements OnModuleInit {
       }
 
       // 1. Syntax & JSON parse validation
-      let parsedPayload: any;
+      let parsedPayload: Record<string, unknown>;
       try {
-        parsedPayload = JSON.parse(event.value);
+        const rawParsed: unknown = JSON.parse(event.value);
+        if (
+          typeof rawParsed !== 'object' ||
+          rawParsed === null ||
+          Array.isArray(rawParsed)
+        ) {
+          throw new BadRequestException(
+            'Config JSON payload must be a non-null JSON object',
+          );
+        }
+        parsedPayload = rawParsed as Record<string, unknown>;
       } catch (jsonErr: any) {
+        if (jsonErr instanceof BadRequestException) throw jsonErr;
         throw new BadRequestException(`Config JSON syntax error: ${jsonErr.message}`);
       }
 
