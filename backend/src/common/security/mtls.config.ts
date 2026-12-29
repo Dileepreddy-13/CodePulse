@@ -117,12 +117,10 @@ export class MtlsMeshService {
   ) {
     const allowedOusRaw =
       this.configService?.get<string>('MTLS_ALLOWED_OUS') ||
-      process.env.MTLS_ALLOWED_OUS ||
       'CodePulseRunner,CodePulseBackend';
 
     const allowedSansRaw =
       this.configService?.get<string>('MTLS_ALLOWED_SANS') ||
-      process.env.MTLS_ALLOWED_SANS ||
       'DNS:runner.codepulse.internal,DNS:codepulse-runner,DNS:backend.codepulse.internal,DNS:localhost,IP:127.0.0.1';
 
     this.policy = {
@@ -142,7 +140,6 @@ export class MtlsMeshService {
         options?.policy?.expiryWarningDays ??
         parseInt(
           this.configService?.get<string>('MTLS_EXPIRY_WARNING_DAYS') ||
-            process.env.MTLS_EXPIRY_WARNING_DAYS ||
             '30',
           10,
         ),
@@ -154,8 +151,7 @@ export class MtlsMeshService {
 
     this.discordWebhookUrl =
       options?.discordWebhookUrl ??
-      this.configService?.get<string>('DISCORD_SECURITY_WEBHOOK_URL') ??
-      process.env.DISCORD_SECURITY_WEBHOOK_URL;
+      this.configService?.get<string>('DISCORD_SECURITY_WEBHOOK_URL');
 
     // 48-byte TLS session ticket key for fast <2ms TLS session resumption across mesh workers
     this.ticketKeys = randomBytes(48);
@@ -182,28 +178,22 @@ export class MtlsMeshService {
   private tryLoadCertificatesFromDisk(): MtlsCertificatesBundle | null {
     const baseDir =
       this.configService?.get<string>('MTLS_CERT_DIR') ||
-      process.env.MTLS_CERT_DIR ||
       path.resolve(process.cwd(), '../deploy/certs/generated');
 
     const caPath =
       this.configService?.get<string>('MTLS_CA_CERT_PATH') ||
-      process.env.MTLS_CA_CERT_PATH ||
       path.join(baseDir, 'ca.crt');
     const serverCertPath =
       this.configService?.get<string>('MTLS_SERVER_CERT_PATH') ||
-      process.env.MTLS_SERVER_CERT_PATH ||
       path.join(baseDir, 'server.crt');
     const serverKeyPath =
       this.configService?.get<string>('MTLS_SERVER_KEY_PATH') ||
-      process.env.MTLS_SERVER_KEY_PATH ||
       path.join(baseDir, 'server.key');
     const clientCertPath =
       this.configService?.get<string>('MTLS_CLIENT_CERT_PATH') ||
-      process.env.MTLS_CLIENT_CERT_PATH ||
       path.join(baseDir, 'runner-client.crt');
     const clientKeyPath =
       this.configService?.get<string>('MTLS_CLIENT_KEY_PATH') ||
-      process.env.MTLS_CLIENT_KEY_PATH ||
       path.join(baseDir, 'runner-client.key');
 
     if (
