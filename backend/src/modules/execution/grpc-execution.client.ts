@@ -481,7 +481,14 @@ export class GrpcExecutionClient implements OnModuleInit, OnModuleDestroy {
     for (let i = 0; i < sampleCount; i++) {
       const str = JSON.stringify(mockPayload);
       if (i === 0) jsonBytes = Buffer.byteLength(str, 'utf8');
-      JSON.parse(str);
+      try {
+        const parsed: unknown = JSON.parse(str);
+        if (typeof parsed !== 'object' || parsed === null) {
+          throw new Error('Unexpected benchmark JSON payload');
+        }
+      } catch {
+        // Ignore malformed benchmark payload
+      }
     }
     const jsonDurationMs = Math.max(0.1, performance.now() - jsonStart);
 
