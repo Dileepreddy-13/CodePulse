@@ -355,7 +355,16 @@ export class TDigestService {
     if (!this.cache) return null;
     const raw = await this.cache.get<string>(`tdigest:${streamKey}`);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as SerializedTDigest;
+    let parsed: SerializedTDigest;
+    try {
+      const value: unknown = JSON.parse(raw);
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        return null;
+      }
+      parsed = value as SerializedTDigest;
+    } catch {
+      return null;
+    }
     const restored = StreamingTDigest.deserialize(parsed);
     this.streams.set(streamKey, restored);
     return restored;
