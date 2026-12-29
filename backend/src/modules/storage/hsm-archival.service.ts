@@ -176,7 +176,15 @@ export class HsmArchivalService {
     if (batch.storageTier === 'S3_STANDARD') {
       // Instant retrieval from S3 Standard
       const decompressed = await gunzip(batch.dataPayloadGz);
-      const parsed = JSON.parse(decompressed.toString('utf-8'));
+      let parsed: { columns?: Record<string, any[]> };
+      try {
+        parsed = JSON.parse(decompressed.toString('utf-8'));
+      } catch {
+        throw new Error(`Corrupted archival payload for batch ${batchId}`);
+      }
+      if (!parsed || typeof parsed !== 'object' || !parsed.columns) {
+        throw new Error(`Invalid archival payload shape for batch ${batchId}`);
+      }
 
       const records: ArchivedBattleSubmission[] = [];
       const col = parsed.columns;
