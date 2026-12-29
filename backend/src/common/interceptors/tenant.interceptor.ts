@@ -14,15 +14,15 @@ export interface TenantRequest {
     orgId?: string;
     organizationId?: string;
     tenantId?: string;
-    [key: string]: any;
+    [key: string]: unknown;
   };
   headers: Record<string, string | string[] | undefined>;
   params?: Record<string, string>;
-  query?: Record<string, any>;
-  shardClient?: any;
+  query?: Record<string, unknown>;
+  shardClient?: unknown;
   activeShardId?: string;
   tenantOrgId?: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 @Injectable()
@@ -32,10 +32,10 @@ export class TenantInterceptor implements NestInterceptor {
     private readonly shardingService?: TenantShardingService,
   ) {}
 
-  intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const http = context.switchToHttp();
     const req = http.getRequest<TenantRequest>();
-    const res = http.getResponse<any>();
+    const res = http.getResponse<{ setHeader?: (name: string, val: string) => void }>();
 
     // 1. Extract organization ID from JWT claims, custom headers, or route params
     const orgId =

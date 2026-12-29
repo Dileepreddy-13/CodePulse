@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -201,6 +202,7 @@ export class PatchSynthesizerService {
             package: { name: packageName, ecosystem: 'npm' },
             version: version || undefined,
           }),
+          signal: AbortSignal.timeout(5000),
         });
 
         if (response.ok) {
@@ -255,8 +257,19 @@ export class PatchSynthesizerService {
         const pkgJsonPath = path.resolve(process.cwd(), 'package.json');
         if (fs.existsSync(pkgJsonPath)) {
           const raw = fs.readFileSync(pkgJsonPath, 'utf-8');
-          const parsed = JSON.parse(raw);
-          deps = { ...parsed.dependencies, ...parsed.devDependencies };
+          const parsed: unknown = JSON.parse(raw);
+          if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+            const pkg = parsed as Record<string, unknown>;
+            const prodDeps =
+              typeof pkg.dependencies === 'object' && pkg.dependencies !== null && !Array.isArray(pkg.dependencies)
+                ? (pkg.dependencies as Record<string, string>)
+                : {};
+            const devDeps =
+              typeof pkg.devDependencies === 'object' && pkg.devDependencies !== null && !Array.isArray(pkg.devDependencies)
+                ? (pkg.devDependencies as Record<string, string>)
+                : {};
+            deps = { ...prodDeps, ...devDeps };
+          }
         }
       } catch (err) {
         this.logger.warn(`Could not read local package.json: ${(err as Error).message}`);
@@ -588,8 +601,8 @@ ${shim.shimContent}
         branchName,
         title: prTitle,
         body: prBody,
-        prNumber: Math.floor(1000 + Math.random() * 9000),
-        url: `https://github.com/code-with-abhi-i5/CodePulse/pull/${Math.floor(1000 + Math.random() * 9000)}`,
+        prNumber: randomInt(1000, 10000),
+        url: `https://github.com/code-with-abhi-i5/CodePulse/pull/${randomInt(1000, 10000)}`,
       },
       status: 'SYNTHESIZED',
       createdAt: new Date(),
@@ -599,9 +612,7 @@ ${shim.shimContent}
     this.inMemoryPatches.set(advisory.cveId, patch);
 
     // Persist to Prisma database if available
-    const securityPatchRepo = (
-      this.prisma as unknown as { securityPatch?: SecurityPatchDelegate } | undefined
-    )?.securityPatch;
+    const securityPatchRepo = this.getSecurityPatchDelegate();
     if (securityPatchRepo) {
       try {
         await securityPatchRepo.create({
@@ -646,28 +657,44 @@ ${shim.shimContent}
     patch.status = 'PR_CREATED';
     this.logger.log(`Created GitHub PR #${patch.pullRequest?.prNumber}: ${patch.pullRequest?.title}`);
 
-    const securityPatchRepo = (
-      this.prisma as unknown as { securityPatch?: SecurityPatchDelegate } | undefined
-    )?.securityPatch;
+    const securityPatchRepo = this.getSecurityPatchDelegate();
     if (securityPatchRepo) {
       try {
         await securityPatchRepo.updateMany({
           where: { cveId },
           data: { status: 'PR_CREATED' },
         });
-      } catch {}
+      } catch (err) {
+        this.logger.debug(`Prisma securityPatch status update skipped: ${(err as Error).message}`);
+      }
     }
 
     return patch;
+  }
+
+  private getSecurityPatchDelegate(): SecurityPatchDelegate | undefined {
+    const candidate = this.prisma as object | undefined;
+    if (!candidate || !('securityPatch' in candidate)) {
+      return undefined;
+    }
+    const repo = (candidate as { securityPatch?: unknown }).securityPatch;
+    if (
+      typeof repo === 'object' &&
+      repo !== null &&
+      typeof (repo as Record<string, unknown>).create === 'function' &&
+      typeof (repo as Record<string, unknown>).updateMany === 'function' &&
+      typeof (repo as Record<string, unknown>).findMany === 'function'
+    ) {
+      return repo as SecurityPatchDelegate;
+    }
+    return undefined;
   }
 
   /**
    * Lists all synthesized patches.
    */
   async listPatches(): Promise<SynthesizedPatch[]> {
-    const securityPatchRepo = (
-      this.prisma as unknown as { securityPatch?: SecurityPatchDelegate } | undefined
-    )?.securityPatch;
+    const securityPatchRepo = this.getSecurityPatchDelegate();
     if (securityPatchRepo) {
       try {
         const records = await securityPatchRepo.findMany({
@@ -708,7 +735,9 @@ ${shim.shimContent}
             createdAt: r.createdAt,
           }));
         }
-      } catch {}
+      } catch (err) {
+        this.logger.debug(`Prisma securityPatch list query skipped: ${(err as Error).message}`);
+      }
     }
 
     return Array.from(this.inMemoryPatches.values());

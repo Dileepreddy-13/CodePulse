@@ -16,6 +16,8 @@ import { StaggerContainer, StaggerItem } from "@/components/animations/page-tran
 import { AnimatedCounter } from "@/components/animations/animated-counter";
 import { AnalyticsExportModal } from "@/components/analytics/analytics-export-modal";
 import { GistsAnalyticsCard } from "@/components/analytics/gists-analytics-card";
+import { RepositoryConcentrationCard } from "@/components/analytics/repository-concentration-card";
+import { WakaTimeAnalyticsCard } from "@/components/analytics/wakatime-analytics-card";
 import { ProductivityGauge } from "@/components/analytics/productivity-gauge";
 import { CustomQueryConsole } from "@/components/analytics/custom-query-console";
 import { calculateProductivity, type ProductivityBattle } from "@/lib/productivity-calculator";
@@ -109,12 +111,14 @@ export default function AnalyticsPage() {
     );
   }
 
-  const userRecord = currentUser as unknown as {
-    stats?: AnalyticsStats;
-    rating?: AnalyticsRating;
-  };
-  const stats: AnalyticsStats = userRecord.stats || {};
-  const rating: AnalyticsRating = userRecord.rating || {};
+  const stats: AnalyticsStats =
+    "stats" in currentUser && typeof currentUser.stats === "object" && currentUser.stats !== null
+      ? (currentUser.stats as AnalyticsStats)
+      : {};
+  const rating: AnalyticsRating =
+    "rating" in currentUser && typeof currentUser.rating === "object" && currentUser.rating !== null
+      ? (currentUser.rating as AnalyticsRating)
+      : {};
   const languages = currentUser.languages || [];
   const repos = currentUser.repositories || [];
   const productivity = calculateProductivity({
@@ -249,6 +253,11 @@ export default function AnalyticsPage() {
           <RepositoryBubbleChart repos={repos} owner={currentUser.username} />
         </StaggerItem>
 
+        {/* Repository Contribution Concentration (Span 12) */}
+        <StaggerItem className="md:col-span-12">
+          <RepositoryConcentrationCard repos={repos} />
+        </StaggerItem>
+
         {/* Language Distribution (Span 4) */}
         <StaggerItem className="md:col-span-4 min-h-[400px]">
           <div className="h-full glass-card rounded-[32px] p-8 border border-white/5 relative overflow-hidden group">
@@ -278,6 +287,11 @@ export default function AnalyticsPage() {
         {/* GitHub Discussions Impact & Trend (Span 12) */}
         <StaggerItem className="md:col-span-12">
           <DiscussionsImpactCard discussions={stats.discussions} />
+        </StaggerItem>
+
+        {/* WakaTime Coding Activity (Span 12) */}
+        <StaggerItem className="md:col-span-12">
+          <WakaTimeAnalyticsCard />
         </StaggerItem>
 
         {/* In-Browser DuckDB Analytical Query Console (Span 12) */}

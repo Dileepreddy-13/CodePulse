@@ -21,10 +21,10 @@ export const SUPPORTED_LANGUAGES: SupportedLanguage[] = [
 export class TestCaseDto {
   @ApiProperty({ description: 'Array of input arguments for the function', example: [[2, 7, 11, 15], 9] })
   @IsArray()
-  input: any[];
+  input: unknown[];
 
   @ApiProperty({ description: 'Expected return value from the function', example: [0, 1] })
-  expected: any;
+  expected: unknown;
 }
 
 export class TranspileRequestDto {

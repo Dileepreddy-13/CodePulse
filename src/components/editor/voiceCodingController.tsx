@@ -67,22 +67,29 @@ export default function VoiceCodingController() {
 
     const voiceMutation = useMutation({
         mutationFn: async () => {
-            const res = await fetch('/api/voice-code', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    documentText,
-                    transcript,
-                    clientId: 'voice_abhi_edge',
-                    baseRevision: 1,
-                    lamportClock: 1,
-                }),
-            });
-            if (!res.ok) {
-                const err = await res.json().catch(() => ({}));
-                throw new Error(err.error || `Voice AST API error (${res.status})`);
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 15_000);
+            try {
+                const res = await fetch('/api/voice-code', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        documentText,
+                        transcript,
+                        clientId: 'voice_abhi_edge',
+                        baseRevision: 1,
+                        lamportClock: 1,
+                    }),
+                    signal: controller.signal,
+                });
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.error || `Voice AST API error (${res.status})`);
+                }
+                return res.json() as Promise<VoiceTransformResult>;
+            } finally {
+                clearTimeout(timer);
             }
-            return res.json() as Promise<VoiceTransformResult>;
         },
         onSuccess: (data) => {
             setLastResult(data);

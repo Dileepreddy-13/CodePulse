@@ -3,7 +3,7 @@ export interface SdpMessage {
   senderId: string;
   targetId: string;
   type: 'offer' | 'answer' | 'ice-candidate';
-  payload: any;
+  payload: IceCandidateData | { sdp?: string; type?: string } | Record<string, unknown>;
   timestamp: number;
 }
 

@@ -41,6 +41,9 @@ jobs:
           npm ci
           cd backend && npm install
 
+      - name: Check Migration Ordering & Rollback Instructions
+        run: node backend/scripts/check-migrations.mjs --dir backend/prisma/migrations
+
       - name: Run Zero-Downtime Migration Verification Script
         env:
           DATABASE_URL: "postgresql://test_user:test_password@localhost:5432/codepulse_test?schema=public"

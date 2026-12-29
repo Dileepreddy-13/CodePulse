@@ -6,7 +6,8 @@ void initTracer();
 
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { ValidationPipe } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { SwaggerModule } from '@nestjs/swagger';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { MmapAssetsService } from './modules/storage/mmap-assets.service';
@@ -22,17 +23,18 @@ import {
 } from './common/config/security-bootstrap';
 
 async function bootstrap() {
-  const isSpecExportOnly = process.env.OPENAPI_EXPORT_ONLY === 'true';
-  const app = await NestFactory.create(AppModule, {
-    logger: isSpecExportOnly ? ['error'] : undefined,
-  });
+  const app = await NestFactory.create(AppModule);
+  const configService = app.get(ConfigService);
+  const isSpecExportOnly =
+    configService.get<string>('OPENAPI_EXPORT_ONLY') === 'true';
 
   // Global Prefix
   app.setGlobalPrefix('api/v1', { exclude: ['metrics'] });
 
   // Security HTTP Headers
-  app.use((_req: any, res: any, next: any) => {
-    applySecurityHeaders(res, process.env.NODE_ENV === 'production');
+  const isProduction = configService.get<string>('NODE_ENV') === 'production';
+  app.use((_req: unknown, res: Parameters<typeof applySecurityHeaders>[0], next: () => void) => {
+    applySecurityHeaders(res, isProduction);
     next();
   });
 
@@ -74,12 +76,19 @@ async function bootstrap() {
   // Strict OpenAPI 3.1.0 Specification Generation & Export
   const document = buildOpenApi31Document(app);
   const specPath = exportOpenApi31SpecToFile(document);
-  if (shouldEnableSwagger(process.env)) {
+  if (
+    shouldEnableSwagger({
+      NODE_ENV: configService.get<string>('NODE_ENV'),
+      ENABLE_SWAGGER: configService.get<string>('ENABLE_SWAGGER'),
+    })
+  ) {
     SwaggerModule.setup('api/docs', app, document as never);
   }
 
+  const logger = new Logger('Bootstrap');
+
   if (isSpecExportOnly) {
-    console.log(`Exported OpenAPI 3.1.0 schema to ${specPath}`);
+    logger.log(`Exported OpenAPI 3.1.0 schema to ${specPath}`);
     process.exit(0);
   }
 
@@ -89,9 +98,10 @@ async function bootstrap() {
     await mmapAssets.preloadMemoryMappedAssets();
   }
 
-  const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 3001;
+  const rawPort = configService.get<string>('PORT');
+  const port = rawPort ? parseInt(rawPort, 10) : 3001;
   await app.listen(port, '0.0.0.0');
-  console.log(`Application is running on: http://0.0.0.0:${port}/api/v1`);
-  console.log(`Swagger OpenAPI 3.1 docs available at: http://0.0.0.0:${port}/api/docs`);
+  logger.log(`Application is running on: http://0.0.0.0:${port}/api/v1`);
+  logger.log(`Swagger OpenAPI 3.1 docs available at: http://0.0.0.0:${port}/api/docs`);
 }
 void bootstrap();

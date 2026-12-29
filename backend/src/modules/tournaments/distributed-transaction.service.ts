@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, RequestTimeoutException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
 export type TransactionPhase =
@@ -64,23 +64,23 @@ export class DistributedTransactionCoordinator {
     options: ExecuteTransactionOptions
   ): Promise<TransactionResult> {
     if (!Array.isArray(options.participants) || options.participants.length === 0) {
-      throw new Error('At least one participant is required for distributed transaction');
+      throw new BadRequestException('At least one participant is required for distributed transaction');
     }
 
     const seenParticipants = new Set<string>();
     for (const participant of options.participants) {
       if (!participant || typeof participant.name !== 'string' || participant.name.trim().length === 0) {
-        throw new Error('All participants must have a non-empty name');
+        throw new BadRequestException('All participants must have a non-empty name');
       }
       if (seenParticipants.has(participant.name)) {
-        throw new Error(`Duplicate participant '${participant.name}' is not allowed in transaction`);
+        throw new ConflictException(`Duplicate participant '${participant.name}' is not allowed in transaction`);
       }
       seenParticipants.add(participant.name);
     }
 
     const timeoutMs = options.timeoutMs ?? 5000;
     if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-      throw new Error('timeoutMs must be a positive finite number');
+      throw new BadRequestException('timeoutMs must be a positive finite number');
     }
 
     const txId = `tx-${randomUUID()}`;
@@ -115,7 +115,7 @@ export class DistributedTransactionCoordinator {
       let prepareTimer: ReturnType<typeof setTimeout> | undefined;
       const prepareTimeoutPromise = new Promise<never>((_, reject) => {
         prepareTimer = setTimeout(
-          () => reject(new Error(`Transaction prepare timed out after ${timeoutMs}ms`)),
+          () => reject(new RequestTimeoutException(`Transaction prepare timed out after ${timeoutMs}ms`)),
           timeoutMs
         );
       });
@@ -143,7 +143,7 @@ export class DistributedTransactionCoordinator {
 
         const canPrepare = await Promise.race([preparePromise, prepareTimeoutPromise]);
         if (!canPrepare) {
-          throw new Error(`Participant '${participant.name}' declined prepare phase`);
+          throw new ConflictException(`Participant '${participant.name}' declined prepare phase`);
         }
 
         return participant.name;

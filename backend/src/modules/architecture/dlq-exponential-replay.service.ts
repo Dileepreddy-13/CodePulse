@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 export interface DlqMessage {
   id: string;
   topic: string;
@@ -19,7 +21,8 @@ export class DLQExponentialReplayCoordinator {
   public calculateBackoff(retryCount: number): number {
     // Exponential backoff with full jitter
     const exp = Math.min(this.maxDelayMs, this.baseDelayMs * Math.pow(2, retryCount));
-    const jitter = Math.random() * (exp * 0.5);
+    const maxJitter = Math.floor(exp * 0.5);
+    const jitter = maxJitter > 0 ? randomInt(0, maxJitter) : 0;
     return Math.floor(Math.min(this.maxDelayMs, exp + jitter));
   }
 

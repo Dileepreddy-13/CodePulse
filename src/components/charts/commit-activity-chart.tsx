@@ -7,6 +7,7 @@ import { CHART_THEME } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import { GitCommit, TrendingUp, Calendar } from 'lucide-react';
 import type { CommitActivity } from '@/types';
+import { ChartDataDisclosure } from './chart-data-table';
 
 export type TimeframeOption = '7D' | '1M' | '6M' | '1Y' | 'ALL';
 
@@ -38,6 +39,7 @@ function subscribeTimeframe(callback: () => void): () => void {
 }
 
 function getStoredTimeframeSnapshot(): TimeframeOption {
+  if (typeof window === 'undefined') return '1M';
   try {
     const saved = localStorage.getItem(STORAGE_KEY) as TimeframeOption | null;
     if (saved && TIMEFRAMES.some((t) => t.id === saved)) {
@@ -131,6 +133,10 @@ export function CommitActivityChart({ className, data = [] }: CommitActivityChar
 
     return {
       ...CHART_THEME,
+      aria: {
+        enabled: true,
+        decal: { show: true },
+      },
       tooltip: {
         ...CHART_THEME.tooltip,
         trigger: 'axis',
@@ -207,6 +213,7 @@ export function CommitActivityChart({ className, data = [] }: CommitActivityChar
           type: 'line',
           data: commits,
           smooth: 0.4,
+          symbol: 'circle',
           showSymbol: false,
           symbolSize: 6,
           emphasis: {
@@ -326,6 +333,32 @@ export function CommitActivityChart({ className, data = [] }: CommitActivityChar
         opts={{ renderer: 'canvas' }}
         theme="dark"
         notMerge={false}
+      />
+
+      <ChartDataDisclosure
+        title="Commit Activity"
+        summary={
+          filteredData.length === 0
+            ? `No commit activity recorded for the ${timeframe} window.`
+            : `${metrics.total.toLocaleString()} total commits across ${filteredData.length} active days (${metrics.avgPerDay} avg/day; peak ${metrics.peakDay.commits} on ${metrics.peakDay.date}).`
+        }
+        columns={[
+          { key: 'date', label: 'Date' },
+          { key: 'commits', label: 'Commits', align: 'right' },
+        ]}
+        rows={filteredData.map((d) => ({
+          id: d.date,
+          cells: {
+            date: d.date,
+            commits: d.commits,
+          },
+          badge: {
+            color: '#8b5cf6',
+            pattern: 'solid',
+            symbol: '●',
+          },
+        }))}
+        emptyMessage="No commit activity for this timeframe."
       />
     </motion.div>
   );

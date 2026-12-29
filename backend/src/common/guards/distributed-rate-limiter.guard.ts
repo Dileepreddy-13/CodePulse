@@ -120,9 +120,9 @@ export class DistributedRateLimiterGuard implements CanActivate {
         refillRatePerSec: quota.refillRatePerSec,
         cost: 1,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.logger.warn(
-        `Redis cluster rate limit check failed for ${clientInfo.clientKey}, engaging conservative local fallback: ${err?.message || err}`,
+        `Redis cluster rate limit check failed for ${clientInfo.clientKey}, engaging conservative local fallback: ${err instanceof Error ? err.message : String(err)}`,
       );
       result = this.executeLocalFallback(clientInfo.clientKey, quota);
     }
@@ -200,7 +200,17 @@ export class DistributedRateLimiterGuard implements CanActivate {
     }
 
     // 2. Authenticated user resolution
-    const user: any = (req as any).user;
+    const user = (req as Request & {
+      user?: {
+        id?: string;
+        sub?: string;
+        userId?: string;
+        isVerifiedDeveloper?: boolean;
+        role?: string;
+        tier?: string;
+        roles?: string[];
+      };
+    }).user;
     if (user) {
       const isVerifiedDev =
         user.isVerifiedDeveloper === true ||

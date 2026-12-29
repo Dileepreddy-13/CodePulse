@@ -9,7 +9,9 @@ import {
   NotFoundException,
   HttpException,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import axios from 'axios';
 import { ConfigService } from '@nestjs/config';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
@@ -1122,6 +1124,7 @@ export class GitConflictController {
   constructor(private readonly githubService: GithubService = new GithubService()) {}
 
   @Post('resolve-conflict')
+  @UseGuards(JwtAuthGuard)
   resolveConflict(@Body() body: ResolveConflictInput): Promise<ResolveConflictResult> {
     return this.githubService.resolveGitConflict(body);
   }

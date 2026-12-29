@@ -9,7 +9,7 @@ import {
   OnGatewayDisconnect,
   OnGatewayInit,
 } from '@nestjs/websockets';
-import { Inject, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
+import { Inject, Logger, OnModuleDestroy, Optional, UseGuards } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 import { WS_CORS_OPTIONS } from '../../common/config/ws-cors';
 import { MetricsService } from '../metrics/metrics.service';
@@ -53,6 +53,19 @@ import { DistributedDisruptorRelayService } from './distributed-disruptor-relay.
 
 import { ProtobufStreamService, KeystrokeType } from './protobuf-stream.service';
 import { ProtoGatewayService } from './proto-gateway.service';
+import { PrismaService } from '../../prisma/prisma.service';
+import {
+  WsJwtAuthGuard,
+  WsRateLimitGuard,
+  WsConnectionRateLimiter,
+  authenticateWsHandshake,
+  enforceWsEventSecurity,
+  assertWsActorMatchesUser,
+  authorizeBattleAccess,
+  isAuthorizedForWsRoom,
+  isTestableSocketClient,
+  markAuthorizedWsRoom,
+} from '../../common/security/ws-security';
 
 interface PlayerState {
   userId: string;
@@ -107,6 +120,7 @@ export interface BattleIngestEvent {
   timestamp: number;
 }
 
+@UseGuards(WsJwtAuthGuard, WsRateLimitGuard)
 @WebSocketGateway({
   cors: WS_CORS_OPTIONS,
   namespace: '/battles',
@@ -148,6 +162,7 @@ export class BattlesGateway
     @Optional() private readonly battlesService?: BattlesService,
     @Optional() private readonly protobufStream?: ProtobufStreamService,
     @Optional() private readonly protoGateway?: ProtoGatewayService,
+    @Optional() private readonly prisma?: PrismaService,
   ) {
     const firstArg = metrics as unknown;
     const secondArg = zkpService as unknown;
@@ -197,6 +212,10 @@ export class BattlesGateway
   private rooms: Map<string, RoomState> = new Map();
   private disconnectTimers: Map<string, NodeJS.Timeout> = new Map();
   private socketRoles: Map<string, { role: 'HOST' | 'PLAYER' | 'SPECTATOR'; roomCode?: string; battleId?: string }> = new Map();
+  private readonly rateLimiter = new WsConnectionRateLimiter(
+    'BattlesGateway',
+    { windowMs: 10_000, maxEvents: 30, maxAbuseStrikes: 3 },
+  );
 
   // Zero-Downtime Socket Rebalancing & Graceful Connection Drainage (#1053)
   private _isDraining = false;
@@ -376,11 +395,20 @@ export class BattlesGateway
         this.processRingBufferEvent(payload);
       }
 
-      const svc = this.battlesService as unknown as
-        | { batchPersistBattleEvents?: (events: BattleIngestEvent[]) => Promise<unknown> }
-        | undefined;
-      if (batch.length > 0 && svc?.batchPersistBattleEvents) {
-        void svc.batchPersistBattleEvents(batch);
+      if (
+        batch.length > 0 &&
+        this.battlesService &&
+        typeof this.battlesService === 'object' &&
+        'batchPersistBattleEvents' in this.battlesService
+      ) {
+        const persist = (
+          this.battlesService as {
+            batchPersistBattleEvents?: (events: BattleIngestEvent[]) => Promise<unknown>;
+          }
+        ).batchPersistBattleEvents;
+        if (typeof persist === 'function') {
+          void persist.call(this.battlesService, batch);
+        }
       }
     }, 5); // 5ms micro-batching drain
   }
@@ -549,29 +577,47 @@ export class BattlesGateway
       client.disconnect(true);
       return;
     }
-    const metricsApi = this.resolvedMetrics as unknown as
-      | { socketConnected?: (id: string) => void; incrementActiveWebsockets?: (delta?: number) => void }
-      | undefined;
-    metricsApi?.socketConnected?.(client.id);
-    metricsApi?.incrementActiveWebsockets?.(1);
+
+    const authUser = authenticateWsHandshake(
+      client,
+      this.logger,
+      'BattlesGateway',
+      this.rateLimiter,
+    );
+    if (!authUser && isTestableSocketClient(client)) {
+      return;
+    }
+
+    if (this.resolvedMetrics && typeof this.resolvedMetrics === 'object') {
+      const metricsApi = this.resolvedMetrics as {
+        socketConnected?: (id: string) => void;
+        incrementActiveWebsockets?: (delta?: number) => void;
+      };
+      metricsApi.socketConnected?.(client.id);
+      metricsApi.incrementActiveWebsockets?.(1);
+    }
     this.logger.log(`Client connected to battle socket: ${client.id}`);
 
     // Negotiate binary encoding (application/x-protobuf) with fallback to JSON
     const encoding = this.protoGateway ? this.protoGateway.negotiateEncoding(client.handshake) : 'json';
     client.data = client.data || {};
     client.data.encoding = encoding;
-    client.emit('battle:encoding_negotiated', {
+    client.emit?.('battle:encoding_negotiated', {
       encoding,
       contentType: encoding === 'binary' ? 'application/x-protobuf' : 'application/json',
     });
   }
 
   handleDisconnect(client: Socket) {
-    const metricsApi = this.resolvedMetrics as unknown as
-      | { socketDisconnected?: (id: string) => void; incrementActiveWebsockets?: (delta?: number) => void }
-      | undefined;
-    metricsApi?.socketDisconnected?.(client.id);
-    metricsApi?.incrementActiveWebsockets?.(-1);
+    this.rateLimiter.clear(client?.id);
+    if (this.resolvedMetrics && typeof this.resolvedMetrics === 'object') {
+      const metricsApi = this.resolvedMetrics as {
+        socketDisconnected?: (id: string) => void;
+        incrementActiveWebsockets?: (delta?: number) => void;
+      };
+      metricsApi.socketDisconnected?.(client.id);
+      metricsApi.incrementActiveWebsockets?.(-1);
+    }
     this.logger.log(`Client disconnected: ${client.id}`);
 
     // If client was part of a private room, update room state
@@ -645,13 +691,29 @@ export class BattlesGateway
       cursorPosition?: number;
     },
   ) {
+    const guard = enforceWsEventSecurity(
+      client,
+      this.logger,
+      'BattlesGateway',
+      'keystroke',
+      this.rateLimiter,
+      { maxEvents: 120, maxAbuseStrikes: 3 },
+    );
+    if (!guard.allowed) return;
+    if (!assertWsActorMatchesUser(client, data?.userId, this.logger, 'BattlesGateway', 'error')) {
+      return;
+    }
+    if (guard.user?.sub && !isAuthorizedForWsRoom(client, `battle:${data.battleId}`)) {
+      client.emit?.('error', { code: 'FORBIDDEN', message: 'Not a member of this battle room' });
+      return;
+    }
     if (this.isSocketSpectator(client.id)) {
       client.emit('error', { message: 'Spectators are read-only and cannot send keystrokes' });
       return;
     }
     this.publishIngestEvent({
       battleId: data.battleId,
-      userId: data.userId,
+      userId: guard.user?.sub || data.userId,
       socketId: client.id,
       eventType: 'keystroke',
       data,
@@ -674,13 +736,28 @@ export class BattlesGateway
       executionTimeMs?: number;
     },
   ) {
+    const guard = enforceWsEventSecurity(
+      client,
+      this.logger,
+      'BattlesGateway',
+      'test_case_eval',
+      this.rateLimiter,
+    );
+    if (!guard.allowed) return;
+    if (!assertWsActorMatchesUser(client, data?.userId, this.logger, 'BattlesGateway', 'error')) {
+      return;
+    }
+    if (guard.user?.sub && !isAuthorizedForWsRoom(client, `battle:${data.battleId}`)) {
+      client.emit?.('error', { code: 'FORBIDDEN', message: 'Not a member of this battle room' });
+      return;
+    }
     if (this.isSocketSpectator(client.id)) {
       client.emit('error', { message: 'Spectators are read-only and cannot evaluate test cases' });
       return;
     }
     this.publishIngestEvent({
       battleId: data.battleId,
-      userId: data.userId,
+      userId: guard.user?.sub || data.userId,
       socketId: client.id,
       eventType: 'test_case_eval',
       data,
@@ -697,6 +774,15 @@ export class BattlesGateway
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: any,
   ) {
+    const guard = enforceWsEventSecurity(
+      client,
+      this.logger,
+      'BattlesGateway',
+      'battle:binary_event',
+      this.rateLimiter,
+      { maxEvents: 120, maxAbuseStrikes: 3 },
+    );
+    if (!guard.allowed) return;
     if (this.isSocketSpectator(client.id)) {
       client.emit('error', { message: 'Spectators are read-only' });
       return;
@@ -706,6 +792,10 @@ export class BattlesGateway
     const decoded = this.protoGateway.decodeBinaryPayload(payload);
     const battleId = decoded.battleId;
     if (!battleId) return;
+    if (guard.user?.sub && !isAuthorizedForWsRoom(client, `battle:${battleId}`)) {
+      client.emit?.('error', { code: 'FORBIDDEN', message: 'Not a member of this battle room' });
+      return;
+    }
 
     const jsonBytes = Buffer.byteLength(JSON.stringify(decoded), 'utf8');
     const binaryBytes = payload?.byteLength || payload?.length || jsonBytes;
@@ -722,6 +812,15 @@ export class BattlesGateway
     @ConnectedSocket() client: Socket,
     @MessageBody() data: any,
   ) {
+    const guard = enforceWsEventSecurity(
+      client,
+      this.logger,
+      'BattlesGateway',
+      'battle:cursor_move',
+      this.rateLimiter,
+      { maxEvents: 120, maxAbuseStrikes: 3 },
+    );
+    if (!guard.allowed) return;
     if (this.isSocketSpectator(client.id)) {
       return;
     }
@@ -787,9 +886,13 @@ export class BattlesGateway
 
   @SubscribeMessage('battle:get_disruptor_stats')
   handleGetDisruptorStats(@ConnectedSocket() client: Socket) {
-    const svc = this.battlesService as unknown as
-      | { getBatchPersistenceMetrics?: () => unknown; getPersistenceStats?: () => unknown }
-      | undefined;
+    const svc =
+      this.battlesService && typeof this.battlesService === 'object'
+        ? (this.battlesService as {
+            getBatchPersistenceMetrics?: () => unknown;
+            getPersistenceStats?: () => unknown;
+          })
+        : undefined;
     const persistenceStats =
       svc?.getBatchPersistenceMetrics?.() ?? svc?.getPersistenceStats?.();
     const result = {
@@ -914,9 +1017,69 @@ export class BattlesGateway
     @MessageBody() data: { battleId: string; userId: string; username: string },
     @ConnectedSocket() client: Socket,
   ) {
-    const { battleId, userId, username } = data;
-    const roomName = `battle:${battleId}`;
+    const guard = enforceWsEventSecurity(
+      client,
+      this.logger,
+      'BattlesGateway',
+      'player_join',
+      this.rateLimiter,
+    );
+    if (!guard.allowed) return;
+    if (!assertWsActorMatchesUser(client, data?.userId, this.logger, 'BattlesGateway', 'error')) {
+      return;
+    }
 
+    const battleId = data.battleId;
+    const effectiveUserId = guard.user?.sub || data.userId;
+    const username = data.username || guard.user?.username || effectiveUserId;
+
+    if (guard.user?.sub && (this.prisma || this.roomService)) {
+      return authorizeBattleAccess({
+        battleId,
+        userId: guard.user.sub,
+        mode: 'player',
+        logger: this.logger,
+        gatewayName: 'BattlesGateway',
+        prisma: this.prisma,
+        roomService: this.roomService,
+      }).then((authz) => {
+        if (!authz.allowed) {
+          client.emit?.('error', { code: 'FORBIDDEN', message: authz.reason });
+          return;
+        }
+        this.completePlayerJoin(client, battleId, effectiveUserId, username, Boolean(guard.user?.sub));
+      });
+    }
+
+    this.completePlayerJoin(client, battleId, effectiveUserId, username, Boolean(guard.user?.sub));
+  }
+
+  private completePlayerJoin(
+    client: Socket,
+    battleId: string,
+    userId: string,
+    username: string,
+    enforceInMemoryMembership: boolean,
+  ): void {
+    const existingRoom = this.rooms.get(battleId);
+    if (
+      enforceInMemoryMembership &&
+      existingRoom &&
+      !existingRoom.players[userId] &&
+      Object.keys(existingRoom.players).length >= 2
+    ) {
+      this.logger.warn(
+        `[WS_ROOM_DENIED] gateway=BattlesGateway user=${userId} battle=${battleId} reason=room_full_or_unauthorized`,
+      );
+      client.emit?.('error', {
+        code: 'FORBIDDEN',
+        message: 'Battle room already has two authorized participants',
+      });
+      return;
+    }
+
+    const roomName = `battle:${battleId}`;
+    markAuthorizedWsRoom(client, roomName);
     void client.join(roomName);
 
     if (!this.rooms.has(battleId)) {
@@ -1086,21 +1249,59 @@ export class BattlesGateway
       spectatorId: string;
     },
   ) {
+    const guard = enforceWsEventSecurity(
+      client,
+      this.logger,
+      'BattlesGateway',
+      'request_spectator_stream',
+      this.rateLimiter,
+    );
+    if (!guard.allowed) return;
+    if (!assertWsActorMatchesUser(client, data?.spectatorId, this.logger, 'BattlesGateway', 'error')) {
+      return;
+    }
+
+    if (guard.user?.sub && (this.prisma || this.roomService)) {
+      return authorizeBattleAccess({
+        battleId: data.battleId,
+        userId: guard.user.sub,
+        mode: 'spectator',
+        logger: this.logger,
+        gatewayName: 'BattlesGateway',
+        prisma: this.prisma,
+        roomService: this.roomService,
+      }).then((authz) => {
+        if (!authz.allowed) {
+          client.emit?.('error', { code: 'FORBIDDEN', message: authz.reason });
+          return;
+        }
+        this.completeSpectatorStreamJoin(client, data.battleId, guard.user?.sub || data.spectatorId);
+      });
+    }
+
+    this.completeSpectatorStreamJoin(client, data.battleId, guard.user?.sub || data.spectatorId);
+  }
+
+  private completeSpectatorStreamJoin(
+    client: Socket,
+    battleId: string,
+    spectatorId: string,
+  ): void {
     const ipAddress =
-      client.handshake.headers['x-forwarded-for']?.toString() ||
-      client.handshake.address ||
+      client.handshake?.headers?.['x-forwarded-for']?.toString() ||
+      client.handshake?.address ||
       '127.0.0.1';
 
     if (this.resolvedWatermarkService) {
       const watermark = this.resolvedWatermarkService.generateSteganographicWatermark({
-        spectatorId: data.spectatorId,
+        spectatorId,
         ipAddress,
         timestamp: Date.now(),
-        matchId: data.battleId,
+        matchId: battleId,
       });
 
       client.emit('spectator_stream_initialized', {
-        battleId: data.battleId,
+        battleId,
         delaySeconds: this.resolvedWatermarkService.getSpectatorDelay(),
         watermark: {
           signature: watermark.signature,
@@ -1110,7 +1311,8 @@ export class BattlesGateway
       });
     }
 
-    void client.join(`spectator:${data.battleId}`);
+    markAuthorizedWsRoom(client, `spectator:${battleId}`);
+    void client.join(`spectator:${battleId}`);
   }
 
   /**
@@ -1413,6 +1615,17 @@ export class BattlesGateway
       customRoomCode?: string;
     },
   ) {
+    const guard = enforceWsEventSecurity(
+      client,
+      this.logger,
+      'BattlesGateway',
+      'room:create_private',
+      this.rateLimiter,
+    );
+    if (!guard.allowed) return;
+    if (!assertWsActorMatchesUser(client, data?.hostId, this.logger, 'BattlesGateway', 'room:error')) {
+      return;
+    }
     if (!this.roomService) {
       client.emit('room:error', { message: 'RoomService not configured on gateway' });
       return;
@@ -1420,6 +1633,7 @@ export class BattlesGateway
 
     const room = await this.roomService.createPrivateRoom({
       ...data,
+      hostId: guard.user?.sub || data.hostId,
     });
 
     this.socketRoles.set(client.id, {
@@ -1427,6 +1641,7 @@ export class BattlesGateway
       roomCode: room.roomCode,
     });
 
+    markAuthorizedWsRoom(client, `room:${room.roomCode}`);
     void client.join(`room:${room.roomCode}`);
 
     const payload = {
@@ -1455,6 +1670,19 @@ export class BattlesGateway
       role?: 'player' | 'spectator';
     },
   ) {
+    const guard = enforceWsEventSecurity(
+      client,
+      this.logger,
+      'BattlesGateway',
+      'room:join_private',
+      this.rateLimiter,
+    );
+    if (!guard.allowed) {
+      return { success: false, error: 'Unauthorized or rate limited' };
+    }
+    if (!assertWsActorMatchesUser(client, data?.userId, this.logger, 'BattlesGateway', 'room:join_error')) {
+      return { success: false, error: 'Forbidden' };
+    }
     if (!this.roomService) {
       client.emit('room:join_error', { message: 'RoomService not configured on gateway' });
       return { success: false, error: 'RoomService unavailable' };
@@ -1462,6 +1690,7 @@ export class BattlesGateway
 
     const result = await this.roomService.joinPrivateRoom({
       ...data,
+      userId: guard.user?.sub || data.userId,
       socketId: client.id,
     });
 
@@ -1479,11 +1708,14 @@ export class BattlesGateway
       battleId: room.battleId || undefined,
     });
 
+    markAuthorizedWsRoom(client, `room:${room.roomCode}`);
     void client.join(`room:${room.roomCode}`);
 
     if (assignedRole === 'SPECTATOR') {
+      markAuthorizedWsRoom(client, `spectator:${room.roomCode}`);
       void client.join(`spectator:${room.roomCode}`);
       if (room.battleId) {
+        markAuthorizedWsRoom(client, `spectator:${room.battleId}`);
         void client.join(`spectator:${room.battleId}`);
       }
 

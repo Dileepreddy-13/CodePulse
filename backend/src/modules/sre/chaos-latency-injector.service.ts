@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 export interface ChaosConfig {
   enabled: boolean;
   probability: number;
@@ -23,7 +25,7 @@ export class ChaosLatencyInjectorService {
     // Safety clamp: ensure probability does not exceed blast radius
     const effectiveProb = Math.min(this.config.probability, this.config.maxBlastRadiusPercent / 100);
 
-    if (Math.random() < effectiveProb) {
+    if ((randomInt(0, 1_000_000) / 1_000_000) < effectiveProb) {
       await new Promise(r => setTimeout(r, this.config.addedLatencyMs));
       return true;
     }

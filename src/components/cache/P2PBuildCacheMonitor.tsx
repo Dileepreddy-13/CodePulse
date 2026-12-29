@@ -44,9 +44,15 @@ export default function P2PBuildCacheMonitor() {
     const { data, isLoading } = useQuery<MeshDiscoveryResponse>({
         queryKey: ['p2p-cache-mesh'],
         queryFn: async () => {
-            const res = await fetch('/api/p2p-cache');
-            if (!res.ok) throw new Error(`P2P Discovery API failed (${res.status})`);
-            return res.json();
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 10_000);
+            try {
+                const res = await fetch('/api/p2p-cache', { signal: controller.signal });
+                if (!res.ok) throw new Error(`P2P Discovery API failed (${res.status})`);
+                return res.json();
+            } finally {
+                clearTimeout(timer);
+            }
         },
         refetchInterval: 8000,
     });

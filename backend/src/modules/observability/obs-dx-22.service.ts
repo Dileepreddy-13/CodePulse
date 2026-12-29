@@ -1,3 +1,5 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+
 /**
  * Architecture Service: Distributed System Chaos Experiment Runner
  * Subsystem: Advanced Observability & Developer Experience [OBS-DX-22]
@@ -47,7 +49,7 @@ export class ChaosExperimentRunnerService {
 
   public registerExperiment(spec: ChaosExperimentSpec): void {
     if (spec.maxTargetPercentage > 0.20) {
-      throw new Error('Blast radius safety violation: max target percentage cannot exceed 20%');
+      throw new BadRequestException('Blast radius safety violation: max target percentage cannot exceed 20%');
     }
     this.experiments.set(spec.id, spec);
   }
@@ -72,7 +74,7 @@ export class ChaosExperimentRunnerService {
   ): Promise<ChaosExecutionReport> {
     const spec = this.experiments.get(experimentId);
     if (!spec) {
-      throw new Error('Chaos experiment not found: ' + experimentId);
+      throw new NotFoundException('Chaos experiment not found: ' + experimentId);
     }
 
     if (this.isEmergencyAborted) {

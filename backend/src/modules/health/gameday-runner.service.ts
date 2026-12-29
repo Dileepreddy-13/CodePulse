@@ -123,15 +123,9 @@ export class GameDayRunnerService {
    * Check if the current environment allows running disaster recovery drills.
    */
   public isEnvironmentAllowed(): boolean {
-    const env = (
-      this.config?.get<string>('NODE_ENV') ??
-      process.env.NODE_ENV ??
-      'development'
-    ).toLowerCase();
+    const env = this.getEnvironment();
 
-    const allowDrills =
-      this.config?.get<string>('ALLOW_GAMEDAY_DRILLS') ??
-      process.env.ALLOW_GAMEDAY_DRILLS;
+    const allowDrills = this.config?.get<string>('ALLOW_GAMEDAY_DRILLS');
 
     if (allowDrills === 'true') {
       return true;
@@ -151,9 +145,7 @@ export class GameDayRunnerService {
    */
   public getEnvironment(): string {
     return (
-      this.config?.get<string>('NODE_ENV') ??
-      process.env.NODE_ENV ??
-      'development'
+      this.config?.get<string>('NODE_ENV') ?? 'development'
     ).toLowerCase();
   }
 

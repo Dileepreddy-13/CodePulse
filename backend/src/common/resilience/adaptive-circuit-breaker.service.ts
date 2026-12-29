@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 
 export type CircuitState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';
 
@@ -16,19 +17,21 @@ export class CircuitBreakerOpenException extends Error {
   }
 }
 
+export interface CircuitEntry {
+  state: CircuitState;
+  consecutiveFailures: number;
+  consecutiveSuccesses: number;
+  currentResetTimeoutMs: number;
+  nextProbeTimeMs: number;
+  totalCalls: number;
+  totalFastFailed: number;
+}
+
 @Injectable()
 export class AdaptiveCircuitBreakerService {
   private readonly logger = new Logger(AdaptiveCircuitBreakerService.name);
 
-  private readonly circuits = new Map<string, {
-    state: CircuitState;
-    consecutiveFailures: number;
-    consecutiveSuccesses: number;
-    currentResetTimeoutMs: number;
-    nextProbeTimeMs: number;
-    totalCalls: number;
-    totalFastFailed: number;
-  }>();
+  private readonly circuits = new Map<string, CircuitEntry>();
 
   private readonly defaultConfig: CircuitBreakerConfig = {
     failureThreshold: 5,
@@ -91,7 +94,7 @@ export class AdaptiveCircuitBreakerService {
     }
   }
 
-  private handleSuccess(serviceName: string, circuit: any, config: CircuitBreakerConfig): void {
+  private handleSuccess(serviceName: string, circuit: CircuitEntry, config: CircuitBreakerConfig): void {
     if (circuit.state === 'HALF_OPEN') {
       circuit.consecutiveSuccesses++;
       if (circuit.consecutiveSuccesses >= config.successThreshold) {
@@ -103,12 +106,12 @@ export class AdaptiveCircuitBreakerService {
     }
   }
 
-  private handleFailure(serviceName: string, circuit: any, config: CircuitBreakerConfig): void {
+  private handleFailure(serviceName: string, circuit: CircuitEntry, config: CircuitBreakerConfig): void {
     circuit.consecutiveFailures++;
 
     if (circuit.state === 'HALF_OPEN') {
       // Canary probe failed: double backoff with jitter and revert to OPEN
-      const jitter = Math.random() * 0.3 * circuit.currentResetTimeoutMs;
+      const jitter = (randomInt(0, 1_000_000) / 1_000_000) * 0.3 * circuit.currentResetTimeoutMs;
       circuit.currentResetTimeoutMs = Math.min(
         config.maxResetTimeoutMs,
         circuit.currentResetTimeoutMs * 2 + jitter,
@@ -123,7 +126,7 @@ export class AdaptiveCircuitBreakerService {
     }
   }
 
-  private transitionTo(serviceName: string, circuit: any, newState: CircuitState): void {
+  private transitionTo(serviceName: string, circuit: CircuitEntry, newState: CircuitState): void {
     const prevState = circuit.state;
     circuit.state = newState;
     circuit.consecutiveSuccesses = 0;

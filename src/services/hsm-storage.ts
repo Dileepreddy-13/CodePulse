@@ -75,9 +75,26 @@ export interface HsmCostComparison {
   savingsPercentage: number;
 }
 
+export interface HsmSlotHealth {
+  slotId: string;
+  role: 'PRIMARY' | 'STANDBY';
+  healthy: boolean;
+  keyHandle: string;
+  lastCheckedAt: number;
+}
+
+export interface HsmSlotFailoverResult {
+  previousSlotId: string | null;
+  activeSlotId: string;
+  activeKeyHandle: string;
+  switchedAt: number;
+}
+
 export class ClientHsmStorageManager {
   private readonly baseUrl: string;
   private readonly activeRestorations = new Map<string, RestorationProgress>();
+  private readonly slots = new Map<string, HsmSlotHealth>();
+  private activeSlotId: string | null = null;
 
   // Cloud & NVMe Storage Unit Economics ($ per GB / month)
   public static readonly HOT_TIER_COST_PER_GB = 0.25; // NVMe Local Storage
@@ -92,7 +109,7 @@ export class ClientHsmStorageManager {
    * Transparently retrieves commit diff content regardless of underlying storage tier
    */
   async getCommitDiff(repositoryId: string, commitSha: string): Promise<RetrievedCommitArchive> {
-    const res = await fetch(
+    const res = await this.fetchWithTimeout(
       `${this.baseUrl}/commit/${encodeURIComponent(repositoryId)}/${encodeURIComponent(commitSha)}`,
     );
     if (!res.ok) {
@@ -105,7 +122,7 @@ export class ClientHsmStorageManager {
    * Transparently retrieves match replay recordings
    */
   async getMatchReplay(battleId: string): Promise<RetrievedReplayArchive> {
-    const res = await fetch(`${this.baseUrl}/replay/${encodeURIComponent(battleId)}`);
+    const res = await this.fetchWithTimeout(`${this.baseUrl}/replay/${encodeURIComponent(battleId)}`);
     if (!res.ok) {
       throw new Error(`Failed to retrieve replay for battle ${battleId} (status: ${res.status})`);
     }
@@ -119,7 +136,7 @@ export class ClientHsmStorageManager {
     assetId: string,
     tier: RestoreGlacierTier = 'Standard',
   ): Promise<RestorationProgress> {
-    const res = await fetch(
+    const res = await this.fetchWithTimeout(
       `${this.baseUrl}/hsm/restore/${encodeURIComponent(assetId)}?tier=${tier}`,
       { method: 'POST' },
     );
@@ -135,7 +152,7 @@ export class ClientHsmStorageManager {
    * Queries real-time restoration progress for Glacier cold assets
    */
   async getRestoreStatus(assetId: string): Promise<RestorationProgress> {
-    const res = await fetch(
+    const res = await this.fetchWithTimeout(
       `${this.baseUrl}/hsm/restore/status/${encodeURIComponent(assetId)}`,
     );
     if (!res.ok) {
@@ -150,7 +167,7 @@ export class ClientHsmStorageManager {
    * Manually triggers lifecycle tiering migration (30d -> Warm, 90d -> Cold)
    */
   async triggerLifecycleMigration(): Promise<LifecycleMigrationResult> {
-    const res = await fetch(`${this.baseUrl}/hsm/lifecycle`, { method: 'POST' });
+    const res = await this.fetchWithTimeout(`${this.baseUrl}/hsm/lifecycle`, { method: 'POST' });
     if (!res.ok) {
       throw new Error(`Failed to trigger lifecycle migration (status: ${res.status})`);
     }
@@ -161,7 +178,7 @@ export class ClientHsmStorageManager {
    * Fetches storage tier breakdown and cost audit report
    */
   async getStorageTierAudit(): Promise<StorageTierAuditReport> {
-    const res = await fetch(`${this.baseUrl}/hsm/audit`);
+    const res = await this.fetchWithTimeout(`${this.baseUrl}/hsm/audit`);
     if (!res.ok) {
       throw new Error(`Failed to get storage audit report (status: ${res.status})`);
     }
@@ -203,6 +220,91 @@ export class ClientHsmStorageManager {
    */
   public isRestorationRequired(tier: StorageTier): boolean {
     return tier === 'COLD';
+  }
+
+  /**
+   * Registers a primary or standby HSM slot using an opaque key handle (never raw key material).
+   */
+  public registerSlot(slotId: string, keyHandle: string, role: 'PRIMARY' | 'STANDBY' = 'STANDBY'): void {
+    const trimmedHandle = keyHandle.trim();
+    if (!slotId.trim() || !trimmedHandle) {
+      throw new Error('slotId and opaque keyHandle are required');
+    }
+    this.slots.set(slotId, {
+      slotId,
+      role,
+      healthy: true,
+      keyHandle: trimmedHandle,
+      lastCheckedAt: Date.now(),
+    });
+    if (role === 'PRIMARY' || this.activeSlotId === null) {
+      this.activeSlotId = slotId;
+    }
+  }
+
+  /**
+   * Returns the currently active HSM slot ID.
+   */
+  public getActiveSlotId(): string | null {
+    return this.activeSlotId;
+  }
+
+  /**
+   * Probes an HSM slot health endpoint without exposing private key material.
+   */
+  private async fetchWithTimeout(
+    input: string,
+    init: RequestInit = {},
+    timeoutMs = 10_000,
+  ): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(input, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  public async probeSlotHealth(slotId: string): Promise<HsmSlotHealth> {
+    const slot = this.slots.get(slotId);
+    if (!slot) {
+      throw new Error(`Unknown HSM slot: ${slotId}`);
+    }
+    try {
+      const res = await this.fetchWithTimeout(`${this.baseUrl}/hsm/slots/${encodeURIComponent(slotId)}/health`);
+      slot.healthy = res.ok;
+    } catch {
+      slot.healthy = false;
+    }
+    slot.lastCheckedAt = Date.now();
+    return { ...slot };
+  }
+
+  /**
+   * Atomically switches active slot from unhealthy primary to a healthy standby slot.
+   */
+  public async failoverSlot(): Promise<HsmSlotFailoverResult> {
+    const previousSlotId = this.activeSlotId;
+    for (const [candidateId, candidate] of this.slots.entries()) {
+      if (candidateId === previousSlotId) continue;
+      const health = await this.probeSlotHealth(candidateId);
+      if (health.healthy) {
+        const previous = previousSlotId ? this.slots.get(previousSlotId) : undefined;
+        if (previous) {
+          previous.role = 'STANDBY';
+        }
+        candidate.role = 'PRIMARY';
+        this.activeSlotId = candidateId;
+        return {
+          previousSlotId,
+          activeSlotId: candidateId,
+          activeKeyHandle: candidate.keyHandle,
+          switchedAt: Date.now(),
+        };
+      }
+    }
+    throw new Error('No healthy standby HSM slot available for failover');
   }
 }
 

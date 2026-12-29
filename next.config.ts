@@ -1,7 +1,24 @@
 import type { NextConfig } from "next";
+import { GITHUB_CACHE_PROFILES } from "./src/lib/cache/github-cache-config";
+import { API_SECURITY_HEADERS } from "./src/lib/security/api-security-headers";
 
 const nextConfig: NextConfig = {
+  async headers() {
+    return [
+      {
+        source: "/api/:path*",
+        headers: [...API_SECURITY_HEADERS],
+      },
+    ];
+  },
   turbopack: {},
+  cacheLife: {
+    githubDeveloper: {
+      stale: GITHUB_CACHE_PROFILES.githubDeveloper.stale,
+      revalidate: GITHUB_CACHE_PROFILES.githubDeveloper.revalidate,
+      expire: GITHUB_CACHE_PROFILES.githubDeveloper.expire,
+    },
+  },
   output: process.env.BUILD_STANDALONE === "true" ? "standalone" : undefined,
   productionBrowserSourceMaps: false,
   compiler: {

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   attachAuth401RefreshInterceptor,
+  ErrorLogger,
   type AxiosLikeClient,
   type AxiosLikeError,
   type AxiosLikeRequestConfig,
@@ -121,5 +122,24 @@ describe("HTTP 401 Axios Interceptor & Supabase Token Refresh (#6160)", () => {
 
     await expect(triggerFail(make401("/api/c"))).rejects.toThrow("Unauthorized");
     expect(onRefreshFailed).toHaveBeenCalledTimes(1);
+  });
+
+  it("attaches requestId, ISO timestamp, route, and message to logged API error events", () => {
+    const logger = new ErrorLogger();
+    const entry = logger.error("Upstream timeout", {
+      route: "/api/v1/analytics",
+      requestId: "req-abc-123",
+    });
+
+    expect(entry.requestId).toBe("req-abc-123");
+    expect(entry.route).toBe("/api/v1/analytics");
+    expect(entry.message).toBe("Upstream timeout");
+    expect(() => new Date(entry.timestamp).toISOString()).not.toThrow();
+
+    const fallbackEntry = logger.error("Unhandled failure", {
+      url: "/api/v1/battles",
+    });
+    expect(fallbackEntry.requestId.length).toBeGreaterThan(0);
+    expect(fallbackEntry.route).toBe("/api/v1/battles");
   });
 });

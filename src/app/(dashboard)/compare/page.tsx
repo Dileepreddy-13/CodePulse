@@ -21,6 +21,9 @@ import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CompareShareCard } from "@/components/compare/compare-share-card";
 import { RadarExportModal } from "@/components/compare/radar-export-modal";
+import { StackOverflowCard } from "@/components/cards/stack-overflow-card";
+import { useLinkedStackOverflowId } from "@/hooks/use-stackoverflow-link";
+import { SelfHistoryCompare } from "@/components/compare/self-history-compare";
 import {
   buildCompareUrlSearch,
   buildMultiCompareUrlSearch,
@@ -28,6 +31,7 @@ import {
   MAX_COMPARE_DEVELOPERS,
   parseCompareQueryParams,
   parseMultiCompareQueryParams,
+  reconcileRecentComparisons,
 } from "./compare-url";
 
 // Types
@@ -54,11 +58,24 @@ interface DevData {
   location?: string;
   joinedAt?: string;
   score: number;
+  stackOverflowUserId?: string | null;
   persona: { title: string; icon?: ComponentType<{ className?: string }>; iconName?: string; type: string };
   habit: { title: string; iconName: string };
   globalRank: { title: string; percentile: number; color: string };
   frameworks: Record<string, number>;
+  repoFilter?: {
+    excludedCount: number;
+    excludedBreakdown: {
+      forks: number;
+      archived: number;
+      templates: number;
+    };
+    includeForks: boolean;
+    includeArchived: boolean;
+    includeTemplates: boolean;
+  };
   topLanguages: { name: string; count: number }[];
+  topLanguages: { name: string; count: number; bytes?: number; percentage?: number }[];
   stats: DevStats;
 }
 
@@ -317,6 +334,7 @@ function readStoredGithubToken(): string {
 
 function CompareDashboard() {
   const { data: currentUser } = useCurrentUser();
+  const { stackOverflowUserId } = useLinkedStackOverflowId(currentUser?.id);
   const searchParams = useSearchParams();
   useRouter();
 
@@ -352,7 +370,27 @@ function CompareDashboard() {
   const [showTokenInput, setShowTokenInput] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isRadarExportOpen, setIsRadarExportOpen] = useState(false);
+  const [includeExcludedRepos, setIncludeExcludedRepos] = useState(false);
+  const [compareMode, setCompareMode] = useState<"developers" | "self">(() =>
+    searchParams.get("mode") === "self" ? "self" : "developers",
+  );
   const lastSearchParamsRef = useRef<string | null>(null);
+
+  const handleSelectMode = useCallback(
+    (nextMode: "developers" | "self") => {
+      setCompareMode(nextMode);
+      const nextParams = new URLSearchParams(searchParams.toString());
+      if (nextMode === "self") {
+        nextParams.set("mode", "self");
+      } else {
+        nextParams.delete("mode");
+      }
+      const query = nextParams.toString();
+      const targetUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
+      window.history.replaceState(null, "", targetUrl);
+    },
+    [searchParams],
+  );
 
   const search1 =
     search1Input ?? (initialQ1 || (!dev1 ? currentUser?.username ?? "" : ""));
@@ -379,14 +417,37 @@ function CompareDashboard() {
   };
 
   // Sync to local storage
-  const saveRecent = useCallback((u1: string, u2: string) => {
-    setRecentComparisons(prev => {
-      const filtered = prev.filter(p => !(p.u1 === u1 && p.u2 === u2));
-      const next = [{u1, u2}, ...filtered].slice(0, 5);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      return next;
-    });
-  }, []);
+  const saveRecent = useCallback(
+    (
+      u1: string,
+      u2: string,
+      renames?: Record<string, string>,
+      removed?: string[],
+    ) => {
+      setRecentComparisons((prev) => {
+        const next = reconcileRecentComparisons(prev, {
+          renames,
+          removed,
+          prepend: { u1, u2 },
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
+    },
+    [],
+  );
+
+  const reconcileRecentErrors = useCallback(
+    (renames: Record<string, string>, removed: string[]) => {
+      if (Object.keys(renames).length === 0 && removed.length === 0) return;
+      setRecentComparisons((prev) => {
+        const next = reconcileRecentComparisons(prev, { renames, removed });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
+    },
+    [],
+  );
 
   const clearRecent = () => {
     setRecentComparisons([]);
@@ -405,10 +466,11 @@ function CompareDashboard() {
     async (
       username: string,
       forceRefresh = false,
+      includeExcluded = includeExcludedRepos,
     ): Promise<{ data: DevData | null; status?: number }> => {
       if (!username) return { data: null };
       try {
-        const fetchUrl = `/api/github/developer?username=${encodeURIComponent(username)}${forceRefresh ? "&force=true" : ""}`;
+        const fetchUrl = `/api/github/developer?username=${encodeURIComponent(username)}${forceRefresh ? "&force=true" : ""}${includeExcluded ? "&includeExcluded=true" : ""}`;
         const headers: Record<string, string> = {};
         if (githubToken) {
           headers["Authorization"] = `Bearer ${githubToken}`;
@@ -422,7 +484,7 @@ function CompareDashboard() {
         return { data: null };
       }
     },
-    [githubToken],
+    [githubToken, includeExcludedRepos],
   );
 
   const handleCompare = useCallback(async (
@@ -430,7 +492,12 @@ function CompareDashboard() {
     u2: string,
     forceRefresh = false,
     explicitExtras?: string[],
+    includeExcludedOverride?: boolean,
   ) => {
+    const effectiveIncludeExcluded =
+      includeExcludedOverride !== undefined
+        ? includeExcludedOverride
+        : includeExcludedRepos;
     const q1 = u1.trim();
     const q2 = u2.trim();
     const extras = (explicitExtras ?? extraSearches)
@@ -455,14 +522,24 @@ function CompareDashboard() {
     syncCompareUrl(q1, q2, extras);
 
     const results = await Promise.all(
-      allQueries.map((handle) => fetchDevData(handle, forceRefresh)),
+      allQueries.map((handle) =>
+        fetchDevData(handle, forceRefresh, effectiveIncludeExcluded),
+      ),
     );
 
     const missing: string[] = [];
+    const notFoundHandles: string[] = [];
+    const renames: Record<string, string> = {};
     let rateLimited = false;
     results.forEach((res, idx) => {
+      const queried = allQueries[idx];
       if (!res.data) {
-        missing.push(allQueries[idx]);
+        missing.push(queried);
+        if (res.status === 404) {
+          notFoundHandles.push(queried);
+        }
+      } else if (res.data.username.toLowerCase() !== queried.toLowerCase()) {
+        renames[queried] = res.data.username;
       }
       if (res.status === 429) {
         rateLimited = true;
@@ -476,19 +553,34 @@ function CompareDashboard() {
 
     if (missing.length === 0) {
       const resolvedNames = results.map((r) => r.data!.username);
-      saveRecent(resolvedNames[0], resolvedNames[1]);
+      if (resolvedNames[0] !== q1) setSearch1(resolvedNames[0]);
+      if (resolvedNames[1] !== q2) setSearch2(resolvedNames[1]);
+      if (resolvedNames.length > 2) {
+        setExtraSearches(resolvedNames.slice(2));
+      }
+      saveRecent(resolvedNames[0], resolvedNames[1], renames, notFoundHandles);
       syncCompareUrl(resolvedNames[0], resolvedNames[1], resolvedNames.slice(2));
     } else {
+      reconcileRecentErrors(renames, notFoundHandles);
       const message = rateLimited
         ? "GitHub API rate limit exceeded. Add a GitHub token or wait a moment before trying again."
-        : `Could not find GitHub user${missing.length > 1 ? "s" : ""} ${missing.map((u) => `"${u}"`).join(" and ")}. Check that the username${missing.length > 1 ? "s are" : " is"} spelled correctly and try again.`;
+        : `Could not find GitHub user${missing.length > 1 ? "s" : ""} ${missing.map((u) => `"${u}"`).join(" and ")}. Check that the username${missing.length > 1 ? "s are" : " is"} spelled correctly, or try the updated handle if the account was renamed.`;
       setError(message);
       toast.error(rateLimited ? "Rate limit exceeded" : "Invalid username(s)", {
         description: message,
       });
     }
     setIsLoading(false);
-  }, [extraSearches, fetchDevData, saveRecent, setSearch1, syncCompareUrl]);
+  }, [extraSearches, fetchDevData, includeExcludedRepos, saveRecent, setSearch1, syncCompareUrl]);
+
+  const handleToggleIncludeExcluded = () => {
+    const nextValue = !includeExcludedRepos;
+    setIncludeExcludedRepos(nextValue);
+    if (search1.trim() && search2.trim()) {
+      void handleCompare(search1, search2, false, extraSearches, nextValue);
+    }
+  };
+  }, [extraSearches, fetchDevData, reconcileRecentErrors, saveRecent, setSearch1, syncCompareUrl]);
 
   // Trigger comparison automatically when URL query params provide user1..user4
   useEffect(() => {
@@ -624,12 +716,32 @@ function CompareDashboard() {
               aria-label="Comparison Mode"
               className="inline-flex items-center gap-1 p-1 rounded-xl border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5"
             >
-              <span
-                aria-current="page"
-                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-[#141414] text-gray-900 dark:text-white shadow-sm"
+              <button
+                type="button"
+                aria-current={compareMode === "developers" ? "page" : undefined}
+                onClick={() => handleSelectMode("developers")}
+                className={cn(
+                  "px-4 py-1.5 rounded-lg text-xs transition-colors",
+                  compareMode === "developers"
+                    ? "font-semibold bg-white dark:bg-[#141414] text-gray-900 dark:text-white shadow-sm"
+                    : "font-medium text-[#A1A1AA] hover:text-gray-900 dark:hover:text-white",
+                )}
               >
                 Developers
-              </span>
+              </button>
+              <button
+                type="button"
+                aria-current={compareMode === "self" ? "page" : undefined}
+                onClick={() => handleSelectMode("self")}
+                className={cn(
+                  "px-4 py-1.5 rounded-lg text-xs transition-colors",
+                  compareMode === "self"
+                    ? "font-semibold bg-white dark:bg-[#141414] text-gray-900 dark:text-white shadow-sm"
+                    : "font-medium text-[#A1A1AA] hover:text-gray-900 dark:hover:text-white",
+                )}
+              >
+                Compare with Past
+              </button>
               <Link
                 href="/compare/repositories"
                 className="px-4 py-1.5 rounded-lg text-xs font-medium text-[#A1A1AA] hover:text-gray-900 dark:hover:text-white transition-colors"
@@ -640,6 +752,10 @@ function CompareDashboard() {
           </div>
         </div>
 
+        {compareMode === "self" ? (
+          <SelfHistoryCompare />
+        ) : (
+        <>
         <div className="mb-10">
           <div className="flex flex-col sm:flex-row items-stretch gap-3 max-w-2xl mx-auto">
             <div className="relative flex-1">
@@ -752,12 +868,13 @@ function CompareDashboard() {
             >
               <AlertCircle className="w-4 h-4 shrink-0" />
               <p>{error}</p>
-              <button onClick={() => setError("")} className="ml-auto hover:opacity-70"><X className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setError("")} className="ml-auto hover:opacity-70"><X className="w-4 h-4" /></button>
             </motion.div>
           )}
 
           <div className="max-w-2xl mx-auto mt-4 flex flex-col items-center">
             <button 
+              type="button"
               onClick={() => setShowTokenInput(!showTokenInput)}
               className="text-xs text-[#A1A1AA] hover:text-white flex items-center gap-1.5 transition-colors"
             >
@@ -928,6 +1045,7 @@ function CompareDashboard() {
                     {isTwoDevMode && (
                       <>
                         <button
+                          type="button"
                           onClick={() => setIsRadarExportOpen(true)}
                           className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow-lg transition-all"
                         >
@@ -935,6 +1053,7 @@ function CompareDashboard() {
                           <span>Export Skill Radar</span>
                         </button>
                         <button
+                          type="button"
                           onClick={() => setIsShareModalOpen(true)}
                           className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-lg transition-all"
                         >
@@ -945,6 +1064,47 @@ function CompareDashboard() {
                     )}
                   </div>
                 </div>
+
+                {comparedDevs.some((d) => (d.repoFilter?.excludedCount ?? 0) > 0) || includeExcludedRepos ? (
+                  (() => {
+                    const totalExcluded = comparedDevs.reduce(
+                      (sum, d) => sum + (d.repoFilter?.excludedCount ?? 0),
+                      0,
+                    );
+                    return (
+                      <div
+                        data-testid="repo-filter-banner"
+                        className="rounded-2xl border border-black/10 dark:border-white/10 bg-gray-50/80 dark:bg-[#0d0d10] px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs"
+                      >
+                        <div className="flex items-center gap-2 text-gray-700 dark:text-zinc-300">
+                          <GitBranch className="w-4 h-4 text-[#A1A1AA] shrink-0" aria-hidden="true" />
+                          <span>
+                            {includeExcludedRepos
+                              ? "Including forks, archived, and template repositories in totals."
+                              : `${totalExcluded} forked, archived, or template ${totalExcluded === 1 ? "repository" : "repositories"} excluded from totals.`}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={includeExcludedRepos}
+                          onClick={handleToggleIncludeExcluded}
+                          disabled={isLoading}
+                          className={cn(
+                            "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors shrink-0",
+                            includeExcludedRepos
+                              ? "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"
+                              : "bg-white dark:bg-[#141414] text-gray-800 dark:text-zinc-200 border-black/10 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/10",
+                          )}
+                        >
+                          {includeExcludedRepos
+                            ? "Exclude forks & archived"
+                            : "Include forks & archived"}
+                        </button>
+                      </div>
+                    );
+                  })()
+                ) : null}
 
                 {isTwoDevMode && dev1 && dev2 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6 relative">
@@ -993,6 +1153,33 @@ function CompareDashboard() {
                   headToHead={isTwoDevMode ? headToHead.data : undefined}
                 />
 
+                {(() => {
+                  const linkedCards = comparedDevs
+                    .map((dev) => {
+                      const matchesCurrent =
+                        Boolean(currentUser?.username) &&
+                        dev.username.toLowerCase() === currentUser!.username.toLowerCase();
+                      const soId =
+                        dev.stackOverflowUserId ??
+                        (matchesCurrent ? stackOverflowUserId : null);
+                      return soId ? { dev, soId } : null;
+                    })
+                    .filter((item): item is { dev: DevData; soId: string } => Boolean(item));
+
+                  if (linkedCards.length === 0) return null;
+                  return (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {linkedCards.map(({ dev, soId }) => (
+                        <StackOverflowCard
+                          key={dev.username}
+                          userId={soId}
+                          username={dev.username}
+                        />
+                      ))}
+                    </div>
+                  );
+                })()}
+
                 {isTwoDevMode && dev1 && dev2 && (
                   <div>
                     <h2 className="text-xs text-[#A1A1AA] uppercase tracking-widest font-medium mb-4">Stats Showdown</h2>
@@ -1039,7 +1226,12 @@ function CompareDashboard() {
                               <div className="space-y-3">
                                 {dev.topLanguages.map((lang) => {
                                   const total = dev.topLanguages.reduce((a, b) => a + b.count, 0);
-                                  const pct = total > 0 ? Math.round((lang.count / total) * 100) : 0;
+                                  const pct =
+                                    typeof lang.percentage === "number"
+                                      ? lang.percentage
+                                      : total > 0
+                                        ? Math.round((lang.count / total) * 100)
+                                        : 0;
                                   return (
                                     <div key={lang.name}>
                                       <div className="flex justify-between items-center mb-1 text-xs">
@@ -1257,6 +1449,8 @@ function CompareDashboard() {
               )}
             </motion.div>
           )
+        )}
+        </>
         )}
       </div>
     </div>

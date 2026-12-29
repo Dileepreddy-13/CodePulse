@@ -196,8 +196,28 @@ export class DisputeService {
     @Optional() private readonly scyllaService?: ScyllaKeystrokeService,
   ) {}
 
+  private isEsportsDisputePrismaAdapter(
+    client: unknown,
+  ): client is EsportsDisputePrismaAdapter {
+    if (typeof client !== 'object' || client === null) {
+      return false;
+    }
+    const c = client as Record<string, unknown>;
+    return (
+      typeof c.battle === 'object' &&
+      c.battle !== null &&
+      typeof c.matchDispute === 'object' &&
+      c.matchDispute !== null &&
+      typeof c.disputeSnapshot === 'object' &&
+      c.disputeSnapshot !== null &&
+      typeof c.$transaction === 'function'
+    );
+  }
+
   private get db(): EsportsDisputePrismaAdapter | undefined {
-    return this.prisma as unknown as EsportsDisputePrismaAdapter | undefined;
+    return this.isEsportsDisputePrismaAdapter(this.prisma)
+      ? this.prisma
+      : undefined;
   }
 
   /**

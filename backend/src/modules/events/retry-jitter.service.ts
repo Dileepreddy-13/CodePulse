@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 
 export type CircuitBreakerState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';
 
@@ -16,6 +17,17 @@ export interface CircuitBreakerTelemetry {
   lastStateChangeTimestamp: number;
   lastFailureTimestamp: number | null;
 }
+
+export interface RetryExecutionOptions {
+  maxRetries?: number;
+  baseDelayMs?: number;
+  capDelayMs?: number;
+  isIdempotent?: boolean;
+  allowNonIdempotentRetry?: boolean;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+const TRANSIENT_HTTP_STATUSES = new Set([429, 502, 503, 504]);
 
 @Injectable()
 export class RetryJitterService {
@@ -43,8 +55,8 @@ export class RetryJitterService {
    * sleep = random_between(0, min(cap, base * 2^attempt))
    */
   public calculateFullJitter(attempt: number, baseMs = 100, capMs = 10000): number {
-    const exponential = Math.min(capMs, baseMs * Math.pow(2, attempt));
-    return Math.floor(Math.random() * exponential);
+    const exponential = Math.floor(Math.min(capMs, baseMs * Math.pow(2, attempt)));
+    return exponential > 0 ? randomInt(0, exponential) : 0;
   }
 
   /**
@@ -54,7 +66,8 @@ export class RetryJitterService {
   public calculateDecorrelatedJitter(prevSleepMs: number, baseMs = 100, capMs = 10000): number {
     const minVal = baseMs;
     const maxVal = Math.max(minVal, prevSleepMs * 3);
-    const randomized = Math.floor(minVal + Math.random() * (maxVal - minVal));
+    const span = Math.floor(maxVal - minVal);
+    const randomized = Math.floor(minVal) + (span > 0 ? randomInt(0, span) : 0);
     return Math.min(capMs, randomized);
   }
 
@@ -119,6 +132,55 @@ export class RetryJitterService {
     this.consecutiveSuccesses = 0;
     this.lastStateChange = Date.now();
     this.lastFailureTime = null;
+  }
+
+  /**
+   * Determines whether an error represents a retryable transient upstream failure.
+   */
+  public isTransientError(error: unknown): boolean {
+    if (!error || typeof error !== 'object') {
+      return false;
+    }
+    const candidate = error as { status?: number; statusCode?: number; response?: { status?: number } };
+    const status = candidate.status ?? candidate.statusCode ?? candidate.response?.status;
+    if (typeof status === 'number') {
+      return TRANSIENT_HTTP_STATUSES.has(status);
+    }
+    return false;
+  }
+
+  /**
+   * Executes an async operation with full-jitter backoff for transient upstream errors
+   * (HTTP 429, 502, 503, 504), skipping retries on other 4xx client errors.
+   */
+  public async executeWithRetry<T>(
+    operation: () => Promise<T>,
+    options: RetryExecutionOptions = {},
+  ): Promise<T> {
+    const maxRetries = Math.max(0, options.maxRetries ?? 3);
+    const baseDelayMs = Math.max(1, options.baseDelayMs ?? 100);
+    const capDelayMs = Math.max(baseDelayMs, options.capDelayMs ?? 10000);
+    const canRetryOperation =
+      options.isIdempotent !== false || options.allowNonIdempotentRetry === true;
+    const sleep =
+      options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+    let attempt = 0;
+    while (true) {
+      try {
+        const result = await operation();
+        this.recordSuccess();
+        return result;
+      } catch (error) {
+        this.recordFailure();
+        if (!canRetryOperation || attempt >= maxRetries || !this.isTransientError(error)) {
+          throw error;
+        }
+        const delayMs = this.calculateFullJitter(attempt, baseDelayMs, capDelayMs);
+        await sleep(delayMs);
+        attempt++;
+      }
+    }
   }
 
   private transitionTo(newState: CircuitBreakerState): void {

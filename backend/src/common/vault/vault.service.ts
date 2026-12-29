@@ -91,8 +91,8 @@ export class VaultService implements OnModuleInit, OnModuleDestroy {
       this.authMethod = 'TOKEN';
       this.clientToken = this.configService?.get<string>('VAULT_TOKEN') || 'root';
       return true;
-    } catch (err: any) {
-      this.logger.warn(`Vault authentication fallback: ${err.message}`);
+    } catch (err: unknown) {
+      this.logger.warn(`Vault authentication fallback: ${err instanceof Error ? err.message : String(err)}`);
       return false;
     }
   }

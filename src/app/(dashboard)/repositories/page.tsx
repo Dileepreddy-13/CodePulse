@@ -36,11 +36,11 @@ function loadInitialPinnedRepoIds(): string[] {
   if (typeof window === "undefined") {
     return [];
   }
-  const saved = window.localStorage.getItem("pinnedRepos");
-  if (!saved) {
-    return [];
-  }
   try {
+    const saved = window.localStorage.getItem("pinnedRepos");
+    if (!saved) {
+      return [];
+    }
     const parsed: unknown = JSON.parse(saved);
     return Array.isArray(parsed)
       ? parsed.filter((id): id is string => typeof id === "string")
@@ -661,6 +661,7 @@ export default function RepositoriesPage() {
         <div className="flex gap-2 px-1">
           {languages.map((lang) => (
             <button
+              type="button"
               key={lang}
               onClick={() => setSelectedLanguage(lang)}
               className={cn(

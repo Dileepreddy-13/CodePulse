@@ -48,8 +48,20 @@ export class DependencyScannerService {
   }
 
   private scanPackageJson(content: string): DependencyReport {
-    const pkg = JSON.parse(content);
-    const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+    const rawParsed: unknown = JSON.parse(content);
+    if (typeof rawParsed !== 'object' || rawParsed === null || Array.isArray(rawParsed)) {
+      throw new Error('Invalid package.json manifest payload');
+    }
+    const pkg = rawParsed as Record<string, unknown>;
+    const prodDeps =
+      typeof pkg.dependencies === 'object' && pkg.dependencies !== null && !Array.isArray(pkg.dependencies)
+        ? (pkg.dependencies as Record<string, unknown>)
+        : {};
+    const devDeps =
+      typeof pkg.devDependencies === 'object' && pkg.devDependencies !== null && !Array.isArray(pkg.devDependencies)
+        ? (pkg.devDependencies as Record<string, unknown>)
+        : {};
+    const deps = { ...prodDeps, ...devDeps };
     const depList = Object.entries(deps).map(([name, version]) => ({
       name,
       version: String(version).replace(/[\^~]/g, ''),

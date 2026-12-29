@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 export interface RetryConfig {
   maxRetries: number;
   baseDelayMs: number;
@@ -50,7 +52,8 @@ export class TanStackQueryRetryGovernorService {
       this.config.maxDelayMs,
       this.config.baseDelayMs * Math.pow(2, safeAttempt),
     );
-    const jitter = Math.random() * (exp * 0.25);
+    const jitterMax = Math.floor(exp * 0.25);
+    const jitter = jitterMax > 0 ? randomInt(0, jitterMax) : 0;
     return Math.min(this.config.maxDelayMs, Math.floor(exp + jitter));
   }
 }

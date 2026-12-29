@@ -43,10 +43,20 @@ export class Ed25519TokenAttesterService {
       Buffer.from(token.signatureB64, 'base64url'),
     );
     if (!ok) return null;
-    const parsed = JSON.parse(Buffer.from(token.payloadB64, 'base64url').toString('utf8')) as Record<string, unknown>;
-    if (typeof parsed.exp !== 'number' || parsed.exp < nowSec) {
+    try {
+      const parsed: unknown = JSON.parse(
+        Buffer.from(token.payloadB64, 'base64url').toString('utf8'),
+      );
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return null;
+      }
+      const record = parsed as Record<string, unknown>;
+      if (typeof record.exp !== 'number' || record.exp < nowSec) {
+        return null;
+      }
+      return record;
+    } catch {
       return null;
     }
-    return parsed;
   }
 }

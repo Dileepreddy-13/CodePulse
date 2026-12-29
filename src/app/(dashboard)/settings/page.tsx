@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { motion } from "motion/react";
@@ -46,8 +46,10 @@ import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { SoundSettingsCard } from "@/components/settings/sound-settings-card";
 import { WebhookDashboardSection } from "@/components/settings/webhook-dashboard";
+import { StackOverflowLinkSection } from "@/components/settings/stackoverflow-link-card";
 import { ActiveSessionsTable } from "@/components/settings/active-sessions-table";
 import { DatabasePreferencesTab } from "@/components/settings/database-preferences-tab";
+import { DiscordIntegrationCard } from "@/components/settings/discord-integration-card";
 import { useCurrentUser, type UserRatingSummary } from "@/hooks/api/use-auth";
 import type { DeveloperRating, DeveloperStats } from "@/types";
 import { toggleBecomeMentor } from "@/services/mentorship";
@@ -153,6 +155,22 @@ export default function SettingsPage() {
   const [isExporting, setIsExporting] = useState(false);
   const [accentDraft, setAccentDraft] = useState("");
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get("tab");
+    if (tab && sections.some((section) => section.id === tab)) {
+      setActiveSection(tab);
+    }
+    const discordState = params.get("discord");
+    if (discordState === "linked") {
+      toast.success("Discord account linked to CodePulse!");
+    } else if (discordState === "error") {
+      const reason = params.get("reason") || "Discord account linking failed.";
+      toast.error(reason);
+    }
+  }, []);
+
   const { theme, resolvedTheme, setTheme } = useTheme();
   const { data: user, isLoading: isUserLoading } = useCurrentUser();
   const updateProfileMutation = useUpdateProfile();
@@ -196,6 +214,7 @@ export default function SettingsPage() {
     lastSaved,
     updateAppearance,
     updateNotifications,
+    updateTrendingOptOut,
     resetToDefaults,
   } = useUserPreferences();
 
@@ -1034,6 +1053,30 @@ export default function SettingsPage() {
                     </div>
                   ))}
 
+                  <div className="flex items-center justify-between py-2">
+                    <div>
+                      <div className="text-sm font-medium">
+                        Hide from Trending Leaderboard
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Opt out of appearing in the weekly Trending gainers leaderboard
+                      </div>
+                    </div>
+                    <Switch
+                      aria-label="Hide from Trending Leaderboard"
+                      data-testid="trending-opt-out-switch"
+                      checked={Boolean(preferences?.trendingOptOut)}
+                      onCheckedChange={(checked) => {
+                        updateTrendingOptOut?.(checked);
+                        toast.success(
+                          checked
+                            ? "Opted out of weekly Trending leaderboard."
+                            : "Included in weekly Trending leaderboard.",
+                        );
+                      }}
+                    />
+                  </div>
+
                   {/* Account Data Export (GDPR) */}
                   <div className="pt-4 mt-2 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div>
@@ -1061,11 +1104,11 @@ export default function SettingsPage() {
               <div className="glass-card rounded-[20px] p-6">
                 <h2 className="text-lg font-semibold mb-4">Security</h2>
                 <div className="space-y-3">
-                  <button className="flex items-center gap-2 w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-sm hover:bg-white/10 transition-colors">
+                  <button type="button" className="flex items-center gap-2 w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-sm hover:bg-white/10 transition-colors">
                     <Key className="w-4 h-4 text-muted-foreground" />
                     <span>Change Password</span>
                   </button>
-                  <button className="flex items-center gap-2 w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-sm hover:bg-white/10 transition-colors">
+                  <button type="button" className="flex items-center gap-2 w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-sm hover:bg-white/10 transition-colors">
                     <Smartphone className="w-4 h-4 text-muted-foreground" />
                     <span>Two-Factor Authentication</span>
                   </button>
@@ -1154,12 +1197,6 @@ export default function SettingsPage() {
                     connected: true,
                   },
                   {
-                    name: "Discord",
-                    desc: "Receive notifications and battle alerts via Discord",
-                    icon: Globe,
-                    connected: false,
-                  },
-                  {
                     name: "Slack",
                     desc: "Post battle victory reports to Slack channels",
                     icon: Globe,
@@ -1198,6 +1235,8 @@ export default function SettingsPage() {
                     </div>
                   );
                 })}
+                <StackOverflowLinkSection />
+                <DiscordIntegrationCard />
               </div>
 
               {/* Developer Webhook Dispatcher & DLQ Telemetry */}

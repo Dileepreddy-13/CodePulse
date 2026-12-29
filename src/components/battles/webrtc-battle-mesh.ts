@@ -110,13 +110,17 @@ export class WebRtcBattleMesh {
   private handleFecPacketDecoded(rawBytes: Uint8Array): void {
     try {
       const decodedText = new TextDecoder().decode(rawBytes);
-      const parsed = JSON.parse(decodedText);
+      const parsed: unknown = JSON.parse(decodedText);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return;
+      }
+      const msg = parsed as Record<string, any>;
 
-      if (parsed.type === 'cursor') {
+      if (msg.type === 'cursor') {
         const sample: CursorStateSample = {
-          lineNumber: parsed.lineNumber,
-          column: parsed.column,
-          timestampMs: parsed.timestampMs || Date.now(),
+          lineNumber: msg.lineNumber,
+          column: msg.column,
+          timestampMs: msg.timestampMs || Date.now(),
         };
         this.interpolator.pushAuthoritativeCursor(sample);
         this.config.onCursorUpdate?.(sample);
@@ -159,7 +163,15 @@ export class WebRtcBattleMesh {
       const PCClass =
         typeof window !== 'undefined'
           ? window.RTCPeerConnection
-          : (globalThis as unknown as { RTCPeerConnection: typeof RTCPeerConnection }).RTCPeerConnection;
+          : typeof globalThis === 'object' &&
+              globalThis !== null &&
+              'RTCPeerConnection' in globalThis
+            ? (globalThis as { RTCPeerConnection?: typeof RTCPeerConnection })
+                .RTCPeerConnection
+            : undefined;
+      if (!PCClass) {
+        throw new Error('RTCPeerConnection is unavailable in this environment');
+      }
       const pc = new PCClass({
         iceServers: this.config.iceServers,
       });
@@ -318,14 +330,18 @@ export class WebRtcBattleMesh {
 
       // Handle string payloads (heartbeat pings / fallback / raw JSON frames)
       try {
-        const parsed = JSON.parse(payloadText);
-        if (parsed.type === '__ping__') {
+        const parsed: unknown = JSON.parse(payloadText);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return;
+        }
+        const msg = parsed as Record<string, any>;
+        if (msg.type === '__ping__') {
           // Respond immediately with pong to calculate roundtrip RTT
           if (this.dataChannel && this.dataChannel.readyState === 'open') {
             this.dataChannel.send(
               JSON.stringify({
                 type: '__pong__',
-                id: parsed.id,
+                id: msg.id,
                 sentTimestamp: parsed.sentTimestamp,
                 remoteTimestamp: Date.now(),
               }),

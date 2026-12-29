@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 export interface FailedMessage {
   id: string;
   topic: string;
@@ -56,7 +58,7 @@ export class DLQTriageQuarantineService {
     const baseDelay = 1000;
     const maxDelay = 30000;
     const expDelay = Math.min(maxDelay, baseDelay * Math.pow(2, message.attemptCount));
-    const jitteredDelay = Math.floor(expDelay * (0.5 + Math.random() * 0.5));
+    const jitteredDelay = Math.floor(expDelay * (0.5 + (randomInt(0, 1_000_000) / 1_000_000) * 0.5));
 
     return {
       messageId: message.id,

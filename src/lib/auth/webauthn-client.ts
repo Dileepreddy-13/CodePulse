@@ -68,7 +68,7 @@ export class WebAuthnClient {
     }
 
     // 1. Request options from server
-    const optionsRes = await fetch(`${this.baseUrl}/register/options`, {
+    const optionsRes = await this.fetchWithTimeout(`${this.baseUrl}/register/options`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId, username }),
@@ -106,7 +106,7 @@ export class WebAuthnClient {
     const rawResponse = credential.response as AuthenticatorAttestationResponse;
 
     // 4. Verify on server
-    const verifyRes = await fetch(`${this.baseUrl}/register/verify`, {
+    const verifyRes = await this.fetchWithTimeout(`${this.baseUrl}/register/verify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -135,7 +135,7 @@ export class WebAuthnClient {
     }
 
     // 1. Request login options
-    const optionsRes = await fetch(`${this.baseUrl}/login/options`, {
+    const optionsRes = await this.fetchWithTimeout(`${this.baseUrl}/login/options`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId }),
@@ -169,7 +169,7 @@ export class WebAuthnClient {
     const rawResponse = assertion.response as AuthenticatorAssertionResponse;
 
     // 4. Verify assertion on server
-    const verifyRes = await fetch(`${this.baseUrl}/login/verify`, {
+    const verifyRes = await this.fetchWithTimeout(`${this.baseUrl}/login/verify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -189,17 +189,31 @@ export class WebAuthnClient {
   }
 
   async listPasskeys(userId: string): Promise<PasskeyInfo[]> {
-    const res = await fetch(`${this.baseUrl}/passkeys?userId=${encodeURIComponent(userId)}`);
+    const res = await this.fetchWithTimeout(`${this.baseUrl}/passkeys?userId=${encodeURIComponent(userId)}`);
     if (!res.ok) return [];
     return res.json();
   }
 
   async deletePasskey(userId: string, credentialId: string): Promise<boolean> {
-    const res = await fetch(
+    const res = await this.fetchWithTimeout(
       `${this.baseUrl}/passkeys/${encodeURIComponent(credentialId)}?userId=${encodeURIComponent(userId)}`,
       { method: 'DELETE' },
     );
     return res.ok;
+  }
+
+  private async fetchWithTimeout(
+    input: string,
+    init: RequestInit = {},
+    timeoutMs = 10_000,
+  ): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(input, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }
 

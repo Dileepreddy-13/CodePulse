@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 /**
  * Architecture Service: ClickHouse Node Decommission Rebalancing Coordinator
  * Subsystem: Database Scalability, Integrity & Analytics [DB-DATA-50]
@@ -15,7 +17,7 @@ export class ClickHouseDecommissionCoordinatorService {
     targetNodes: string[],
     slices: PartitionSlice[]
   ): Array<{ tableName: string; partition: string; targetNode: string; moveDdl: string }> {
-    if (targetNodes.length === 0) throw new Error('At least one target node required for rebalancing');
+    if (targetNodes.length === 0) throw new BadRequestException('At least one target node required for rebalancing');
     const migrationPlan: Array<{ tableName: string; partition: string; targetNode: string; moveDdl: string }> = [];
 
     for (let i = 0; i < slices.length; i++) {

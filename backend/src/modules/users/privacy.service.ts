@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  InternalServerErrorException,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
@@ -16,8 +17,8 @@ import {
   VerifyCertificateResponseDto,
 } from './dto/privacy.dto';
 
-const PRISMA_DB_NULL =
-  (Prisma as unknown as { DbNull?: unknown }).DbNull ?? null;
+const PRISMA_DB_NULL: unknown =
+  'DbNull' in Prisma ? Prisma.DbNull : null;
 
 interface PrivacyUserRecord {
   id: string;
@@ -122,6 +123,26 @@ interface RedisPatternDeletable {
   del: (key: string) => Promise<number>;
 }
 
+function isPrivacyPrismaAdapter(value: unknown): value is PrivacyPrismaAdapter {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'user' in value &&
+    typeof (value as { user: unknown }).user === 'object'
+  );
+}
+
+function isRedisPatternDeletable(
+  value: unknown,
+): value is RedisPatternDeletable {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'delPattern' in value &&
+    typeof (value as { delPattern: unknown }).delPattern === 'function'
+  );
+}
+
 @Injectable()
 export class PrivacyService {
   private readonly logger = new Logger(PrivacyService.name);
@@ -132,7 +153,12 @@ export class PrivacyService {
   ) {}
 
   private get db(): PrivacyPrismaAdapter {
-    return this.prisma as unknown as PrivacyPrismaAdapter;
+    if (!isPrivacyPrismaAdapter(this.prisma)) {
+      throw new InternalServerErrorException(
+        'PrismaService is not properly configured for PrivacyService.',
+      );
+    }
+    return this.prisma;
   }
 
   /**
@@ -494,10 +520,12 @@ export class PrivacyService {
       patterns.push(`user:profile:${previousUsername}*`);
     }
 
-    const redisClient = this.redisService as unknown as RedisPatternDeletable;
+    const redisClient = isRedisPatternDeletable(this.redisService)
+      ? this.redisService
+      : null;
     for (const pattern of patterns) {
       try {
-        if (typeof redisClient.delPattern === 'function') {
+        if (redisClient?.delPattern) {
           const deleted = await redisClient.delPattern(pattern);
           count += deleted;
         } else {

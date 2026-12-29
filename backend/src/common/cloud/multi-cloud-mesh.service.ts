@@ -1,3 +1,5 @@
+import { ServiceUnavailableException } from '@nestjs/common';
+
 export type CloudProvider = 'AWS' | 'GCP' | 'DIGITAL_OCEAN';
 
 export interface CloudNode {
@@ -28,7 +30,9 @@ export class MultiCloudMeshService {
     const healthyNodes = Array.from(this.nodes.values()).filter(n => n.isHealthy);
 
     if (healthyNodes.length === 0) {
-      throw new Error('Multi-Cloud Mesh Failure: All cloud provider endpoints are unavailable');
+      throw new ServiceUnavailableException(
+        'Multi-Cloud Mesh Failure: All cloud provider endpoints are unavailable',
+      );
     }
 
     // Attempt preferred provider if healthy

@@ -85,7 +85,7 @@ export class DeveloperGraphClient {
     limit: number = 10,
   ): Promise<PeerRecommendation[]> {
     const url = `${this.baseUrl}/recommendations/peers/${encodeURIComponent(developerId)}?limit=${limit}`;
-    const res = await fetch(url);
+    const res = await this.fetchWithTimeout(url);
     if (!res.ok) {
       throw new Error(`Failed to fetch peer recommendations: HTTP ${res.status}`);
     }
@@ -101,7 +101,7 @@ export class DeveloperGraphClient {
     if (skill) {
       url += `&skill=${encodeURIComponent(skill)}`;
     }
-    const res = await fetch(url);
+    const res = await this.fetchWithTimeout(url);
     if (!res.ok) {
       throw new Error(`Failed to fetch mentor recommendations: HTTP ${res.status}`);
     }
@@ -113,7 +113,7 @@ export class DeveloperGraphClient {
     limit: number = 10,
   ): Promise<ProjectRecommendation[]> {
     const url = `${this.baseUrl}/recommendations/projects/${encodeURIComponent(developerId)}?limit=${limit}`;
-    const res = await fetch(url);
+    const res = await this.fetchWithTimeout(url);
     if (!res.ok) {
       throw new Error(`Failed to fetch project recommendations: HTTP ${res.status}`);
     }
@@ -125,7 +125,7 @@ export class DeveloperGraphClient {
     maxDegree: number = 4,
   ): Promise<GraphTraversalBenchmark> {
     const url = `${this.baseUrl}/traversal/${encodeURIComponent(developerId)}?maxDegree=${maxDegree}`;
-    const res = await fetch(url);
+    const res = await this.fetchWithTimeout(url);
     if (!res.ok) {
       throw new Error(`Failed to execute graph traversal: HTTP ${res.status}`);
     }
@@ -137,11 +137,25 @@ export class DeveloperGraphClient {
     iterations: number = 20,
   ): Promise<Array<{ developerId: string; username: string; rank: number }>> {
     const url = `${this.baseUrl}/pagerank?dampingFactor=${dampingFactor}&iterations=${iterations}`;
-    const res = await fetch(url);
+    const res = await this.fetchWithTimeout(url);
     if (!res.ok) {
       throw new Error(`Failed to compute PageRank: HTTP ${res.status}`);
     }
     return res.json();
+  }
+
+  private async fetchWithTimeout(
+    input: string,
+    init: RequestInit = {},
+    timeoutMs = 10_000,
+  ): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(input, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }
 
