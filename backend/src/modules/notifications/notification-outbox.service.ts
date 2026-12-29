@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -101,7 +101,7 @@ export class NotificationOutboxService {
 
   async drain(limit = 25, now = new Date()) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 100)
-      throw new Error('Batch limit must be 1–100');
+      throw new BadRequestException('Batch limit must be 1–100');
     // A crash on the final lease must eventually reach a visible terminal state.
     await this.db.notificationOutbox.updateMany({
       where: {
@@ -193,7 +193,7 @@ export class NotificationOutboxService {
 
   /** Operator-only repair; the durable event and inbox deduplication key remain. */
   async retryFailed(id: string) {
-    if (!id || id.length > 100) throw new Error('Invalid outbox ID');
+    if (!id || id.length > 100) throw new BadRequestException('Invalid outbox ID');
     return this.db.notificationOutbox.updateMany({
       where: { id, status: 'FAILED' },
       data: {

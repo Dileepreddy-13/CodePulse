@@ -38,18 +38,25 @@ export default function ZeroLeakageChallengeRunner({
 
     const compileMutation = useMutation({
         mutationFn: async () => {
-            const res = await fetch('/api/challenges/compile', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    candidateId,
-                    sessionId,
-                    challengeId,
-                    starterCode,
-                }),
-            });
-            if (!res.ok) throw new Error(`Compilation failed (${res.status})`);
-            return res.json() as Promise<{ bundle: EphemeralWasmBundle }>;
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 15_000);
+            try {
+                const res = await fetch('/api/challenges/compile', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        candidateId,
+                        sessionId,
+                        challengeId,
+                        starterCode,
+                    }),
+                    signal: controller.signal,
+                });
+                if (!res.ok) throw new Error(`Compilation failed (${res.status})`);
+                return res.json() as Promise<{ bundle: EphemeralWasmBundle }>;
+            } finally {
+                clearTimeout(timer);
+            }
         },
         onSuccess: (data) => {
             setBundle(data.bundle);
@@ -60,26 +67,40 @@ export default function ZeroLeakageChallengeRunner({
 
     const verifyMutation = useMutation({
         mutationFn: async (bundleId: string) => {
-            const res = await fetch('/api/challenges/compile', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'verify', bundleId }),
-            });
-            if (!res.ok) throw new Error(`Homomorphic verification failed (${res.status})`);
-            return res.json() as Promise<HomomorphicVerificationProof>;
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 15_000);
+            try {
+                const res = await fetch('/api/challenges/compile', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'verify', bundleId }),
+                    signal: controller.signal,
+                });
+                if (!res.ok) throw new Error(`Homomorphic verification failed (${res.status})`);
+                return res.json() as Promise<HomomorphicVerificationProof>;
+            } finally {
+                clearTimeout(timer);
+            }
         },
         onSuccess: (data) => setProof(data),
     });
 
     const traceMutation = useMutation({
         mutationFn: async (leakedSnippet: string) => {
-            const res = await fetch('/api/challenges/compile', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'trace_leak', leakedSnippet }),
-            });
-            if (!res.ok) throw new Error(`Forensic trace failed (${res.status})`);
-            return res.json() as Promise<LeakForensicReport>;
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 15_000);
+            try {
+                const res = await fetch('/api/challenges/compile', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'trace_leak', leakedSnippet }),
+                    signal: controller.signal,
+                });
+                if (!res.ok) throw new Error(`Forensic trace failed (${res.status})`);
+                return res.json() as Promise<LeakForensicReport>;
+            } finally {
+                clearTimeout(timer);
+            }
         },
         onSuccess: (data) => setForensicReport(data),
     });

@@ -339,6 +339,57 @@ export class BattlePassService {
   /**
    * Loads persisted progress from Prisma if available before falling back to in-memory cache.
    */
+  private getBattlePassPrisma(): {
+    userBattlePassProgress?: {
+      findUnique: (args: unknown) => Promise<{
+        totalXp: number;
+        currentTier: number;
+        isEliteUnlocked: boolean;
+        claimedFree?: number[];
+        claimedElite?: number[];
+      } | null>;
+      upsert: (args: unknown) => Promise<unknown>;
+    };
+    userInventoryItem?: {
+      findMany: (args: unknown) => Promise<BattlePassRewardSpec[]>;
+      upsert: (args: unknown) => Promise<unknown>;
+    };
+  } | null {
+    if (!this.prisma || typeof this.prisma !== 'object') {
+      return null;
+    }
+    const candidate = this.prisma as {
+      userBattlePassProgress?: unknown;
+      userInventoryItem?: unknown;
+    };
+    const progress =
+      typeof candidate.userBattlePassProgress === 'object' &&
+      candidate.userBattlePassProgress !== null
+        ? (candidate.userBattlePassProgress as {
+            findUnique: (args: unknown) => Promise<{
+              totalXp: number;
+              currentTier: number;
+              isEliteUnlocked: boolean;
+              claimedFree?: number[];
+              claimedElite?: number[];
+            } | null>;
+            upsert: (args: unknown) => Promise<unknown>;
+          })
+        : undefined;
+    const inventory =
+      typeof candidate.userInventoryItem === 'object' &&
+      candidate.userInventoryItem !== null
+        ? (candidate.userInventoryItem as {
+            findMany: (args: unknown) => Promise<BattlePassRewardSpec[]>;
+            upsert: (args: unknown) => Promise<unknown>;
+          })
+        : undefined;
+    return {
+      userBattlePassProgress: progress,
+      userInventoryItem: inventory,
+    };
+  }
+
   async loadOrCreateProgress(
     userId: string,
     seasonNumber = 1,
@@ -351,21 +402,8 @@ export class BattlePassService {
 
     if (this.prisma) {
       try {
-        const prismaAny = this.prisma as unknown as {
-          userBattlePassProgress?: {
-            findUnique: (args: unknown) => Promise<{
-              totalXp: number;
-              currentTier: number;
-              isEliteUnlocked: boolean;
-              claimedFree?: number[];
-              claimedElite?: number[];
-            } | null>;
-          };
-          userInventoryItem?: {
-            findMany: (args: unknown) => Promise<BattlePassRewardSpec[]>;
-          };
-        };
-        if (prismaAny.userBattlePassProgress) {
+        const prismaAny = this.getBattlePassPrisma();
+        if (prismaAny?.userBattlePassProgress) {
           const row = await prismaAny.userBattlePassProgress.findUnique({
             where: { userId_seasonNumber: { userId, seasonNumber } },
           });
@@ -434,16 +472,9 @@ export class BattlePassService {
   ): Promise<void> {
     if (!this.prisma) return;
     try {
-      const prismaAny = this.prisma as unknown as {
-        userBattlePassProgress?: {
-          upsert: (args: unknown) => Promise<unknown>;
-        };
-        userInventoryItem?: {
-          upsert: (args: unknown) => Promise<unknown>;
-        };
-      };
+      const prismaAny = this.getBattlePassPrisma();
 
-      if (prismaAny.userBattlePassProgress) {
+      if (prismaAny?.userBattlePassProgress) {
         await prismaAny.userBattlePassProgress.upsert({
           where: {
             userId_seasonNumber: {
@@ -470,7 +501,7 @@ export class BattlePassService {
         });
       }
 
-      if (newlyClaimedReward && prismaAny.userInventoryItem) {
+      if (newlyClaimedReward && prismaAny?.userInventoryItem) {
         await prismaAny.userInventoryItem.upsert({
           where: {
             userId_cosmeticCode: {

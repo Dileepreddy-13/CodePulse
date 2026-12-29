@@ -1,7 +1,10 @@
+import { randomInt } from 'node:crypto';
+
 export class SmartQueryRetryGovernor {
   calculateDelay(failureCount: number, baseMs = 1000, maxMs = 30000): number {
     const backoff = Math.min(maxMs, baseMs * Math.pow(2, failureCount));
-    const jitter = Math.floor(Math.random() * (backoff * 0.2));
+    const maxJitter = Math.max(1, Math.floor(backoff * 0.2));
+    const jitter = randomInt(0, maxJitter);
     return backoff + jitter;
   }
 

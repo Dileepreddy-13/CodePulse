@@ -1,4 +1,10 @@
-import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnModuleDestroy,
+  Optional,
+} from '@nestjs/common';
 import { PartitionMetadata, PartitionTableDef, PartitioningMetrics } from './range-partitioning.types';
 
 @Injectable()
@@ -32,7 +38,9 @@ export class RangePartitioningService implements OnModuleDestroy {
   public ensureUpcomingPartitions(tableName: string, monthsAhead = 2): PartitionMetadata[] {
     const def = this.managedTables.get(tableName);
     if (!def) {
-      throw new Error(`Table ${tableName} is not registered for range partitioning.`);
+      throw new NotFoundException(
+        `Table ${tableName} is not registered for range partitioning.`,
+      );
     }
 
     const list = this.partitions.get(tableName) ?? [];

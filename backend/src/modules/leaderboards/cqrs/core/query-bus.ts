@@ -1,4 +1,4 @@
-import { Injectable, Logger, Type } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, Logger, Type } from '@nestjs/common';
 import { IQuery, IQueryHandler } from './cqrs.types';
 
 @Injectable()
@@ -26,7 +26,7 @@ export class QueryBus {
     const handler = this.handlers.get(queryName);
 
     if (!handler) {
-      throw new Error(`No QueryHandler registered for query: ${queryName}`);
+      throw new InternalServerErrorException(`No QueryHandler registered for query: ${queryName}`);
     }
 
     return handler.execute(query);

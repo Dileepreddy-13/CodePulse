@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
 
 export interface SagaStep {
   name: string;
@@ -15,7 +15,7 @@ export class SagaTransactionOrchestratorService {
     for (const step of steps) {
       try {
         const ok = await step.execute();
-        if (!ok) throw new Error(`Step ${step.name} returned failure`);
+        if (!ok) throw new InternalServerErrorException(`Step ${step.name} returned failure`);
         executed.push(step);
       } catch {
         // Rollback compensating actions in reverse order

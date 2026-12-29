@@ -1,20 +1,30 @@
+import { ConfigService } from '@nestjs/config';
+
 const VERCEL_PREVIEW_PATTERN = /^https:\/\/code-pulse(-[a-zA-Z0-9-]+)?\.vercel\.app$/;
 const LOCALHOST_PATTERN = /^http:\/\/localhost:\d+$/;
 
 export function isAllowedHttpOrigin(
   origin: string | undefined,
-  nodeEnv: string | undefined = process.env.NODE_ENV,
-  frontendUrl: string | undefined = process.env.FRONTEND_URL,
+  nodeEnv?: string,
+  frontendUrl?: string,
+  configService?: ConfigService,
 ): boolean {
   if (!origin) {
     return true;
   }
 
-  const isProd = nodeEnv === 'production';
+  const effectiveNodeEnv =
+    nodeEnv ?? configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+  const effectiveFrontendUrl =
+    frontendUrl ??
+    configService?.get<string>('FRONTEND_URL') ??
+    process.env.FRONTEND_URL;
+
+  const isProd = effectiveNodeEnv === 'production';
   const allowedOrigins = [
     'https://code-pulse-three.vercel.app',
     ...(isProd ? [] : ['http://localhost:3000', 'http://localhost:3001']),
-    frontendUrl,
+    effectiveFrontendUrl,
   ].filter(Boolean) as string[];
 
   if (

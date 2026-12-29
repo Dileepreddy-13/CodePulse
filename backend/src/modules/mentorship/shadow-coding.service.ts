@@ -203,8 +203,28 @@ export class ShadowCodingService {
 
   constructor(private readonly prisma: PrismaService) {}
 
+  private isMentorshipPrismaAdapter(
+    client: unknown,
+  ): client is MentorshipPrismaAdapter {
+    if (typeof client !== 'object' || client === null) {
+      return false;
+    }
+    const c = client as Record<string, unknown>;
+    return (
+      typeof c.mentorshipProfile === 'object' &&
+      c.mentorshipProfile !== null &&
+      typeof c.shadowCodingSession === 'object' &&
+      c.shadowCodingSession !== null
+    );
+  }
+
   private get db(): MentorshipPrismaAdapter {
-    return this.prisma as unknown as MentorshipPrismaAdapter;
+    if (!this.isMentorshipPrismaAdapter(this.prisma)) {
+      throw new Error(
+        'PrismaService does not expose required mentorship delegates',
+      );
+    }
+    return this.prisma;
   }
 
   /**

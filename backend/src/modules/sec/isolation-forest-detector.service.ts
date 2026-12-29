@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 
 export interface BiometricFeatureVector {
   userId: string;
@@ -92,14 +93,14 @@ export class IsolationForestDetectorService {
 
     for (let i = 0; i < sampleCount; i++) {
       // Normal human biometric distributions
-      const dwellMean = 70 + Math.random() * 50; // 70-120ms
-      const dwellStdDev = 15 + Math.random() * 30; // 15-45ms
-      const flightMean = 120 + Math.random() * 100; // 120-220ms
-      const flightStdDev = 30 + Math.random() * 60; // 30-90ms
-      const flightEntropy = 2.8 + Math.random() * 1.5; // Natural high entropy (2.8 - 4.3)
-      const backspaceEntropy = 0.4 + Math.random() * 0.5; // Natural corrections (0.4 - 0.9)
-      const burstVelocity = 5 + Math.random() * 8; // 5-13 chars/sec (~60-150 WPM)
-      const pasteRatio = Math.random() < 0.15 ? Math.random() * 0.1 : 0.0;
+      const dwellMean = 70 + this.nextRandom() * 50; // 70-120ms
+      const dwellStdDev = 15 + this.nextRandom() * 30; // 15-45ms
+      const flightMean = 120 + this.nextRandom() * 100; // 120-220ms
+      const flightStdDev = 30 + this.nextRandom() * 60; // 30-90ms
+      const flightEntropy = 2.8 + this.nextRandom() * 1.5; // Natural high entropy (2.8 - 4.3)
+      const backspaceEntropy = 0.4 + this.nextRandom() * 0.5; // Natural corrections (0.4 - 0.9)
+      const burstVelocity = 5 + this.nextRandom() * 8; // 5-13 chars/sec (~60-150 WPM)
+      const pasteRatio = this.nextRandom() < 0.15 ? this.nextRandom() * 0.1 : 0.0;
 
       syntheticHumanBaseline.push([
         dwellMean,
@@ -128,7 +129,7 @@ export class IsolationForestDetectorService {
     }
 
     const numFeatures = data[0].length;
-    const splitFeature = Math.floor(Math.random() * numFeatures);
+    const splitFeature = randomInt(0, numFeatures);
 
     let minVal = Infinity;
     let maxVal = -Infinity;
@@ -142,7 +143,7 @@ export class IsolationForestDetectorService {
       return { isLeaf: true, size: numSamples };
     }
 
-    const splitValue = minVal + Math.random() * (maxVal - minVal);
+    const splitValue = minVal + this.nextRandom() * (maxVal - minVal);
 
     const leftData: number[][] = [];
     const rightData: number[][] = [];
@@ -195,7 +196,7 @@ export class IsolationForestDetectorService {
       const indices = new Set<number>();
 
       while (indices.size < actualSubSize) {
-        indices.add(Math.floor(Math.random() * n));
+        indices.add(randomInt(0, n));
       }
 
       for (const idx of indices) {
@@ -206,6 +207,10 @@ export class IsolationForestDetectorService {
     }
 
     this.isTrained = true;
+  }
+
+  private nextRandom(): number {
+    return randomInt(0, 1_000_000) / 1_000_000;
   }
 
   /**

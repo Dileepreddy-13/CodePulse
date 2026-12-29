@@ -52,10 +52,14 @@ export class GitTreeService {
       return cached.data;
     }
 
+    const configuredToken = this.configService?.get<string>('GITHUB_TOKEN');
     const token =
-      accessToken ||
-      this.configService?.get<string>('GITHUB_TOKEN') ||
-      process.env.GITHUB_TOKEN;
+      (typeof accessToken === 'string' && accessToken.trim().length > 0
+        ? accessToken.trim()
+        : undefined) ??
+      (typeof configuredToken === 'string' && configuredToken.trim().length > 0
+        ? configuredToken.trim()
+        : undefined);
 
     const headers: Record<string, string> = {
       Accept: 'application/vnd.github+json',
@@ -63,6 +67,10 @@ export class GitTreeService {
     };
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
+    } else {
+      this.logger.debug(
+        'No GitHub token configured via accessToken or ConfigService; using unauthenticated request.',
+      );
     }
 
     let treeNodes: GitTreeNode[] = [];

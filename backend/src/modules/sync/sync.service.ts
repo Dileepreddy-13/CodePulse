@@ -1,4 +1,5 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { BadGatewayException, Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { GithubService } from '../github/github.service';
 import { KmsEncryptionService } from '../security/kms-encryption.service';
@@ -13,6 +14,7 @@ export class SyncService {
     private readonly prisma: PrismaService,
     private readonly github: GithubService,
     @Optional() private readonly kmsEncryptionService?: KmsEncryptionService,
+    @Optional() private readonly configService?: ConfigService,
   ) {}
 
   async syncUser(userId: string) {
@@ -23,7 +25,10 @@ export class SyncService {
       return;
     }
 
-    let token = process.env.GITHUB_TOKEN || '';
+    let token =
+      this.configService?.get<string>('GITHUB_TOKEN') ||
+      process.env.GITHUB_TOKEN ||
+      '';
     const userSettings = (user.settings as Record<string, any>) || {};
     const storedToken = userSettings.encryptedGithubToken || (user as any).githubAccessToken;
 
@@ -70,7 +75,7 @@ export class SyncService {
       !Array.isArray(githubEvents) ||
       !Array.isArray(githubData.repositories?.nodes)
     ) {
-      throw new Error('Incomplete GitHub sync response');
+      throw new BadGatewayException('Incomplete GitHub sync response');
     }
     // GitHub's current Events API exposes before/head for pushes but omits
     // commit messages. Enrich recent pushes before opening the DB transaction.
@@ -418,7 +423,7 @@ export class SyncService {
             }
             for (const activity of recentActivities.slice(started)) {
               if (!Number.isFinite(activity.createdAt.getTime()))
-                throw new Error('Invalid GitHub activity date');
+                throw new BadGatewayException('Invalid GitHub activity date');
               activity.githubEventId = event.id
                 ? `github:${event.id}`
                 : `fallback:${createHash('sha256')
@@ -511,7 +516,7 @@ export class SyncService {
               !Number.isFinite(repo.repoCreatedAt.getTime()) ||
               !Number.isFinite(repo.repoUpdatedAt.getTime())
             ) {
-              throw new Error('Invalid GitHub repository identity or date');
+              throw new BadGatewayException('Invalid GitHub repository identity or date');
             }
             const { userId: owner, githubRepoId, ...fields } = repo;
             await tx.repository.upsert({
@@ -555,7 +560,7 @@ export class SyncService {
    */
   async storeUserEncryptedGithubToken(userId: string, plaintextToken: string): Promise<string> {
     if (!this.kmsEncryptionService) {
-      throw new Error('KmsEncryptionService is not available');
+      throw new ServiceUnavailableException('KmsEncryptionService is not available');
     }
 
     const encryptedToken = this.kmsEncryptionService.encryptToken(plaintextToken);

@@ -1,3 +1,5 @@
+import { ServiceUnavailableException } from '@nestjs/common';
+
 export interface QueryNode {
   id: string;
   region: string;
@@ -34,7 +36,7 @@ export class AdaptiveFederatedQueryPlanner {
     }
 
     if (plans.length === 0) {
-      throw new Error(`No federated node available for partition '${filterPartitionKey}'`);
+      throw new ServiceUnavailableException(`No federated node available for partition '${filterPartitionKey}'`);
     }
 
     return plans;

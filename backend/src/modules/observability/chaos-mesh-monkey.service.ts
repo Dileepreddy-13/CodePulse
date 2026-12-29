@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import { ChaosExperimentConfig, ChaosExperimentResult } from '../../types/observability';
 
 @Injectable()
@@ -13,7 +14,7 @@ export class ChaosMeshMonkeyService {
 
   simulateTraffic(experimentId: string, totalRequests: number): ChaosExperimentResult {
     const exp = this.activeExperiments.get(experimentId);
-    if (!exp) throw new Error(`Experiment ${experimentId} not found`);
+    if (!exp) throw new NotFoundException(`Experiment ${experimentId} not found`);
 
     const dropRate = exp.packetDropRate || 0;
     const latency = exp.latencyMs || 0;
@@ -23,7 +24,7 @@ export class ChaosMeshMonkeyService {
     let safetyTripped = false;
 
     for (let i = 0; i < totalRequests; i++) {
-      if (Math.random() < dropRate) dropped++;
+      if (randomInt(0, 1_000_000) / 1_000_000 < dropRate) dropped++;
       if (dropped >= thresholdErrors) {
         safetyTripped = true;
         break;

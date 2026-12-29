@@ -40,7 +40,7 @@ export const CONFETTI_PALETTES = {
  * Fires confetti programmatically using canvas-confetti with mobile-adaptive
  * particle counts and respect for prefers-reduced-motion.
  */
-export function fireConfettiCannon(options: ConfettiCannonOptions = {}) {
+export function fireConfettiCannon(options: ConfettiCannonOptions = {}): (() => void) | undefined {
   if (typeof window === "undefined") return;
 
   const {
@@ -133,7 +133,7 @@ export function fireConfettiCannon(options: ConfettiCannonOptions = {}) {
             disableForReducedMotion: respectReducedMotion,
           });
         }, 300);
-        break;
+        return () => clearInterval(interval);
       }
 
       case "dual-cannon":
@@ -232,18 +232,20 @@ export function ConfettiCannon({
   const [isFiring, setIsFiring] = React.useState(false);
   const prevFireRef = React.useRef(fire);
   const timeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+  const cleanupRef = React.useRef<(() => void) | null>(null);
 
   const triggerCannon = React.useCallback(() => {
     if (isFiring || disabled) return;
 
     setIsFiring(true);
-    fireConfettiCannon({
+    cleanupRef.current?.();
+    cleanupRef.current = fireConfettiCannon({
       mode,
       durationMs,
       colors,
       particleCount,
       respectReducedMotion,
-    });
+    }) ?? null;
 
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     timeoutRef.current = setTimeout(() => {
@@ -273,6 +275,7 @@ export function ConfettiCannon({
   React.useEffect(() => {
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      cleanupRef.current?.();
     };
   }, []);
 

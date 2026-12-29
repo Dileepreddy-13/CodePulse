@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 export interface RetryConfig {
   maxRetries: number;
   baseDelayMs: number;
@@ -8,20 +10,33 @@ export class TanStackQueryRetryGovernorService {
   private config: RetryConfig;
 
   constructor(config: Partial<RetryConfig> = {}) {
+    const rawMaxRetries = config.maxRetries ?? 3;
+    const rawBaseDelayMs = config.baseDelayMs ?? 1000;
+    const rawMaxDelayMs = config.maxDelayMs ?? 15000;
+
     this.config = {
-      maxRetries: config.maxRetries || 3,
-      baseDelayMs: config.baseDelayMs || 1000,
-      maxDelayMs: config.maxDelayMs || 15000
+      maxRetries: Number.isFinite(rawMaxRetries) ? Math.max(0, Math.floor(rawMaxRetries)) : 3,
+      baseDelayMs: Number.isFinite(rawBaseDelayMs) ? Math.max(0, rawBaseDelayMs) : 1000,
+      maxDelayMs: Number.isFinite(rawMaxDelayMs) ? Math.max(0, rawMaxDelayMs) : 15000,
     };
   }
 
-  public shouldRetry(failureCount: number, error: { status?: number; code?: string }): boolean {
-    if (failureCount >= this.config.maxRetries) {
+  public shouldRetry(
+    failureCount: number,
+    error?: { status?: number; code?: string } | null,
+  ): boolean {
+    if (
+      typeof failureCount !== 'number' ||
+      !Number.isFinite(failureCount) ||
+      failureCount < 0 ||
+      failureCount >= this.config.maxRetries
+    ) {
       return false;
     }
 
     // Do NOT retry 4xx client errors (400, 401, 403, 404, 422)
-    if (error.status && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429) {
+    const status = error?.status;
+    if (status && status >= 400 && status < 500 && status !== 408 && status !== 429) {
       return false;
     }
 
@@ -29,8 +44,16 @@ export class TanStackQueryRetryGovernorService {
   }
 
   public calculateRetryDelay(attemptIndex: number): number {
-    const exp = Math.min(this.config.maxDelayMs, this.config.baseDelayMs * Math.pow(2, attemptIndex));
-    const jitter = Math.random() * (exp * 0.25);
-    return Math.floor(exp + jitter);
+    const safeAttempt =
+      typeof attemptIndex === 'number' && Number.isFinite(attemptIndex) && attemptIndex >= 0
+        ? Math.floor(attemptIndex)
+        : 0;
+    const exp = Math.min(
+      this.config.maxDelayMs,
+      this.config.baseDelayMs * Math.pow(2, safeAttempt),
+    );
+    const jitterMax = Math.floor(exp * 0.25);
+    const jitter = jitterMax > 0 ? randomInt(0, jitterMax) : 0;
+    return Math.min(this.config.maxDelayMs, Math.floor(exp + jitter));
   }
 }

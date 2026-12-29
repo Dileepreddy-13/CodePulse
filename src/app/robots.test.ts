@@ -24,7 +24,7 @@ describe("robots.txt metadata route", () => {
     expect(rules).toBeDefined();
     expect(rules?.userAgent).toBe("*");
     expect(rules?.allow).toEqual(["/", "/login", "/signup", "/maintenance"]);
-    expect(rules?.disallow).toEqual(["/(dashboard)/*", "/api/*", "/auth/*"]);
+    expect(rules?.disallow).toEqual(["/(dashboard)/*", "/api/*", "/admin/*", "/auth/*"]);
   });
 
   it("should respect NEXT_PUBLIC_APP_URL when configured", () => {

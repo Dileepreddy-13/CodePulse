@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { Injectable, Logger, Optional, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
@@ -229,12 +229,13 @@ export class PersonaBattleService {
       // Faster for Carmack (100ms - 250ms), slower for deliberate personas
       const minDelay = persona.typingSpeedWpm > 100 ? 100 : 150;
       const maxDelay = persona.typingSpeedWpm > 100 ? 250 : 400;
-      const jitter = (Math.random() * 120 - 60);
+      const randUnit = () => randomInt(0, 1_000_000) / 1_000_000;
+      const jitter = (randUnit() * 120 - 60);
       let delayMs = Math.round(Math.max(minDelay, Math.min(maxDelay, baseDelayMs + jitter)));
 
       // Thinking pause on newlines or open braces
       if (char === '\n' || char === '{') {
-        delayMs += Math.round(300 + Math.random() * 400);
+        delayMs += Math.round(300 + randUnit() * 400);
       }
 
       // Thinking pause before new loops, conditionals, or function blocks (#1074)
@@ -247,20 +248,20 @@ export class PersonaBattleService {
         remainingCode.startsWith('if ') ||
         remainingCode.startsWith('return ')
       ) {
-        delayMs += Math.round(500 + Math.random() * 600);
+        delayMs += Math.round(500 + randUnit() * 600);
       }
 
       // 4% probability of realistic typo followed by immediate backspace correction
-      const shouldSimulateTypo = Math.random() < 0.04 && /[a-zA-Z]/.test(char);
+      const shouldSimulateTypo = randUnit() < 0.04 && /[a-zA-Z]/.test(char);
       if (shouldSimulateTypo) {
-        const typoChar = String.fromCharCode(char.charCodeAt(0) + (Math.random() > 0.5 ? 1 : -1));
+        const typoChar = String.fromCharCode(char.charCodeAt(0) + (randUnit() > 0.5 ? 1 : -1));
         const typoBuffer = currentBuffer + typoChar;
 
         // Frame 1: Mistyped character
         frames.push({
           delta: typoChar,
           cursorPosition: typoBuffer.length,
-          delayMs: Math.round(80 + Math.random() * 60),
+          delayMs: Math.round(80 + randUnit() * 60),
           isTypoCorrection: true,
           codeSnapshot: typoBuffer,
         });
@@ -269,7 +270,7 @@ export class PersonaBattleService {
         frames.push({
           delta: '\b',
           cursorPosition: currentBuffer.length,
-          delayMs: Math.round(120 + Math.random() * 80),
+          delayMs: Math.round(120 + randUnit() * 80),
           isTypoCorrection: true,
           codeSnapshot: currentBuffer,
         });

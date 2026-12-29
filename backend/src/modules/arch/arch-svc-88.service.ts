@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 /**
  * Architecture Service 88: Distributed System Chaos Injection Hook
  * Subsystem: Network Latency and Packet Drops Simulation
@@ -12,6 +14,6 @@ export class ChaosInjectionHookService {
 
   public shouldDropPacket(): boolean {
     if (this.dropRate <= 0) return false;
-    return Math.random() < this.dropRate;
+    return randomInt(0, 1_000_000) / 1_000_000 < this.dropRate;
   }
 }

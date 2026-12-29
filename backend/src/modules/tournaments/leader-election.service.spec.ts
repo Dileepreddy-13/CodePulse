@@ -99,4 +99,59 @@ describe('LeaderElectionService', () => {
     expect(status.currentLeaderPriority).toBe(900);
     expect(status.leaseRemainingMs).toBeGreaterThan(0);
   });
+
+  it('should reset electionInProgress when messageSender throws during startElection', async () => {
+    followerNode.registerPeer('node-high-prio', 900);
+    let attempts = 0;
+    followerNode.setMessageSender(async () => {
+      attempts++;
+      if (attempts === 1) {
+        throw new Error('Transport offline');
+      }
+      return false;
+    });
+
+    await expect(followerNode.startElection()).rejects.toThrow('Transport offline');
+    const secondResult = await followerNode.startElection();
+    expect(secondResult).toBe(true);
+    expect(followerNode.getRole()).toBe('LEADER');
+  });
+
+  it('should not claim leadership if a higher coordinator supersedes the election term mid-flight', async () => {
+    followerNode.registerPeer('node-high-prio', 900);
+    followerNode.setMessageSender(async () => {
+      followerNode.handleInboundMessage({
+        type: 'COORDINATOR',
+        senderId: 'node-high-prio',
+        senderPriority: 900,
+        term: 5,
+        leaseDurationMs: 500,
+        timestamp: Date.now(),
+      });
+      return false;
+    });
+
+    const won = await followerNode.startElection();
+    expect(won).toBe(false);
+    expect(followerNode.getRole()).toBe('FOLLOWER');
+    expect(followerNode.getStatus().currentLeaderId).toBe('node-high-prio');
+  });
+
+  it('should dispatch distinct COORDINATOR message objects per peer without mutating targetId', async () => {
+    leaderNode.registerPeer('peer-a', 100);
+    leaderNode.registerPeer('peer-b', 200);
+    const sentMessages: BullyMessage[] = [];
+    leaderNode.setMessageSender(async (msg) => {
+      await Promise.resolve();
+      sentMessages.push(msg);
+      return true;
+    });
+
+    await leaderNode.claimLeadership();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const targets = sentMessages.map((m) => m.targetId).sort();
+    expect(targets).toEqual(['peer-a', 'peer-b']);
+  });
 });

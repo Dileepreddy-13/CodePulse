@@ -3,6 +3,8 @@
  * Subsystem: Model Context Protocol for IDE Agents
  */
 
+import { NotFoundException } from '@nestjs/common';
+
 export interface McpTool {
   name: string;
   description: string;
@@ -27,7 +29,7 @@ export class McpServerInterfaceService {
 
   public async callTool(name: string, args: Record<string, unknown>): Promise<unknown> {
     const tool = this.tools.get(name);
-    if (!tool) throw new Error('Tool ' + name + ' not found');
+    if (!tool) throw new NotFoundException('Tool ' + name + ' not found');
     return await tool.handler(args);
   }
 }

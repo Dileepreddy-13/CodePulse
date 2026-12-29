@@ -3,6 +3,8 @@
  * Subsystem: Isolated Code Evaluation Tasks
  */
 
+import { NotFoundException } from '@nestjs/common';
+
 export interface ActorMessage<T = unknown> {
   id: string;
   sender: string;
@@ -63,7 +65,7 @@ export class ActorModelSupervisionTreeService {
 
   public handleActorFailure(actorId: string, error: Error): 'RESTARTED' | 'ESCALATED' {
     const actor = this.actors.get(actorId);
-    if (!actor) throw new Error('Actor ' + actorId + ' not found');
+    if (!actor) throw new NotFoundException('Actor ' + actorId + ' not found');
 
     const now = Date.now();
     if (now - actor.lastRestartTimestamp > actor.restartWindowMs) {

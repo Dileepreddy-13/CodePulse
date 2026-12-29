@@ -11,14 +11,19 @@ import { GithubWrappedBanner } from "@/components/charts/github-wrapped-banner";
 import { RepositoryBubbleChart } from "@/components/charts/repository-bubble-chart";
 import { GlobalRankingMeter } from "@/components/charts/global-ranking-meter";
 import { PrReviewVelocityCard } from "@/components/cards/pr-review-velocity-card";
+import { DiscussionsImpactCard } from "@/components/cards/discussions-impact-card";
 import { StaggerContainer, StaggerItem } from "@/components/animations/page-transition";
 import { AnimatedCounter } from "@/components/animations/animated-counter";
 import { AnalyticsExportModal } from "@/components/analytics/analytics-export-modal";
+import { GistsAnalyticsCard } from "@/components/analytics/gists-analytics-card";
+import { RepositoryConcentrationCard } from "@/components/analytics/repository-concentration-card";
+import { WakaTimeAnalyticsCard } from "@/components/analytics/wakatime-analytics-card";
 import { ProductivityGauge } from "@/components/analytics/productivity-gauge";
 import { CustomQueryConsole } from "@/components/analytics/custom-query-console";
 import { calculateProductivity, type ProductivityBattle } from "@/lib/productivity-calculator";
 import { apiClient, extractData } from "@/lib/api-client";
 import { useCurrentUser } from "@/hooks/api/use-auth";
+import { useDeveloperGists } from "@/hooks/api/use-gists";
 import { Loader2, BarChart3, TrendingUp, Clock, Calendar, Code, GitCommit, Download } from "lucide-react";
 import { BackToTop } from "@/components/ui/back-to-top";
 import type {
@@ -40,6 +45,13 @@ interface AnalyticsRating extends Partial<DeveloperRating> {
 export default function AnalyticsPage() {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const { data: currentUser, isLoading } = useCurrentUser();
+  const {
+    data: gistsData,
+    isLoading: isGistsLoading,
+    isError: isGistsError,
+    error: gistsError,
+    refetch: refetchGists,
+  } = useDeveloperGists(currentUser?.username);
   const { data: battles } = useQuery({
     queryKey: ["battles", "user", currentUser?.id],
     enabled: Boolean(currentUser?.id),
@@ -99,12 +111,14 @@ export default function AnalyticsPage() {
     );
   }
 
-  const userRecord = currentUser as unknown as {
-    stats?: AnalyticsStats;
-    rating?: AnalyticsRating;
-  };
-  const stats: AnalyticsStats = userRecord.stats || {};
-  const rating: AnalyticsRating = userRecord.rating || {};
+  const stats: AnalyticsStats =
+    "stats" in currentUser && typeof currentUser.stats === "object" && currentUser.stats !== null
+      ? (currentUser.stats as AnalyticsStats)
+      : {};
+  const rating: AnalyticsRating =
+    "rating" in currentUser && typeof currentUser.rating === "object" && currentUser.rating !== null
+      ? (currentUser.rating as AnalyticsRating)
+      : {};
   const languages = currentUser.languages || [];
   const repos = currentUser.repositories || [];
   const productivity = calculateProductivity({
@@ -239,6 +253,11 @@ export default function AnalyticsPage() {
           <RepositoryBubbleChart repos={repos} owner={currentUser.username} />
         </StaggerItem>
 
+        {/* Repository Contribution Concentration (Span 12) */}
+        <StaggerItem className="md:col-span-12">
+          <RepositoryConcentrationCard repos={repos} />
+        </StaggerItem>
+
         {/* Language Distribution (Span 4) */}
         <StaggerItem className="md:col-span-4 min-h-[400px]">
           <div className="h-full glass-card rounded-[32px] p-8 border border-white/5 relative overflow-hidden group">
@@ -250,6 +269,29 @@ export default function AnalyticsPage() {
         {/* PR & Review Velocity Breakdown (Span 12) */}
         <StaggerItem className="md:col-span-12">
           <PrReviewVelocityCard stats={stats} />
+        </StaggerItem>
+
+        {/* Public GitHub Gists Footprint (Span 12) */}
+        <StaggerItem className="md:col-span-12">
+          <GistsAnalyticsCard
+            data={gistsData}
+            isLoading={isGistsLoading}
+            isError={isGistsError}
+            errorMessage={gistsError instanceof Error ? gistsError.message : undefined}
+            onRetry={() => {
+              void refetchGists();
+            }}
+          />
+        </StaggerItem>
+
+        {/* GitHub Discussions Impact & Trend (Span 12) */}
+        <StaggerItem className="md:col-span-12">
+          <DiscussionsImpactCard discussions={stats.discussions} />
+        </StaggerItem>
+
+        {/* WakaTime Coding Activity (Span 12) */}
+        <StaggerItem className="md:col-span-12">
+          <WakaTimeAnalyticsCard />
         </StaggerItem>
 
         {/* In-Browser DuckDB Analytical Query Console (Span 12) */}

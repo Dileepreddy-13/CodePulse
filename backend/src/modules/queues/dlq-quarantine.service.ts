@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import { DlqFailureResult } from '../../types/queues';
 
 @Injectable()
@@ -8,7 +9,7 @@ export class DlqQuarantineService {
 
   calculateExponentialBackoff(attempt: number, baseMs: number = 1000, maxMs: number = 60000): number {
     const raw = baseMs * Math.pow(2, attempt - 1);
-    const jitter = Math.floor(Math.random() * 200);
+    const jitter = randomInt(0, 200);
     return Math.min(maxMs, raw + jitter);
   }
 

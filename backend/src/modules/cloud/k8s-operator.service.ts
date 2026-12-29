@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import { randomUUID } from 'crypto';
+import { randomInt, randomUUID } from 'crypto';
 
 export type CodeRunnerPhase = 'Pending' | 'Provisioning' | 'Running' | 'Completed' | 'Failed';
 
@@ -103,7 +103,7 @@ export class K8sOperatorService implements OnModuleDestroy {
     this.totalProvisioned++;
 
     resource.status.podName = acquiredPod.podName;
-    resource.status.podIp = `10.244.1.${Math.floor(Math.random() * 250 + 2)}`;
+    resource.status.podIp = `10.244.1.${randomInt(2, 252)}`;
     resource.status.provisionDurationMs = provisionDurationMs;
     resource.status.phase = 'Running';
 
