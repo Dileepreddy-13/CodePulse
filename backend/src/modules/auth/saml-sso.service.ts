@@ -89,17 +89,14 @@ export class SamlSsoService {
   ) {
     const publicBaseUrl =
       this.configService?.get<string>('PUBLIC_API_URL') ||
-      process.env.PUBLIC_API_URL ||
       'http://localhost:3001';
 
     this.defaultSpEntityId =
       this.configService?.get<string>('SAML_SP_ENTITY_ID') ||
-      process.env.SAML_SP_ENTITY_ID ||
       `${publicBaseUrl}/api/v1/auth/saml/metadata`;
 
     this.defaultAcsUrl =
       this.configService?.get<string>('SAML_SP_ACS_URL') ||
-      process.env.SAML_SP_ACS_URL ||
       `${publicBaseUrl}/api/v1/auth/saml/acs`;
   }
 
