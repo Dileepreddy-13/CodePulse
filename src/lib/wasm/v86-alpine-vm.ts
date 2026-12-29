@@ -257,9 +257,17 @@ export class V86AlpineVm {
     if (!window.location?.origin || window.location.origin === "null") {
       return null;
     }
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    return res.arrayBuffer();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15_000);
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) return null;
+      return res.arrayBuffer();
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   getTelemetry(): VmBootTelemetry {

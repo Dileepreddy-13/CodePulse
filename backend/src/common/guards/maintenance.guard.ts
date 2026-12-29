@@ -27,11 +27,11 @@ export class MaintenanceGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     if (!MaintenanceGuard.config.active) return true;
 
-    const req = context.switchToHttp().getRequest<Request>();
+    const req = context.switchToHttp().getRequest<Request & { user?: { role?: string } }>();
     const res = context.switchToHttp().getResponse<Response>();
 
     const ip = req.ip || req.socket.remoteAddress || '';
-    const userRole = (req as any).user?.role;
+    const userRole = req.user?.role;
 
     // Allow Admin users and whitelisted deployment IPs
     if (userRole === 'ADMIN' || MaintenanceGuard.config.whitelistedIps.includes(ip)) {

@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, Logger, Optional } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TenantShardingService } from '../../prisma/tenant-sharding.service';
@@ -225,7 +225,7 @@ export class ShardRebalancerService {
     if (!checksumMatched) {
       this.dualWriteBuffers.delete(tenantId);
       this.failedMigrations++;
-      throw new Error(`Integrity check failed: source and target checksum mismatch!`);
+      throw new InternalServerErrorException(`Integrity check failed: source and target checksum mismatch!`);
     }
 
     // Phase 4: Atomic Route Switch in ZooKeeper/Redis Directory (<10ms pause)

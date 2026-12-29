@@ -3,6 +3,7 @@
  * Subsystem: Enterprise Authentication & Cryptography [SEC-AUTH-46]
  */
 
+import { BadRequestException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
 export interface RoleDelegationLease {
@@ -32,7 +33,7 @@ export class TenantRoleDelegationManagerService {
     durationMs: number
   ): RoleDelegationLease {
     if (granterUserId === granteeUserId) {
-      throw new Error('Self-delegation is prohibited');
+      throw new BadRequestException('Self-delegation is prohibited');
     }
     const id = `lease_${Date.now()}_${randomUUID()}`;
     const lease: RoleDelegationLease = {

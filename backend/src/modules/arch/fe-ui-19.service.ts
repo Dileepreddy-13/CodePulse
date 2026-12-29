@@ -3,6 +3,8 @@
  * Subsystem: Advanced Frontend Architecture & UI [FE-UI-19]
  */
 
+import { randomInt } from 'node:crypto';
+
 export interface Particle {
   x: number;
   y: number;
@@ -21,7 +23,7 @@ export class WebGlParticleCelebrationService {
     this.particles = [];
     for (let i = 0; i < particleCount; i++) {
       const angle = (Math.PI * 2 * i) / particleCount;
-      const speed = 2 + Math.random() * 4;
+      const speed = 2 + (randomInt(0, 1_000_000) / 1_000_000) * 4;
       this.particles.push({
         x: 0,
         y: 0,

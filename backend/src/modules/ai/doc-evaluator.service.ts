@@ -583,10 +583,10 @@ export class DocEvaluatorService {
 
   private calculateScoreAndChecklist(params: {
     sections: DocSection[];
-    codeBlocks: any[];
-    envTables: any[];
-    badges: any[];
-    visuals: any[];
+    codeBlocks: Array<{ language: string; code: string; lineCount: number }>;
+    envTables: Array<{ rawTable: string; variables: string[] }>;
+    badges: Array<{ alt: string; url: string; raw: string }>;
+    visuals: Array<{ alt: string; url: string }>;
     links: LinkValidationResult;
     readability: ReadabilityMetrics;
   }): { score: number; checklist: DocChecklistItem[]; guidanceSummary: string[] } {

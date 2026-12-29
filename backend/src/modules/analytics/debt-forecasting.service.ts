@@ -635,7 +635,7 @@ export class DebtForecastingService {
     this.inMemorySnapshots.set(snapshot.repositoryId, existing);
 
     if (this.prisma) {
-      const db = this.prisma as unknown as Partial<DebtForecastPrismaAdapter>;
+      const db = this.getPrismaAdapter();
       if (db.maintainabilitySnapshot) {
         try {
           const created = await db.maintainabilitySnapshot.create({
@@ -662,6 +662,27 @@ export class DebtForecastingService {
     return { success: true, id: `mem-${Date.now()}` };
   }
 
+  private getPrismaAdapter(): Partial<DebtForecastPrismaAdapter> {
+    if (!this.prisma || typeof this.prisma !== 'object') {
+      return {};
+    }
+    const maintainabilitySnapshot: unknown = Reflect.get(
+      this.prisma,
+      'maintainabilitySnapshot',
+    );
+    const repository: unknown = Reflect.get(this.prisma, 'repository');
+    return {
+      maintainabilitySnapshot:
+        maintainabilitySnapshot && typeof maintainabilitySnapshot === 'object'
+          ? (maintainabilitySnapshot as DebtForecastPrismaAdapter['maintainabilitySnapshot'])
+          : undefined,
+      repository:
+        repository && typeof repository === 'object'
+          ? (repository as DebtForecastPrismaAdapter['repository'])
+          : undefined,
+    };
+  }
+
   /**
    * Retrieves historical maintainability snapshots for trend analysis.
    */
@@ -670,7 +691,7 @@ export class DebtForecastingService {
     limit = 30,
   ): Promise<Array<{ dayOffset: number; maintainabilityIndex: number; createdAt: Date }>> {
     if (this.prisma) {
-      const db = this.prisma as unknown as Partial<DebtForecastPrismaAdapter>;
+      const db = this.getPrismaAdapter();
       if (db.maintainabilitySnapshot) {
         try {
           const dbRecords = await db.maintainabilitySnapshot.findMany({
@@ -723,7 +744,7 @@ export class DebtForecastingService {
     let avgMi = 72.4;
 
     if (this.prisma) {
-      const db = this.prisma as unknown as Partial<DebtForecastPrismaAdapter>;
+      const db = this.getPrismaAdapter();
       if (db.repository) {
         try {
           const repo = await db.repository.findUnique({

@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 /**
  * Architecture Service 32: Distributed Cache Stampede Coalescer
  * Subsystem: Probabilistic Early Expiration (XFetch Algorithm)
@@ -23,7 +25,7 @@ export class CacheStampedeCoalescerService {
 
     // XFetch probabilistic early recomputation formula:
     // -beta * delta * ln(random()) > remainingTime
-    const random = Math.random();
+    const random = randomInt(1, 1_000_001) / 1_000_000;
     const threshold = -this.beta * entry.delta * Math.log(random);
     return threshold > remainingTime;
   }

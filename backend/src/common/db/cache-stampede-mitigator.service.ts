@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { XFetchResult } from '../../types/db';
 
 export class CacheStampedeMitigatorService {
@@ -6,7 +7,7 @@ export class CacheStampedeMitigatorService {
   public shouldRecomputeEarly(
     ttlRemainingMs: number,
     computationDeltaMs: number,
-    randomValue: number = Math.random()
+    randomValue: number = randomInt(0, 1_000_000) / 1_000_000
   ): boolean {
     if (ttlRemainingMs <= 0) {
       return true;
@@ -23,7 +24,7 @@ export class CacheStampedeMitigatorService {
     expiryTimestamp: number,
     computationDeltaMs: number,
     now: number = Date.now(),
-    randomValue: number = Math.random()
+    randomValue: number = randomInt(0, 1_000_000) / 1_000_000
   ): XFetchResult<T> {
     const ttlRemainingMs = expiryTimestamp - now;
     const needsEarlyRecomputation = this.shouldRecomputeEarly(ttlRemainingMs, computationDeltaMs, randomValue);

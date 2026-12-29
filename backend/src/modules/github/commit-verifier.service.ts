@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import axios from 'axios';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -68,13 +69,19 @@ export interface SigstoreBundle {
 @Injectable()
 export class CommitVerifierService {
   private readonly logger = new Logger(CommitVerifierService.name);
-  private readonly rekorBaseUrl =
-    process.env.REKOR_API_URL || 'https://rekor.sigstore.dev';
+  private readonly rekorBaseUrl: string;
 
   constructor(
     @Optional()
     private readonly prisma?: PrismaService,
-  ) {}
+    @Optional()
+    private readonly configService?: ConfigService,
+  ) {
+    this.rekorBaseUrl =
+      this.configService?.get<string>('REKOR_API_URL') ||
+      process.env.REKOR_API_URL ||
+      'https://rekor.sigstore.dev';
+  }
 
   /**
    * Main verification entrypoint: verifies commit signature (GPG or Sigstore),

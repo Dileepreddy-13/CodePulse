@@ -291,8 +291,13 @@ export class ReplayStreamService {
    * Decompresses a Brotli-encoded replay chunk back into ordered KeystrokeDeltaFrame records.
    */
   decompressDeltaFramesBrotli(payload: Buffer): KeystrokeDeltaFrame[] {
-    const decompressed = zlib.brotliDecompressSync(payload);
-    return JSON.parse(decompressed.toString('utf8')) as KeystrokeDeltaFrame[];
+    try {
+      const decompressed = zlib.brotliDecompressSync(payload);
+      const parsed: unknown = JSON.parse(decompressed.toString('utf8'));
+      return Array.isArray(parsed) ? (parsed as KeystrokeDeltaFrame[]) : [];
+    } catch {
+      return [];
+    }
   }
 
   /**

@@ -1,5 +1,7 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
+import { randomInt } from 'node:crypto';
 import * as path from 'path';
 
 export interface CgroupProbeSample {
@@ -31,7 +33,7 @@ export class EbpfCgroupAccountingService implements OnModuleInit, OnModuleDestro
   private readonly logger = new Logger(EbpfCgroupAccountingService.name);
 
   // cgroup v2 mount root
-  private readonly cgroupV2Root = process.env.CGROUP_V2_ROOT || '/sys/fs/cgroup/codepulse';
+  private readonly cgroupV2Root: string;
   private readonly trackedCgroups = new Map<string, { tenantId: string; orgId: string; executionId: string; path: string }>();
 
   // Ring buffer sample listener callbacks
@@ -42,6 +44,13 @@ export class EbpfCgroupAccountingService implements OnModuleInit, OnModuleDestro
   private totalCpuNanoseconds = BigInt(0);
   private totalDiskReadBytes = BigInt(0);
   private totalDiskWriteBytes = BigInt(0);
+
+  constructor(@Optional() private readonly configService?: ConfigService) {
+    this.cgroupV2Root =
+      this.configService?.get<string>('CGROUP_V2_ROOT') ||
+      process.env.CGROUP_V2_ROOT ||
+      '/sys/fs/cgroup/codepulse';
+  }
 
   // Periodic polling timer for cgroup v2 accounting
   private pollInterval: NodeJS.Timeout | null = null;
@@ -162,7 +171,7 @@ export class EbpfCgroupAccountingService implements OnModuleInit, OnModuleDestro
         }
       } else {
         // Fallback / synthetic baseline for non-Linux or test environments
-        cpuCoreNs = BigInt(Math.floor(Math.random() * 50_000_000) + 10_000_000); // 10-60ms core time
+        cpuCoreNs = BigInt(randomInt(0, 50_000_000) + 10_000_000); // 10-60ms core time
       }
 
       // 2. Memory accounting (memory.peak, memory.current)
@@ -171,7 +180,7 @@ export class EbpfCgroupAccountingService implements OnModuleInit, OnModuleDestro
       if (fs.existsSync(memPeakPath)) {
         memoryPeak = BigInt(fs.readFileSync(memPeakPath, 'utf8').trim());
       } else {
-        memoryPeak = BigInt(Math.floor(Math.random() * 64 * 1024 * 1024) + 32 * 1024 * 1024); // 32-96MB
+        memoryPeak = BigInt(randomInt(0, 64 * 1024 * 1024) + 32 * 1024 * 1024); // 32-96MB
       }
 
       if (fs.existsSync(memCurrentPath)) {
@@ -193,9 +202,9 @@ export class EbpfCgroupAccountingService implements OnModuleInit, OnModuleDestro
         if (wbytesMatch) diskWrite = BigInt(wbytesMatch[1]);
         if (riosMatch && wiosMatch) diskIops = parseInt(riosMatch[1], 10) + parseInt(wiosMatch[1], 10);
       } else {
-        diskRead = BigInt(Math.floor(Math.random() * 512 * 1024) + 128 * 1024);
-        diskWrite = BigInt(Math.floor(Math.random() * 256 * 1024) + 64 * 1024);
-        diskIops = Math.floor(Math.random() * 45) + 5;
+        diskRead = BigInt(randomInt(0, 512 * 1024) + 128 * 1024);
+        diskWrite = BigInt(randomInt(0, 256 * 1024) + 64 * 1024);
+        diskIops = randomInt(0, 45) + 5;
       }
 
       return {

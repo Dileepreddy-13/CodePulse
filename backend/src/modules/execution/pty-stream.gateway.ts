@@ -13,12 +13,20 @@ import {
   ExecutionContext,
   Injectable,
   Logger,
+  Optional,
   UseGuards,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { randomBytes, randomUUID } from 'node:crypto';
 import * as jwt from 'jsonwebtoken';
 import { Server, Socket } from 'socket.io';
 import { WS_CORS_OPTIONS } from '../../common/config/ws-cors';
+import {
+  WsJwtAuthGuard,
+  WsRateLimitGuard,
+  WsConnectionRateLimiter,
+  authenticateWsHandshake,
+} from '../../common/security/ws-security';
 
 interface TerminalSession {
   sessionId: string;
@@ -36,11 +44,15 @@ interface AuthenticatedSocketData {
   };
 }
 
-function resolveWsJwtSecret(): string | null {
-  if (process.env.JWT_SECRET) {
-    return process.env.JWT_SECRET;
+function resolveWsJwtSecret(configService?: ConfigService): string | null {
+  const configured =
+    configService?.get<string>('JWT_SECRET') || process.env.JWT_SECRET;
+  if (configured) {
+    return configured;
   }
-  if (process.env.NODE_ENV === 'production') {
+  const nodeEnv =
+    configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+  if (nodeEnv === 'production') {
     return null;
   }
   return 'dev-fallback-secret-codepulse-key-management-32b';
@@ -62,9 +74,10 @@ function extractSocketToken(client: Socket): string | null {
 
 function verifySocketJwt(
   client: Socket,
+  configService?: ConfigService,
 ): { sub: string; username?: string } | null {
   const token = extractSocketToken(client);
-  const secret = resolveWsJwtSecret();
+  const secret = resolveWsJwtSecret(configService);
   if (!token || !secret) {
     return null;
   }
@@ -89,13 +102,15 @@ function verifySocketJwt(
 
 @Injectable()
 export class PtyWsJwtGuard implements CanActivate {
+  constructor(@Optional() private readonly configService?: ConfigService) {}
+
   canActivate(context: ExecutionContext): boolean {
     const client = context.switchToWs().getClient<Socket>();
     const data = client.data as AuthenticatedSocketData | undefined;
     if (data?.user?.sub) {
       return true;
     }
-    const verified = verifySocketJwt(client);
+    const verified = verifySocketJwt(client, this.configService);
     if (!verified) {
       throw new WsException('Unauthorized PTY socket connection');
     }
@@ -116,22 +131,29 @@ export class PtyStreamGateway
 {
   private readonly logger = new Logger(PtyStreamGateway.name);
   private sessions: Map<string, TerminalSession> = new Map();
+  private readonly rateLimiter = new WsConnectionRateLimiter(
+    'PtyStreamGateway',
+    { windowMs: 10_000, maxEvents: 120, maxAbuseStrikes: 3 },
+  );
 
   @WebSocketServer()
   server!: Server;
 
   handleConnection(client: Socket) {
-    const user = verifySocketJwt(client);
+    const user = authenticateWsHandshake(
+      client,
+      this.logger,
+      'PtyStreamGateway',
+      this.rateLimiter,
+    );
     if (!user) {
-      this.logger.warn(`Rejected unauthenticated PTY client: ${client.id}`);
-      client.disconnect(true);
       return;
     }
-    client.data = { ...(client.data as Record<string, unknown>), user };
     this.logger.log(`PTY Client connected: ${client.id} (user: ${user.sub})`);
   }
 
   handleDisconnect(client: Socket) {
+    this.rateLimiter.clear(client?.id);
     this.logger.log(`PTY Client disconnected: ${client.id}`);
     const session = Array.from(this.sessions.values()).find(
       (s) => s.socketId === client.id,
@@ -144,7 +166,7 @@ export class PtyStreamGateway
     }
   }
 
-  @UseGuards(PtyWsJwtGuard)
+  @UseGuards(PtyWsJwtGuard, WsRateLimitGuard)
   @SubscribeMessage('pty:init')
   handleInit(
     @ConnectedSocket() client: Socket,
@@ -174,7 +196,7 @@ export class PtyStreamGateway
     });
   }
 
-  @UseGuards(PtyWsJwtGuard)
+  @UseGuards(PtyWsJwtGuard, WsRateLimitGuard)
   @SubscribeMessage('pty:input')
   handleInput(
     @ConnectedSocket() client: Socket,
@@ -198,7 +220,7 @@ export class PtyStreamGateway
     }
   }
 
-  @UseGuards(PtyWsJwtGuard)
+  @UseGuards(PtyWsJwtGuard, WsRateLimitGuard)
   @SubscribeMessage('pty:resize')
   handleResize(
     @ConnectedSocket() client: Socket,

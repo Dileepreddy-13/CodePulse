@@ -21,7 +21,7 @@ export class AuditLogInterceptor implements NestInterceptor {
     @Optional() private readonly auditLogService?: AuditLogService,
   ) {}
 
-  intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const options = this.reflector.getAllAndOverride<AuditActionOptions>(
       AUDIT_ACTION_KEY,
       [context.getHandler(), context.getClass()],
@@ -121,7 +121,12 @@ export class AuditLogInterceptor implements NestInterceptor {
     );
   }
 
-  private extractClientIp(req: any): string {
+  private extractClientIp(req: {
+    headers?: Record<string, string | string[] | undefined>;
+    ips?: string[];
+    ip?: string;
+    connection?: { remoteAddress?: string };
+  }): string {
     const forwarded = req.headers?.['x-forwarded-for'];
     if (forwarded) {
       if (typeof forwarded === 'string') {

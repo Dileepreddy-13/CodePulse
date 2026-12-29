@@ -1,3 +1,5 @@
+import { NotFoundException, RequestTimeoutException } from '@nestjs/common';
+
 export type TxState = 'INITIAL' | 'PREPARING' | 'PREPARED' | 'COMMITTING' | 'COMMITTED' | 'ABORTED';
 
 export interface Participant {
@@ -20,7 +22,7 @@ export class TwoPhaseCommitCoordinator {
 
   public async executeTransaction(txId: string): Promise<boolean> {
     const tx = this.transactions.get(txId);
-    if (!tx) throw new Error(`Transaction ${txId} not found`);
+    if (!tx) throw new NotFoundException(`Transaction ${txId} not found`);
 
     tx.state = 'PREPARING';
 
@@ -32,7 +34,7 @@ export class TwoPhaseCommitCoordinator {
           Promise.race([
             Promise.resolve(p.prepare(txId)),
             new Promise<boolean>((_, reject) =>
-              setTimeout(() => reject(new Error('Prepare timeout')), tx.timeoutMs)
+              setTimeout(() => reject(new RequestTimeoutException('Prepare timeout')), tx.timeoutMs)
             )
           ])
         )

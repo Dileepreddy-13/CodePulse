@@ -1,5 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 export interface AcmeChallenge {
   id: string;
@@ -32,8 +34,15 @@ export interface CertificateBundle {
 export class AcmeClientService {
   private readonly logger = new Logger(AcmeClientService.name);
 
-  private readonly directoryUrl = process.env.ACME_DIRECTORY_URL || 'https://acme-v02.api.letsencrypt.org/directory';
+  private readonly directoryUrl: string;
   private readonly activeOrders = new Map<string, AcmeOrder>();
+
+  constructor(@Optional() private readonly configService?: ConfigService) {
+    this.directoryUrl =
+      this.configService?.get<string>('ACME_DIRECTORY_URL') ||
+      process.env.ACME_DIRECTORY_URL ||
+      'https://acme-v02.api.letsencrypt.org/directory';
+  }
 
   /**
    * Creates an ACME v2 certificate issuance order with Let's Encrypt.
@@ -108,7 +117,7 @@ export class AcmeClientService {
   public async finalizeOrderAndIssueCert(orderId: string, primaryDomain: string): Promise<CertificateBundle> {
     const order = this.activeOrders.get(orderId);
     if (!order) {
-      throw new Error(`ACME order ${orderId} not found`);
+      throw new NotFoundException(`ACME order ${orderId} not found`);
     }
 
     order.status = 'VALID';

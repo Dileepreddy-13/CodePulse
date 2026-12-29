@@ -29,7 +29,7 @@ export class TraceInterceptor implements NestInterceptor {
     this.otelService = OtelTracerService.getInstance();
   }
 
-  intercept(execContext: ExecutionContext, next: CallHandler): Observable<any> {
+  intercept(execContext: ExecutionContext, next: CallHandler): Observable<unknown> {
     const type = execContext.getType();
 
     if (type === 'http') {
@@ -52,8 +52,8 @@ export class TraceInterceptor implements NestInterceptor {
   private interceptHttp(
     execContext: ExecutionContext,
     next: CallHandler,
-  ): Observable<any> {
-    const req = execContext.switchToHttp().getRequest<Request>();
+  ): Observable<unknown> {
+    const req = execContext.switchToHttp().getRequest<Request & { traceId?: string; traceparent?: string }>();
     const res = execContext.switchToHttp().getResponse<Response>();
 
     const carrier: TraceContextCarrier = {
@@ -80,8 +80,8 @@ export class TraceInterceptor implements NestInterceptor {
     }
 
     // Attach to req for downstream logger / controller accessibility
-    (req as any).traceId = traceId;
-    (req as any).traceparent = outgoingTraceparent;
+    req.traceId = traceId;
+    req.traceparent = outgoingTraceparent;
 
     span.setAttribute('http.method', req.method);
     span.setAttribute('http.url', req.originalUrl || req.url);
@@ -98,21 +98,30 @@ export class TraceInterceptor implements NestInterceptor {
               span.setAttribute('http.status_code', res.statusCode || 200);
               span.end();
             }),
-            catchError((err: any) => {
-              const status = err?.status || err?.statusCode || 500;
+            catchError((err: unknown) => {
+              const errObj = (err && typeof err === 'object' ? err : {}) as {
+                status?: number;
+                statusCode?: number;
+                message?: string;
+                stack?: string;
+                traceId?: string;
+                response?: { traceId?: string } | string;
+              };
+              const status = errObj.status || errObj.statusCode || 500;
+              const message = err instanceof Error ? err.message : errObj.message || 'Internal error';
               span.setStatus({
                 code: SpanStatusCode.ERROR,
-                message: err?.message || 'Internal error',
+                message,
               });
               span.setAttribute('http.status_code', status);
-              span.recordException(err);
+              span.recordException(err instanceof Error ? err : new Error(message));
 
               // Injects traceId into error response body so users and maintainers can cross-reference logs
               if (err && typeof err === 'object') {
-                err.traceId = traceId;
-                if (err.response && typeof err.response === 'object') {
-                  err.response.traceId = traceId;
-                } else if (typeof err.response === 'string') {
+                errObj.traceId = traceId;
+                if (errObj.response && typeof errObj.response === 'object') {
+                  errObj.response.traceId = traceId;
+                } else if (typeof errObj.response === 'string') {
                   err.response = { message: err.response, traceId, statusCode: status };
                 }
               }
@@ -139,7 +148,7 @@ export class TraceInterceptor implements NestInterceptor {
   private interceptWs(
     execContext: ExecutionContext,
     next: CallHandler,
-  ): Observable<any> {
+  ): Observable<unknown> {
     const client = execContext.switchToWs().getClient<Socket>();
     const data = execContext.switchToWs().getData();
 
@@ -175,15 +184,17 @@ export class TraceInterceptor implements NestInterceptor {
               span.setStatus({ code: SpanStatusCode.OK });
               span.end();
             }),
-            catchError((err: any) => {
+            catchError((err: unknown) => {
+              const message = err instanceof Error ? err.message : 'WebSocket frame error';
+              const stack = err instanceof Error ? err.stack : undefined;
               span.setStatus({
                 code: SpanStatusCode.ERROR,
-                message: err?.message || 'WebSocket frame error',
+                message,
               });
-              span.recordException(err);
+              span.recordException(err instanceof Error ? err : new Error(message));
               this.logger.error(
-                `[TraceID: ${spanContext.traceId}] WebSocket event ${eventName} error: ${err?.message}`,
-                err?.stack,
+                `[TraceID: ${spanContext.traceId}] WebSocket event ${eventName} error: ${message}`,
+                stack,
               );
               span.end();
               return throwError(() => err);

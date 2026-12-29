@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { InternalServerErrorException, Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -45,8 +45,8 @@ import { SessionService } from './session.service';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
         const secret = configService.get<string>('JWT_SECRET');
-        if (!secret) {
-          throw new Error(
+        if (!secret || secret.trim().length === 0) {
+          throw new InternalServerErrorException(
             'FATAL: JWT_SECRET environment variable is required to start the application.',
           );
         }

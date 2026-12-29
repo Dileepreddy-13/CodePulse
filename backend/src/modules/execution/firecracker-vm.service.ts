@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { MicroVmOptions, CgroupLimits, ExecutionResult } from '../../../src/types/backend';
 
 @Injectable()
@@ -68,7 +68,7 @@ export class FirecrackerVmService {
 
   public async executeInVm(vmId: string, code: string, limits?: CgroupLimits): Promise<ExecutionResult> {
     if (!this.pool.has(vmId)) {
-      throw new Error(`MicroVM ${vmId} not found in pool`);
+      throw new NotFoundException(`MicroVM ${vmId} not found in pool`);
     }
     const memLimit = limits?.memoryMaxBytes ?? 256 * 1024 * 1024;
     return {

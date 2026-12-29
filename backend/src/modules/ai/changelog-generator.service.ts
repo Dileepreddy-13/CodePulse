@@ -261,8 +261,8 @@ export class ChangelogGeneratorService {
       if (fetched.length > 0) {
         return fetched;
       }
-    } catch (err: any) {
-      this.logger.warn(`GitHub API query for changelog PRs failed: ${err?.message}. Falling back to default changelog.`);
+    } catch (err: unknown) {
+      this.logger.warn(`GitHub API query for changelog PRs failed: ${err instanceof Error ? err.message : String(err)}. Falling back to default changelog.`);
     }
 
     return [];
@@ -310,10 +310,10 @@ export class ChangelogGeneratorService {
             filesChanged: pr.changed_files || 1,
             additions: pr.additions || 0,
             deletions: pr.deletions || 0,
-            labels: (pr.labels || []).map((l: any) => (typeof l === 'string' ? l : l.name)),
+            labels: (pr.labels || []).map((l: string | { name?: string }) => (typeof l === 'string' ? l : l.name ?? '')),
           });
-        } catch (e: any) {
-          this.logger.warn(`Failed to fetch PR #${num}: ${e?.message}`);
+        } catch (e: unknown) {
+          this.logger.warn(`Failed to fetch PR #${num}: ${e instanceof Error ? e.message : String(e)}`);
         }
       }
       return prList;
@@ -346,8 +346,8 @@ export class ChangelogGeneratorService {
           Array.from(discoveredPrNumbers),
         );
       }
-    } catch (err: any) {
-      this.logger.debug(`Could not compare range ${tagRange}: ${err?.message}`);
+    } catch (err: unknown) {
+      this.logger.debug(`Could not compare range ${tagRange}: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     return prList;
@@ -743,7 +743,10 @@ export class ChangelogGeneratorService {
   /**
    * Automates changelog generation from a GitHub Release webhook payload.
    */
-  public async generateChangelogFromWebhook(payload: any): Promise<ChangelogResponseDto> {
+  public async generateChangelogFromWebhook(payload: {
+    repository?: { full_name?: string };
+    release?: { tag_name?: string; name?: string };
+  }): Promise<ChangelogResponseDto> {
     const repository = payload.repository?.full_name || 'code-with-abhi-i5/CodePulse';
     const targetVersion = payload.release?.tag_name || 'v1.1.0';
     const releaseTitle = payload.release?.name || `Release ${targetVersion}`;
@@ -778,7 +781,10 @@ export class ChangelogGeneratorService {
     if (!this.prisma) return;
 
     try {
-      await (this.prisma as any).releaseChangelog?.create({
+      const prismaClient = this.prisma as unknown as {
+        releaseChangelog?: { create: (args: { data: Record<string, unknown> }) => Promise<unknown> };
+      };
+      await prismaClient.releaseChangelog?.create({
         data: {
           repository: data.repository,
           targetVersion: data.targetVersion,
@@ -788,14 +794,14 @@ export class ChangelogGeneratorService {
           markdown: data.markdown,
           prCount: data.prCount,
           contributorsCount: data.contributorsCount,
-          rawCategories: data.categories as any,
-          breakingChanges: data.breakingChanges as any,
-          contributors: data.contributors as any,
+          rawCategories: data.categories as unknown,
+          breakingChanges: data.breakingChanges as unknown,
+          contributors: data.contributors as unknown,
         },
       });
       this.logger.log(`Persisted changelog for ${data.repository} @ ${data.targetVersion}`);
-    } catch (err: any) {
-      this.logger.warn(`Could not persist release changelog: ${err?.message}`);
+    } catch (err: unknown) {
+      this.logger.warn(`Could not persist release changelog: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 }

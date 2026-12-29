@@ -1,6 +1,8 @@
 import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
 import { RedisService } from '../redis/redis.service';
+import { RedisKeys } from '../redis/redis-keys';
 
 export interface RouteContext {
   userId?: string;
@@ -39,16 +41,23 @@ export class ReplicaRouter implements OnModuleDestroy {
   constructor(
     @Optional() primaryPrismaClient?: PrismaClient,
     @Optional() private readonly redis?: RedisService,
+    @Optional() private readonly configService?: ConfigService,
   ) {
+    const primaryUrl =
+      this.configService?.get<string>('DATABASE_URL') ||
+      process.env.DATABASE_URL ||
+      'postgresql://postgres:postgres@localhost:5432/codepulse';
     this.primaryClient = primaryPrismaClient || new PrismaClient({
       datasources: {
         db: {
-          url: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/codepulse',
+          url: primaryUrl,
         },
       },
     });
 
-    const replicaUrl = process.env.DATABASE_REPLICA_URL;
+    const replicaUrl =
+      this.configService?.get<string>('DATABASE_REPLICA_URL') ??
+      process.env.DATABASE_REPLICA_URL;
     if (replicaUrl) {
       try {
         this.replicaClient = new PrismaClient({
@@ -92,7 +101,7 @@ export class ReplicaRouter implements OnModuleDestroy {
     try {
       const client = this.redis?.getClient();
       if (client) {
-        const key = `user:recent_write:${userId}`;
+        const key = RedisKeys.userRecentWrite(userId);
         const val = JSON.stringify({ timestamp: now, lsn: lsn || 'auto' });
         await client.set(key, val, 'EX', Math.ceil(ReplicaRouter.STICKY_WINDOW_MS / 1000));
         return;
@@ -115,7 +124,7 @@ export class ReplicaRouter implements OnModuleDestroy {
     try {
       const client = this.redis?.getClient();
       if (client) {
-        const val = await client.get(`user:recent_write:${userId}`);
+        const val = await client.get(RedisKeys.userRecentWrite(userId));
         if (val) return true;
       }
     } catch {

@@ -121,8 +121,11 @@ export default function RepositoryDeepAnalysisPage() {
   const [now] = useState(() => Date.now());
 
   const repo = useMemo<DetailedRepository | null>(() => {
-    if (!currentUser) return null;
-    const repos = ((currentUser as unknown as { repositories?: DetailedRepository[] }).repositories) || [];
+    if (!currentUser || typeof currentUser !== "object" || !("repositories" in currentUser)) {
+      return null;
+    }
+    const candidate = (currentUser as { repositories?: unknown }).repositories;
+    const repos = Array.isArray(candidate) ? (candidate as DetailedRepository[]) : [];
     return repos.find((r) => r.name === repoName) || null;
   }, [currentUser, repoName]);
 
@@ -140,7 +143,7 @@ export default function RepositoryDeepAnalysisPage() {
         <Code className="w-16 h-16 text-muted-foreground" />
         <h2 className="text-2xl font-bold text-white">Repository not found</h2>
         <p className="text-muted-foreground">We could not find a repository named &quot;{repoName}&quot;.</p>
-        <button onClick={() => router.push("/repositories")} className="mt-4 px-6 py-3 rounded-xl bg-primary text-white font-medium hover:bg-primary/90 transition-colors">
+        <button type="button" onClick={() => router.push("/repositories")} className="mt-4 px-6 py-3 rounded-xl bg-primary text-white font-medium hover:bg-primary/90 transition-colors">
           ← Back to Repositories
         </button>
       </div>
