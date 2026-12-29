@@ -108,7 +108,7 @@ export function BountyEscrowDrawer({
     }
 
     setIsSubmitting(true);
-    const generatedHash = `0xescrow_${Math.random().toString(16).substring(2, 12)}`;
+    const generatedHash = `0xescrow_${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`;
 
     setTimeout(() => {
       setIsSubmitting(false);
