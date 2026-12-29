@@ -54,6 +54,15 @@ export class DeadLetterQueueService {
       const encoded = JSON.stringify(job.data);
       if (!encoded || Buffer.byteLength(encoded) > 1024 * 1024)
         throw new Error('Invalid quarantine payload');
+      let parsedPayload: unknown;
+      try {
+        parsedPayload = JSON.parse(encoded);
+      } catch {
+        throw new Error('Invalid quarantine JSON payload');
+      }
+      if (parsedPayload === undefined) {
+        throw new Error('Invalid quarantine payload');
+      }
       const id = createHash('sha256')
         .update(JSON.stringify([job.queueName, job.id]))
         .digest('hex');
@@ -61,7 +70,7 @@ export class DeadLetterQueueService {
         sourceQueue: job.queueName,
         sourceId: job.id,
         name: job.name,
-        payload: JSON.parse(encoded) as unknown,
+        payload: parsedPayload,
         error: error.message.slice(0, 4096),
         stack: (error.stack ?? '').slice(0, 32768),
         failedAt: new Date().toISOString(),
