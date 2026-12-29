@@ -143,7 +143,9 @@ export default function BattlesPage() {
       let p2Data: BattlePlayerData;
 
       if (battleType === "AI Battle" && bot) {
-        const res1 = await fetch(`/api/github/developer?username=${encodeURIComponent(p1)}`);
+        const res1 = await fetch(`/api/github/developer?username=${encodeURIComponent(p1)}`, {
+          signal: AbortSignal.timeout(10000),
+        });
         if (!res1.ok) {
           throw new Error("Could not find the GitHub user.");
         }
@@ -160,8 +162,12 @@ export default function BattlesPage() {
         };
       } else {
         const [res1, res2] = await Promise.all([
-          fetch(`/api/github/developer?username=${encodeURIComponent(p1)}`),
-          fetch(`/api/github/developer?username=${encodeURIComponent(p2)}`),
+          fetch(`/api/github/developer?username=${encodeURIComponent(p1)}`, {
+            signal: AbortSignal.timeout(10000),
+          }),
+          fetch(`/api/github/developer?username=${encodeURIComponent(p2)}`, {
+            signal: AbortSignal.timeout(10000),
+          }),
         ]);
 
         if (!res1.ok || !res2.ok) {
