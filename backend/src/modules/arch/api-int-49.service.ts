@@ -3,12 +3,14 @@
  * Subsystem: Financial Precision & Token Economics
  */
 
+import { BadRequestException } from '@nestjs/common';
+
 export class GraphqlBigDecimalScalarService {
   public serialize(value: unknown): string {
     if (typeof value === 'bigint') return value.toString();
     if (typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value)) return value;
     if (typeof value === 'number' && Number.isFinite(value)) return value.toString();
-    throw new Error('Invalid BigDecimal value');
+    throw new BadRequestException('Invalid BigDecimal value');
   }
 
   public parseValue(value: unknown): string {

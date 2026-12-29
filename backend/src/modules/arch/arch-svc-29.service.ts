@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 /**
  * Architecture Service 29: Automated Dead-Letter Queue Reprocessor
  * Subsystem: Exponential Jitter Retries
@@ -43,7 +45,7 @@ export class AutomatedDlqReprocessorService {
   public calculateBackoffDelay(retryCount: number): number {
     const exponential = Math.min(this.maxBackoffMs, this.baseBackoffMs * Math.pow(2, retryCount));
     // Full jitter between 50% and 100% of exponential delay
-    const jittered = exponential * (0.5 + Math.random() * 0.5);
+    const jittered = exponential * (0.5 + (randomInt(0, 1_000_000) / 1_000_000) * 0.5);
     return Math.floor(jittered);
   }
 

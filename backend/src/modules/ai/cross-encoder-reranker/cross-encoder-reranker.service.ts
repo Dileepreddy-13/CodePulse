@@ -422,8 +422,8 @@ export class CrossEncoderRerankerService implements OnModuleInit, OnModuleDestro
     actorId: string,
     action: string,
     resourceId: string,
-    oldState?: any,
-    newState?: any,
+    oldState?: Record<string, unknown> | object,
+    newState?: Record<string, unknown> | object,
     details?: string
   ): void {
     this.auditLog.push({
@@ -432,8 +432,8 @@ export class CrossEncoderRerankerService implements OnModuleInit, OnModuleDestro
       action,
       resourceId,
       timestamp: Date.now(),
-      oldState: oldState as any,
-      newState: newState as any,
+      oldState: oldState as Record<string, unknown> | undefined,
+      newState: newState as Record<string, unknown> | undefined,
       details,
     });
     if (this.auditLog.length > 10000) {

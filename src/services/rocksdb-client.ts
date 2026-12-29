@@ -142,7 +142,7 @@ export class ClientRocksDbManager {
       return cached.value as ParsedAstPayload;
     }
 
-    const res = await fetch(
+    const res = await this.fetchWithTimeout(
       `${this.baseUrl}/ast?commitSha=${encodeURIComponent(commitSha)}&filePath=${encodeURIComponent(filePath)}`,
     );
 
@@ -165,7 +165,7 @@ export class ClientRocksDbManager {
     const cacheKey = `ast:${commitSha}:${filePath}`;
     this.putLocalCache(cacheKey, ast);
 
-    const res = await fetch(`${this.baseUrl}/ast`, {
+    const res = await this.fetchWithTimeout(`${this.baseUrl}/ast`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ commitSha, filePath, ast }),
@@ -185,7 +185,7 @@ export class ClientRocksDbManager {
       return cached.value as FileSymbolTable;
     }
 
-    const res = await fetch(
+    const res = await this.fetchWithTimeout(
       `${this.baseUrl}/symbols?commitSha=${encodeURIComponent(commitSha)}&filePath=${encodeURIComponent(filePath)}`,
     );
 
@@ -208,7 +208,7 @@ export class ClientRocksDbManager {
     const cacheKey = `sym:${commitSha}:${filePath}`;
     this.putLocalCache(cacheKey, symbols);
 
-    const res = await fetch(`${this.baseUrl}/symbols`, {
+    const res = await this.fetchWithTimeout(`${this.baseUrl}/symbols`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ commitSha, filePath, symbols }),
@@ -221,7 +221,7 @@ export class ClientRocksDbManager {
    * Retrieves all workspace symbols for a commit SHA.
    */
   async getWorkspaceSymbols(commitSha: string): Promise<FileSymbolTable[]> {
-    const res = await fetch(`${this.baseUrl}/workspace-symbols/${encodeURIComponent(commitSha)}`);
+    const res = await this.fetchWithTimeout(`${this.baseUrl}/workspace-symbols/${encodeURIComponent(commitSha)}`);
     if (!res.ok) {
       throw new Error(`Failed to retrieve workspace symbols: HTTP ${res.status}`);
     }
@@ -232,11 +232,25 @@ export class ClientRocksDbManager {
    * Retrieves storage and Bloom filter metrics from RocksDB service.
    */
   async getStats(): Promise<RocksDbStats> {
-    const res = await fetch(`${this.baseUrl}/stats`);
+    const res = await this.fetchWithTimeout(`${this.baseUrl}/stats`);
     if (!res.ok) {
       throw new Error(`Failed to retrieve RocksDB stats: HTTP ${res.status}`);
     }
     return (await res.json()) as RocksDbStats;
+  }
+
+  private async fetchWithTimeout(
+    input: string,
+    init: RequestInit = {},
+    timeoutMs = 10_000,
+  ): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(input, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /**

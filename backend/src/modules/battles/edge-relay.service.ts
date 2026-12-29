@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger, Optional, OnModuleDestroy } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { RedisService } from '../../common/redis/redis.service';
 
 export type EdgeRegion = 'US-East' | 'EU-Central' | 'AP-South';
@@ -120,7 +121,10 @@ export class EdgeRelayService implements OnModuleDestroy {
   // Inter-region continuous network link health
   private interRegionLinks: Map<string, InterRegionLinkHealth> = new Map();
 
-  constructor(@Optional() private readonly redisService?: RedisService) {
+  constructor(
+    @Optional() private readonly redisService?: RedisService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
     this.detectLocalRegion();
     this.initializeInterRegionLinks();
   }
@@ -134,7 +138,13 @@ export class EdgeRelayService implements OnModuleDestroy {
    * Determine local region from environment configuration
    */
   private detectLocalRegion() {
-    const envRegion = process.env.EDGE_REGION || process.env.AWS_REGION || process.env.REGION;
+    const envRegion =
+      this.configService?.get<string>('EDGE_REGION') ||
+      this.configService?.get<string>('AWS_REGION') ||
+      this.configService?.get<string>('REGION') ||
+      process.env.EDGE_REGION ||
+      process.env.AWS_REGION ||
+      process.env.REGION;
     if (envRegion) {
       const lower = envRegion.toLowerCase();
       if (lower.includes('ap') || lower.includes('mumbai') || lower.includes('asia') || lower.includes('south')) {

@@ -1,3 +1,5 @@
+import { Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { OTLPTraceExporter as OTLPGrpcTraceExporter } from '@opentelemetry/exporter-trace-otlp-grpc';
@@ -52,15 +54,20 @@ export type BusinessBottleneckType =
   | string;
 
 export class OpenTelemetryTracerManager {
+  private readonly logger = new Logger(OpenTelemetryTracerManager.name);
   private static instance: OpenTelemetryTracerManager;
   private sdk: NodeSDK | null = null;
   private tracerProvider: TracerProvider | null = null;
   private tracer: Tracer;
   private isInitialized = false;
 
-  constructor() {
+  constructor(@Optional() private readonly configService?: ConfigService) {
     this.ensureTracerProvider();
     this.tracer = trace.getTracer('codepulse-tracer', '1.0.0');
+  }
+
+  private getConfig(key: string): string | undefined {
+    return this.configService?.get<string>(key) ?? process.env[key];
   }
 
   public static getInstance(): OpenTelemetryTracerManager {
@@ -83,11 +90,12 @@ export class OpenTelemetryTracerManager {
     }
   }
 
-  public static resolveSampler() {
-    const isProd = process.env.NODE_ENV === 'production';
-    const envRatio = process.env.OTEL_SAMPLE_RATE
-      ? parseFloat(process.env.OTEL_SAMPLE_RATE)
-      : undefined;
+  public static resolveSampler(configService?: ConfigService) {
+    const nodeEnv = configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+    const sampleRateRaw =
+      configService?.get<string>('OTEL_SAMPLE_RATE') ?? process.env.OTEL_SAMPLE_RATE;
+    const isProd = nodeEnv === 'production';
+    const envRatio = sampleRateRaw ? parseFloat(sampleRateRaw) : undefined;
 
     if (envRatio !== undefined) {
       if (envRatio >= 1.0) return new AlwaysOnSampler();
@@ -108,14 +116,18 @@ export class OpenTelemetryTracerManager {
    * and OTLP gRPC / HTTP exporter for Jaeger / Tempo / Zipkin collectors.
    */
   public async init(): Promise<void> {
-    if (this.isInitialized || process.env.OTEL_SDK_DISABLED === 'true') {
+    if (this.isInitialized || this.getConfig('OTEL_SDK_DISABLED') === 'true') {
       return;
     }
 
-    const grpcEndpoint = process.env.OTEL_EXPORTER_OTLP_GRPC_ENDPOINT || process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
-    const httpEndpoint = process.env.OTEL_EXPORTER_OTLP_HTTP_ENDPOINT || 'http://localhost:4318/v1/traces';
+    const grpcEndpoint =
+      this.getConfig('OTEL_EXPORTER_OTLP_GRPC_ENDPOINT') ||
+      this.getConfig('OTEL_EXPORTER_OTLP_ENDPOINT');
+    const httpEndpoint =
+      this.getConfig('OTEL_EXPORTER_OTLP_HTTP_ENDPOINT') ||
+      'http://localhost:4318/v1/traces';
 
-    let traceExporter: any;
+    let traceExporter: OTLPGrpcTraceExporter | OTLPHttpTraceExporter;
     try {
       if (grpcEndpoint && !grpcEndpoint.includes('4318')) {
         traceExporter = new OTLPGrpcTraceExporter({
@@ -134,16 +146,16 @@ export class OpenTelemetryTracerManager {
 
     const resource = resourceFromAttributes({
       [SemanticResourceAttributes.SERVICE_NAME]:
-        process.env.OTEL_SERVICE_NAME || 'codepulse-backend',
+        this.getConfig('OTEL_SERVICE_NAME') || 'codepulse-backend',
       [SemanticResourceAttributes.SERVICE_VERSION]: '1.0.0',
       [SemanticResourceAttributes.DEPLOYMENT_ENVIRONMENT]:
-        process.env.NODE_ENV || 'development',
+        this.getConfig('NODE_ENV') || 'development',
     });
 
     this.sdk = new NodeSDK({
       resource,
       traceExporter,
-      sampler: OpenTelemetryTracerManager.resolveSampler(),
+      sampler: OpenTelemetryTracerManager.resolveSampler(this.configService),
       instrumentations: [
         getNodeAutoInstrumentations({
           '@opentelemetry/instrumentation-fs': { enabled: false }, // avoid noisy filesystem spans
@@ -162,7 +174,9 @@ export class OpenTelemetryTracerManager {
       this.isInitialized = true;
       this.tracer = trace.getTracer('codepulse-tracer', '1.0.0');
     } catch (err) {
-      console.warn('Failed to start OpenTelemetry NodeSDK:', err);
+      this.logger.warn(
+        `Failed to start OpenTelemetry NodeSDK: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 
@@ -175,7 +189,9 @@ export class OpenTelemetryTracerManager {
         await this.sdk.shutdown();
         this.isInitialized = false;
       } catch (err) {
-        console.warn('Error during OpenTelemetry SDK shutdown:', err);
+        this.logger.warn(
+          `Error during OpenTelemetry SDK shutdown: ${err instanceof Error ? err.message : String(err)}`,
+        );
       }
     }
   }
@@ -266,12 +282,13 @@ export class OpenTelemetryTracerManager {
         const result = await fn(span);
         span.setStatus({ code: SpanStatusCode.OK });
         return result;
-      } catch (error: any) {
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
         span.setStatus({
           code: SpanStatusCode.ERROR,
-          message: error?.message || 'Span execution error',
+          message: message || 'Span execution error',
         });
-        span.recordException(error);
+        span.recordException(error instanceof Error ? error : new Error(message));
         throw error;
       } finally {
         span.end();

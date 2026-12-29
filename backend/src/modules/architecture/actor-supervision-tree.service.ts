@@ -1,3 +1,5 @@
+import { NotFoundException } from '@nestjs/common';
+
 export type SupervisionStrategy = 'ONE_FOR_ONE' | 'ALL_FOR_ONE';
 
 export interface ActorNode {
@@ -22,7 +24,7 @@ export class ActorSupervisionTree {
 
   public handleCrash(crashedActorId: string): { action: 'RESTARTED' | 'ESCALATED'; affected: string[] } {
     const actor = this.actors.get(crashedActorId);
-    if (!actor) throw new Error(`Actor ${crashedActorId} not found`);
+    if (!actor) throw new NotFoundException(`Actor ${crashedActorId} not found`);
 
     actor.state = 'CRASHED';
     actor.restartCount++;

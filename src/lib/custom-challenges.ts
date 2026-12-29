@@ -111,7 +111,7 @@ export function createCustomChallengeObject(input: CustomQuestInput): CustomChal
     Stars: "Target",
   };
 
-  const id = `custom-quest-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+  const id = `custom-quest-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
 
   return {
     id,
@@ -241,7 +241,7 @@ export function subscribeToCustomChallenges(onChange: () => void): () => void {
   };
 }
 
-export function addCustomChallenge(challenge: any): void {
+export function addCustomChallenge(challenge: CustomChallenge | Record<string, unknown>): void {
   if (typeof window !== "undefined") {
     saveCustomChallenge(challenge as CustomChallenge);
   }

@@ -12,6 +12,7 @@ import {
   UnauthorizedException,
   BadRequestException,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ChallengesService } from './challenges.service';
@@ -64,7 +65,7 @@ export class ChallengesController {
     @Body() dto: AuthorProblemSubmissionDto,
   ) {
     if (!this.problemAuthoringService) {
-      throw new Error('ProblemAuthoringService is not available');
+      throw new ServiceUnavailableException('ProblemAuthoringService is not available');
     }
     const authorId = req.user?.id;
     if (!authorId) throw new UnauthorizedException();
@@ -81,7 +82,7 @@ export class ChallengesController {
   })
   async previewProblemFuzzing(@Body() dto: FuzzPreviewDto) {
     if (!this.problemAuthoringService) {
-      throw new Error('ProblemAuthoringService is not available');
+      throw new ServiceUnavailableException('ProblemAuthoringService is not available');
     }
     return this.problemAuthoringService.fuzzPreview(
       dto.referenceSolution,
@@ -100,7 +101,7 @@ export class ChallengesController {
     @Query('authorId') authorId?: string,
   ) {
     if (!this.problemAuthoringService) {
-      throw new Error('ProblemAuthoringService is not available');
+      throw new ServiceUnavailableException('ProblemAuthoringService is not available');
     }
     if (!req.user?.id) throw new UnauthorizedException();
     if (authorId && authorId !== req.user.id) throw new ForbiddenException();
@@ -119,7 +120,7 @@ export class ChallengesController {
     @Request() req: { user: { id: string } },
   ) {
     if (!this.problemAuthoringService) {
-      throw new Error('ProblemAuthoringService is not available');
+      throw new ServiceUnavailableException('ProblemAuthoringService is not available');
     }
     if (!req.user?.id) throw new UnauthorizedException();
     const problem = await this.problemAuthoringService.getAuthoredProblem(
@@ -145,7 +146,7 @@ export class ChallengesController {
     @Request() req: { user: { id: string } },
   ) {
     if (!this.problemAuthoringService) {
-      throw new Error('ProblemAuthoringService is not available');
+      throw new ServiceUnavailableException('ProblemAuthoringService is not available');
     }
     if (!req.user?.id) throw new UnauthorizedException();
     if (

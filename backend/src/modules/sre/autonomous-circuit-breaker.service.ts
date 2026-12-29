@@ -1,3 +1,5 @@
+import { ServiceUnavailableException } from '@nestjs/common';
+
 export type CircuitState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';
 
 export class AutonomousCircuitBreakerService {
@@ -16,7 +18,7 @@ export class AutonomousCircuitBreakerService {
       if (now - this.lastFailureTime > timeout) {
         this.state = 'HALF_OPEN';
       } else {
-        throw new Error('CircuitBreaker: Circuit is OPEN, rejecting execution');
+        throw new ServiceUnavailableException('CircuitBreaker: Circuit is OPEN, rejecting execution');
       }
     }
 

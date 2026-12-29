@@ -115,7 +115,8 @@ export function generateClientGhostKeystrokes(
   for (let i = 0; i < targetCode.length; i++) {
     const char = targetCode[i];
 
-    if (Math.random() < typoRate && /[a-zA-Z]/.test(char)) {
+    const rand = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+    if (rand < typoRate && /[a-zA-Z]/.test(char)) {
       const typoChar = String.fromCharCode(char.charCodeAt(0) + 1);
       frames.push({ patch: buffer + typoChar, delayMs: baseDelay, isTypo: true });
       frames.push({ patch: buffer, delayMs: baseDelay + 100, isTypo: false });

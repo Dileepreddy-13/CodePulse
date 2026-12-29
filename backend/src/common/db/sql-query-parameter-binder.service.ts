@@ -2,7 +2,7 @@ import { BoundSqlStatement } from '../../types/db';
 
 export class SqlQueryParameterBinderService {
   bindQuery(rawSql: string): BoundSqlStatement {
-    const params: any[] = [];
+    const params: Array<string | number> = [];
     let counter = 1;
 
     // Replace literal strings e.g. 'alice'

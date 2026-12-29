@@ -373,11 +373,15 @@ ${stepsCode}
       'Content-Type': 'application/json',
       'Accept': 'application/json',
       'User-Agent': 'CodePulse-Repro-Agent/1.0',
-    }${payloadCode}
+    }${payloadCode},
+    signal: AbortSignal.timeout(10000),
   });
 
   const statusCode = response.status;
   console.log('[REPRO] Received HTTP Status:', statusCode);
+  if (!response.ok) {
+    console.warn('[REPRO] Non-OK HTTP status:', statusCode, response.statusText);
+  }
 
   let responseData;
   try {
@@ -730,9 +734,7 @@ ${result.dockerRunCommand || 'docker run --rm node:20-alpine'}
     token?: string,
   ): Promise<{ posted: boolean; commentUrl?: string; error?: string }> {
     const githubToken =
-      token ||
-      this.configService?.get<string>('GITHUB_TOKEN') ||
-      process.env.GITHUB_TOKEN;
+      token || this.configService?.get<string>('GITHUB_TOKEN');
 
     if (!githubToken || !repository || !issueNumber) {
       this.logger.debug(

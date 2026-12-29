@@ -487,8 +487,8 @@ export class CodeReviewerService {
         });
         finding.id = created.id;
       }
-    } catch (err: any) {
-      this.logger.warn(`Could not persist code review findings to database: ${err?.message}`);
+    } catch (err: unknown) {
+      this.logger.warn(`Could not persist code review findings to database: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
@@ -503,7 +503,7 @@ export class CodeReviewerService {
           orderBy: { severity: 'asc' },
         });
         if (records && records.length > 0) {
-          return records.map((r: any) => ({
+          return records.map((r) => ({
             id: r.id,
             commitSha: r.commitSha,
             repository: r.repository,
@@ -519,8 +519,8 @@ export class CodeReviewerService {
             status: r.status,
           }));
         }
-      } catch (err: any) {
-        this.logger.debug(`Could not query database findings: ${err?.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`Could not query database findings: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -538,8 +538,8 @@ export class CodeReviewerService {
           data: { status },
         });
         return true;
-      } catch (err: any) {
-        this.logger.warn(`Failed to update finding status in database: ${err?.message}`);
+      } catch (err: unknown) {
+        this.logger.warn(`Failed to update finding status in database: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -608,21 +608,29 @@ export class CodeReviewerService {
     summary: CommitReviewSummary,
     token?: string,
   ): Promise<{ published: boolean; commentUrl?: string }> {
-    if (!this.githubService || !(this.githubService as any).createPullRequestComment) {
+    const githubClient = this.githubService as unknown as {
+      createPullRequestComment?: (
+        repository: string,
+        pullNumber: number,
+        body: string,
+        token?: string,
+      ) => Promise<{ html_url?: string } | undefined>;
+    };
+    if (!this.githubService || !githubClient.createPullRequestComment) {
       this.logger.log(`PR review comment generated for #${pullNumber} (offline/mock mode)`);
       return { published: true };
     }
 
     try {
-      const comment = await (this.githubService as any).createPullRequestComment(
+      const comment = await githubClient.createPullRequestComment(
         repository,
         pullNumber,
         summary.dashboardSummaryMarkdown,
         token,
       );
       return { published: true, commentUrl: comment?.html_url };
-    } catch (err: any) {
-      this.logger.warn(`Failed to post review comment to PR #${pullNumber}: ${err.message}`);
+    } catch (err: unknown) {
+      this.logger.warn(`Failed to post review comment to PR #${pullNumber}: ${err instanceof Error ? err.message : String(err)}`);
       return { published: false };
     }
   }

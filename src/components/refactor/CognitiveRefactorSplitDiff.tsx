@@ -37,19 +37,35 @@ const SAMPLE_SMELLY_CODE = `export function evaluateOrderTier(user: any, items: 
   return 0;
 }`;
 
-export default function CognitiveRefactorSplitDiff() {
-    const [sourceCode, setSourceCode] = useState(SAMPLE_SMELLY_CODE);
-    const [filePath, setFilePath] = useState('src/services/orderPricing.ts');
+export interface CognitiveRefactorSplitDiffProps {
+    initialSourceCode?: string;
+    initialFilePath?: string;
+}
+
+export default function CognitiveRefactorSplitDiff({
+    initialSourceCode = '',
+    initialFilePath = '',
+}: CognitiveRefactorSplitDiffProps = {}) {
+    const [sourceCode, setSourceCode] = useState(initialSourceCode);
+    const [filePath, setFilePath] = useState(initialFilePath);
+    const isSampleDemo = sourceCode === SAMPLE_SMELLY_CODE;
 
     const refactorMutation = useMutation({
         mutationFn: async () => {
-            const res = await fetch('/api/refactor/cognitive', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ sourceCode, filePath }),
-            });
-            if (!res.ok) throw new Error(`Refactor API error (${res.status})`);
-            return res.json() as Promise<CognitiveRefactorReport>;
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 15_000);
+            try {
+                const res = await fetch('/api/refactor/cognitive', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sourceCode, filePath }),
+                    signal: controller.signal,
+                });
+                if (!res.ok) throw new Error(`Refactor API error (${res.status})`);
+                return res.json() as Promise<CognitiveRefactorReport>;
+            } finally {
+                clearTimeout(timer);
+            }
         },
     });
 
@@ -89,14 +105,23 @@ export default function CognitiveRefactorSplitDiff() {
                         <Code2 className="h-3.5 w-3.5 text-cyan-400" />
                         <input
                             type="text"
+                            placeholder="e.g. src/services/orderPricing.ts"
                             value={filePath}
                             onChange={(e) => setFilePath(e.target.value)}
                             className="rounded border border-slate-800 bg-slate-900 px-2 py-0.5 text-slate-200 focus:border-cyan-500 focus:outline-none"
                         />
+                        {isSampleDemo && (
+                            <span className="rounded bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 text-[10px] text-amber-300">
+                                Sample Demo
+                            </span>
+                        )}
                     </span>
                     <button
                         type="button"
-                        onClick={() => setSourceCode(SAMPLE_SMELLY_CODE)}
+                        onClick={() => {
+                            setSourceCode(SAMPLE_SMELLY_CODE);
+                            if (!filePath) setFilePath('src/services/orderPricing.ts');
+                        }}
                         className="text-cyan-400 hover:underline"
                     >
                         Load Smelly Sample
@@ -107,6 +132,7 @@ export default function CognitiveRefactorSplitDiff() {
                     rows={9}
                     value={sourceCode}
                     onChange={(e) => setSourceCode(e.target.value)}
+                    placeholder="Paste TypeScript/JavaScript source code here or click 'Load Smelly Sample' to preview AST refactoring..."
                     spellCheck={false}
                     className="w-full rounded-xl border border-slate-800 bg-[#060a12] p-3 font-mono text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
                 />

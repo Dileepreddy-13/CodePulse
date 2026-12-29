@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 
 export interface DiscordBattleEmbedPayload {
@@ -13,7 +14,13 @@ export interface DiscordBattleEmbedPayload {
 @Injectable()
 export class DiscordWebhookService {
   private readonly logger = new Logger(DiscordWebhookService.name);
-  private readonly webhookUrl = process.env.DISCORD_BATTLE_WEBHOOK_URL;
+  private readonly webhookUrl: string | undefined;
+
+  constructor(@Optional() private readonly configService?: ConfigService) {
+    this.webhookUrl =
+      this.configService?.get<string>('DISCORD_BATTLE_WEBHOOK_URL') ||
+      process.env.DISCORD_BATTLE_WEBHOOK_URL;
+  }
 
   async sendBattleResult(payload: DiscordBattleEmbedPayload): Promise<boolean> {
     if (!this.webhookUrl) {

@@ -1,3 +1,5 @@
+import { ServiceUnavailableException } from '@nestjs/common';
+
 export interface RegionNode {
   region: string;
   isHealthy: boolean;
@@ -27,7 +29,7 @@ export class ActiveActiveDBMeshService {
     }
 
     if (!bestRegion) {
-      throw new Error('All database regions are unhealthy');
+      throw new ServiceUnavailableException('All database regions are unhealthy');
     }
 
     return bestRegion.region;

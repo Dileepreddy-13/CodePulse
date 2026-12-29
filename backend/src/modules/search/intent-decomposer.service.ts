@@ -187,9 +187,11 @@ export class IntentDecomposerService {
     try {
       const cached = await this.redisService.get(cacheKey);
       if (cached) {
-        this.logger.debug(`Intent cache hit for key: ${cacheKey}`);
-        const parsed: DecomposedIntent = JSON.parse(cached);
-        return { intent: parsed, cached: true, cacheKey };
+        const parsed: unknown = JSON.parse(cached);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          this.logger.debug(`Intent cache hit for key: ${cacheKey}`);
+          return { intent: parsed as DecomposedIntent, cached: true, cacheKey };
+        }
       }
     } catch (err: any) {
       this.logger.warn(`Redis get error for intent cache: ${err.message}`);
@@ -394,6 +396,18 @@ export class IntentDecomposerService {
     };
   }
 
+  private hasUserFindMany(client: unknown): client is SearchPrismaAdapter {
+    if (typeof client !== 'object' || client === null) {
+      return false;
+    }
+    const user = (client as Record<string, unknown>).user;
+    return (
+      typeof user === 'object' &&
+      user !== null &&
+      typeof (user as Record<string, unknown>).findMany === 'function'
+    );
+  }
+
   /**
    * Dynamic Prisma query builder for Developer entity with indexed lookups
    */
@@ -434,9 +448,8 @@ export class IntentDecomposerService {
     }
 
     try {
-      const db = this.prisma as unknown as Partial<SearchPrismaAdapter>;
-      const users = db.user
-        ? await db.user.findMany({
+      const users = this.hasUserFindMany(this.prisma)
+        ? await this.prisma.user.findMany({
             where: whereClause,
             include: {
               languages: { take: 5 },

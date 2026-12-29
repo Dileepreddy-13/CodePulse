@@ -1,5 +1,11 @@
-import { Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
-import { createHash, randomBytes } from 'crypto';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  Optional,
+} from '@nestjs/common';
+import { createHash, randomBytes, randomInt } from 'crypto';
 import { RedisService } from './redis.service';
 
 export interface RedisEvalShaClient {
@@ -191,7 +197,7 @@ export class RedlockService implements OnModuleDestroy {
 
       // If a real Redis client is connected, execute atomic SET NX PX
       const client = this.redisService?.getClient();
-      if (client && (this.redisService as any)?.isRedisConnected?.()) {
+      if (client && this.isRedisReady()) {
         try {
           const result = await client.set(resourceKey, lockValue, 'PX', ttlMs, 'NX');
           const elapsed = Date.now() - startTime;
@@ -228,8 +234,8 @@ export class RedlockService implements OnModuleDestroy {
               lockValue,
             );
           }
-        } catch (err: any) {
-          this.logger.debug(`Redis standalone acquire error: ${err.message}`);
+        } catch (err: unknown) {
+          this.logger.debug(`Redis standalone acquire error: ${err instanceof Error ? err.message : String(err)}`);
         }
       } else {
         // Multi-instance / simulated cluster Redlock
@@ -241,8 +247,8 @@ export class RedlockService implements OnModuleDestroy {
               successfulNodes.push(node.id);
               return true;
             }
-          } catch (err: any) {
-            this.logger.debug(`Node ${node.id} acquisition error: ${err.message}`);
+          } catch (err: unknown) {
+            this.logger.debug(`Node ${node.id} acquisition error: ${err instanceof Error ? err.message : String(err)}`);
           }
           return false;
         });
@@ -280,7 +286,7 @@ export class RedlockService implements OnModuleDestroy {
       }
 
       if (attempt < retryCount) {
-        const jitter = Math.floor(Math.random() * retryJitter);
+        const jitter = retryJitter > 0 ? randomInt(0, retryJitter) : 0;
         await new Promise((r) => setTimeout(r, retryDelay + jitter));
       }
     }
@@ -299,7 +305,7 @@ export class RedlockService implements OnModuleDestroy {
     this.stopWatchdog(lease);
 
     const client = this.redisService?.getClient();
-    if (client && (this.redisService as any)?.isRedisConnected?.()) {
+    if (client && this.isRedisReady()) {
       try {
         const res = await executeRedlockLuaSha(
           client,
@@ -309,8 +315,8 @@ export class RedlockService implements OnModuleDestroy {
           lease.lockValue,
         );
         return Number(res) === 1;
-      } catch (err: any) {
-        this.logger.debug(`Redis release error: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`Redis release error: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -328,7 +334,7 @@ export class RedlockService implements OnModuleDestroy {
     }
 
     const client = this.redisService?.getClient();
-    if (client && (this.redisService as any)?.isRedisConnected?.()) {
+    if (client && this.isRedisReady()) {
       try {
         const res = await executeRedlockLuaSha(
           client,
@@ -344,8 +350,8 @@ export class RedlockService implements OnModuleDestroy {
           return true;
         }
         return false;
-      } catch (err: any) {
-        this.logger.debug(`Redis extend error: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`Redis extend error: ${err instanceof Error ? err.message : String(err)}`);
         return false;
       }
     }
@@ -387,8 +393,8 @@ export class RedlockService implements OnModuleDestroy {
         if (!extended) {
           this.stopWatchdog(lease);
         }
-      } catch (err: any) {
-        this.logger.warn(`Watchdog auto-extension failed for '${lease.resourceKey}': ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.warn(`Watchdog auto-extension failed for '${lease.resourceKey}': ${err instanceof Error ? err.message : String(err)}`);
         this.stopWatchdog(lease);
       }
     }, heartbeatInterval);
@@ -426,7 +432,9 @@ export class RedlockService implements OnModuleDestroy {
     });
 
     if (!lease) {
-      throw new Error(`Failed to acquire distributed Redlock for '${resourceKey}'`);
+      throw new ConflictException(
+        `Failed to acquire distributed Redlock for '${resourceKey}'`,
+      );
     }
 
     try {
@@ -507,6 +515,11 @@ export class RedlockService implements OnModuleDestroy {
     return true;
   }
 
+  private isRedisReady(): boolean {
+    const svc = this.redisService as unknown as { isRedisConnected?: () => boolean } | undefined;
+    return Boolean(svc?.isRedisConnected?.());
+  }
+
   private async unlockAcrossNodes(resourceKey: string, lockValue: string): Promise<number> {
     let successfulDeletions = 0;
     const deletionPromises = this.redisNodes.map(async (node) => {
@@ -514,8 +527,8 @@ export class RedlockService implements OnModuleDestroy {
       try {
         const deleted = await node.del(resourceKey, lockValue);
         if (deleted) successfulDeletions++;
-      } catch (err: any) {
-        this.logger.debug(`Error unlocking on ${node.id}: ${err.message}`);
+      } catch (err: unknown) {
+        this.logger.debug(`Error unlocking on ${node.id}: ${err instanceof Error ? err.message : String(err)}`);
       }
     });
 

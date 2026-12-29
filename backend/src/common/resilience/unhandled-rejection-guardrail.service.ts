@@ -28,7 +28,7 @@ export class UnhandledRejectionGuardrailService implements OnModuleInit, OnModul
   private readonly diagnostics: RejectionDiagnostic[] = [];
   private readonly MAX_DIAGNOSTICS = 500;
 
-  private unhandledRejectionHandler?: (reason: any, promise: Promise<any>) => void;
+  private unhandledRejectionHandler?: (reason: unknown, promise: Promise<unknown>) => void;
   private uncaughtExceptionHandler?: (error: Error) => void;
 
   onModuleInit() {
@@ -53,7 +53,7 @@ export class UnhandledRejectionGuardrailService implements OnModuleInit, OnModul
   public registerGlobalHandlers(): void {
     if (this.unhandledRejectionHandler) return;
 
-    this.unhandledRejectionHandler = (reason: any) => {
+    this.unhandledRejectionHandler = (reason: unknown) => {
       this.handleRejection(reason, false);
     };
 
@@ -80,12 +80,13 @@ export class UnhandledRejectionGuardrailService implements OnModuleInit, OnModul
   /**
    * Formats structured diagnostic logs and isolates error to active context.
    */
-  public handleRejection(error: any, isFatal = false): RejectionDiagnostic {
+  public handleRejection(error: unknown, isFatal = false): RejectionDiagnostic {
     const context = this.asyncLocalStorage.getStore();
     const id = `rej-${Date.now()}-${randomUUID()}`;
-    const errorName = error?.name || (error instanceof Error ? error.constructor.name : 'UnhandledRejection');
-    const errorMessage = error?.message || String(error);
-    const stackTrace = error?.stack;
+    const errObj = error instanceof Error ? error : null;
+    const errorName = errObj?.name || 'UnhandledRejection';
+    const errorMessage = errObj?.message || String(error);
+    const stackTrace = errObj?.stack;
 
     const diagnostic: RejectionDiagnostic = {
       id,

@@ -1,7 +1,7 @@
 import { QueryCacheLookup } from '../../types/db';
 
 export class QueryCacheMemoizerService {
-  private cache: Map<string, { rows: any[]; tables: string[] }> = new Map();
+  private cache: Map<string, { rows: unknown[]; tables: string[] }> = new Map();
 
   get(queryHash: string): QueryCacheLookup {
     const entry = this.cache.get(queryHash);
@@ -11,7 +11,7 @@ export class QueryCacheMemoizerService {
     return { isHit: false, invalidatingTables: [] };
   }
 
-  set(queryHash: string, rows: any[], tables: string[]): void {
+  set(queryHash: string, rows: unknown[], tables: string[]): void {
     this.cache.set(queryHash, { rows, tables });
   }
 

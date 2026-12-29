@@ -12,25 +12,25 @@ export interface CacheInvalidationMessage {
  */
 export class CacheInvalidationFanoutService {
   private readonly nodeId: string;
-  private readonly l1Cache = new Map<string, { value: any; expiry: number }>();
+  private readonly l1Cache = new Map<string, { value: unknown; expiry: number }>();
   private readonly pubSubListeners = new Set<(msg: CacheInvalidationMessage) => void>();
 
   constructor(nodeId = `node-${randomUUID()}`) {
     this.nodeId = nodeId;
   }
 
-  setL1(key: string, value: any, ttlMs = 60000): void {
+  setL1<T = unknown>(key: string, value: T, ttlMs = 60000): void {
     this.l1Cache.set(key, { value, expiry: Date.now() + ttlMs });
   }
 
-  getL1<T = any>(key: string): T | undefined {
+  getL1<T = unknown>(key: string): T | undefined {
     const item = this.l1Cache.get(key);
     if (!item) return undefined;
     if (Date.now() > item.expiry) {
       this.l1Cache.delete(key);
       return undefined;
     }
-    return item.value;
+    return item.value as T;
   }
 
   /**

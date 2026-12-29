@@ -57,8 +57,28 @@ export class FriendsService {
     private readonly graphService?: DeveloperGraphService,
   ) {}
 
+  private isFriendsPrismaAdapter(
+    client: unknown,
+  ): client is FriendsPrismaAdapter {
+    if (typeof client !== 'object' || client === null) {
+      return false;
+    }
+    const c = client as Record<string, unknown>;
+    return (
+      typeof c.follows === 'object' &&
+      c.follows !== null &&
+      typeof c.activity === 'object' &&
+      c.activity !== null
+    );
+  }
+
   private get db(): FriendsPrismaAdapter {
-    return this.prisma as unknown as FriendsPrismaAdapter;
+    if (!this.isFriendsPrismaAdapter(this.prisma)) {
+      throw new Error(
+        'PrismaService does not expose required friends delegates',
+      );
+    }
+    return this.prisma;
   }
 
   async followUser(followerId: string, followingId: string) {

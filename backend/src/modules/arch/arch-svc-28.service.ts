@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 /**
  * Architecture Service 28: Cross-Service Distributed Tracing Context Propagator
  * Subsystem: W3C TraceContext over gRPC and AMQP
@@ -17,7 +19,7 @@ export class DistributedTracingContextPropagatorService {
   public deserializeW3C(headerValue: string): TraceContext {
     const parts = headerValue.split('-');
     if (parts.length < 4 || parts[0] !== '00') {
-      throw new Error('Invalid W3C traceparent header format');
+      throw new BadRequestException('Invalid W3C traceparent header format');
     }
     return {
       traceId: parts[1],

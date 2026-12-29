@@ -1,3 +1,5 @@
+import { InternalServerErrorException } from '@nestjs/common';
+
 /**
  * Architecture Service: JWT Cryptographic Key Rotation Engine with JWKS
  * Subsystem: Identity, Authentication & Cryptographic Security [SEC-AUTH-02]
@@ -34,7 +36,7 @@ export class JwtKeyRotationEngineService {
         return key;
       }
     }
-    throw new Error('No valid primary signing key found in JWKS cache');
+    throw new InternalServerErrorException('No valid primary signing key found in JWKS cache');
   }
 
   public getVerificationKey(kid: string): JwkKey | null {

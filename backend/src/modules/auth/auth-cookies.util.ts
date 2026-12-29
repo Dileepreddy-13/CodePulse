@@ -1,3 +1,4 @@
+import type { ConfigService } from '@nestjs/config';
 import type { CookieOptions, Request, Response } from 'express';
 import { parseCookieHeader } from '../../common/security/csrf.util';
 import type { AuthResponseDto } from './dto/auth.dto';
@@ -10,11 +11,16 @@ export const REFRESH_TOKEN_HOST_COOKIE = '__Host-refresh_token';
 export const DEFAULT_ACCESS_COOKIE_MAX_AGE_MS = 15 * 60 * 1000;
 export const DEFAULT_REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-export function isSecureAuthRequest(req?: Partial<Request>): boolean {
+export function isSecureAuthRequest(
+  req?: Partial<Request>,
+  configService?: ConfigService,
+): boolean {
+  const nodeEnv =
+    configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
   return Boolean(
     req?.secure ||
       req?.headers?.['x-forwarded-proto'] === 'https' ||
-      process.env.NODE_ENV === 'production',
+      nodeEnv === 'production',
   );
 }
 
@@ -42,12 +48,13 @@ export function setAuthCookies(
     refreshToken?: string;
     expiresIn?: number;
   },
+  configService?: ConfigService,
 ): void {
   if (!res || typeof res.cookie !== 'function') {
     return;
   }
 
-  const secure = isSecureAuthRequest(req);
+  const secure = isSecureAuthRequest(req, configService);
   const accessMaxAge =
     typeof tokens.expiresIn === 'number' && tokens.expiresIn > 0
       ? tokens.expiresIn * 1000
@@ -85,12 +92,13 @@ export function setAuthCookies(
 export function clearAuthCookies(
   req: Partial<Request>,
   res: Partial<Response>,
+  configService?: ConfigService,
 ): void {
   if (!res || typeof res.clearCookie !== 'function') {
     return;
   }
 
-  const secure = isSecureAuthRequest(req);
+  const secure = isSecureAuthRequest(req, configService);
   const standardOpts = buildAuthCookieOptions(secure);
   const hostOpts = buildAuthCookieOptions(true);
 
