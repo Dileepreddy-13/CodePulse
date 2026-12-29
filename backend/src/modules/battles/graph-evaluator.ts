@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export interface PlayerRating {
   id: string;
   mu: number; // Mean skill, default 25.0
@@ -118,7 +120,7 @@ export class SynergyGraphEvaluator {
    */
   partition3v3(players: PlayerRating[]): TeamComposition {
     if (players.length !== 6) {
-      throw new Error(`Expected exactly 6 players for 3v3 partitioning, received ${players.length}`);
+      throw new BadRequestException(`Expected exactly 6 players for 3v3 partitioning, received ${players.length}`);
     }
 
     players.forEach((p) => this.addPlayer(p));

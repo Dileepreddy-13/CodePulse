@@ -3,7 +3,9 @@ import {
   Logger,
   OnModuleInit,
   OnModuleDestroy,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import neo4j, { Driver, Session } from 'neo4j-driver';
 import { SyncGraphEventDto, GraphSyncEventType, GraphSyncAction } from './dto/graph-query.dto';
 
@@ -198,18 +200,29 @@ export class DeveloperGraphService implements OnModuleInit, OnModuleDestroy {
     properties: Record<string, unknown>;
   }> = [];
 
-  constructor() {
+  constructor(@Optional() private readonly configService?: ConfigService) {
     this.initializeDriver();
   }
 
   private initializeDriver(): void {
     const boltUrl =
+      this.configService?.get<string>('MEMGRAPH_URI') ||
+      this.configService?.get<string>('NEO4J_URI') ||
       process.env.MEMGRAPH_URI ||
       process.env.NEO4J_URI ||
       'bolt://localhost:7687';
-    const user = process.env.MEMGRAPH_USER || process.env.NEO4J_USER || '';
+    const user =
+      this.configService?.get<string>('MEMGRAPH_USER') ||
+      this.configService?.get<string>('NEO4J_USER') ||
+      process.env.MEMGRAPH_USER ||
+      process.env.NEO4J_USER ||
+      '';
     const password =
-      process.env.MEMGRAPH_PASSWORD || process.env.NEO4J_PASSWORD || '';
+      this.configService?.get<string>('MEMGRAPH_PASSWORD') ||
+      this.configService?.get<string>('NEO4J_PASSWORD') ||
+      process.env.MEMGRAPH_PASSWORD ||
+      process.env.NEO4J_PASSWORD ||
+      '';
 
     try {
       this.driver = neo4j.driver(

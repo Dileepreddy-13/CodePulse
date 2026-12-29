@@ -8,7 +8,7 @@ export interface CrossRegionMessageHeaders {
 export interface CrossRegionMessage {
   id: string;
   topic: string;
-  payload: any;
+  payload: unknown;
   headers: CrossRegionMessageHeaders;
 }
 

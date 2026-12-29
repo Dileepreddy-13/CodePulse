@@ -1,9 +1,9 @@
 export type FramePriority = 'CRITICAL' | 'NORMAL' | 'LOW';
 
-export interface QueuedSocketFrame {
+export interface QueuedSocketFrame<T = unknown> {
   id: string;
   priority: FramePriority;
-  data: any;
+  data: T;
   sizeBytes: number;
 }
 

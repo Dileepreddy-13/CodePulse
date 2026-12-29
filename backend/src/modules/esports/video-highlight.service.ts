@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { BattleHighlightProps } from '../../remotion/BattleHighlightComposition';
 import { VideoHighlightFormat, HighlightMetadata } from './dto/video-highlight.dto';
 
@@ -26,6 +27,8 @@ export interface BattleMatchData {
 export class VideoHighlightService {
   private readonly logger = new Logger(VideoHighlightService.name);
   private readonly highlightsStore = new Map<string, HighlightMetadata>();
+
+  constructor(@Optional() private readonly configService?: ConfigService) {}
 
   /**
    * Extracts the most exciting 15-second window from match telemetry.
@@ -153,7 +156,10 @@ export class VideoHighlightService {
 
     // Simulate high-performance Remotion headless video composition
     const highlightId = `hl_${Date.now()}_${randomUUID()}`;
-    const s3BucketUrl = process.env.HIGHLIGHT_S3_BUCKET || 'https://assets.codepulse.io/highlights';
+    const s3BucketUrl =
+      this.configService?.get<string>('HIGHLIGHT_S3_BUCKET') ||
+      process.env.HIGHLIGHT_S3_BUCKET ||
+      'https://assets.codepulse.io/highlights';
     const videoUrl = `${s3BucketUrl}/${battleId}_${format.toLowerCase()}_${highlightId}.mp4`;
 
     const metadata: HighlightMetadata = {

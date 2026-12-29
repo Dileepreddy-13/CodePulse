@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 
 export interface WatermarkPayload {
@@ -45,8 +46,14 @@ export class WatermarkService {
   private readonly logger = new Logger(WatermarkService.name);
 
   // HMAC Secret key for watermark cryptographic integrity and tamper resistance
-  private readonly hmacSecret: string =
-    process.env.WATERMARK_HMAC_SECRET || 'codepulse-steganography-integrity-secret-2026';
+  private readonly hmacSecret: string;
+
+  constructor(@Optional() private readonly configService?: ConfigService) {
+    this.hmacSecret =
+      this.configService?.get<string>('WATERMARK_HMAC_SECRET') ||
+      process.env.WATERMARK_HMAC_SECRET ||
+      'codepulse-steganography-integrity-secret-2026';
+  }
 
   // Configurable spectator stream delay (60 to 180 seconds; default 90s)
   private defaultSpectatorDelaySeconds = 90;

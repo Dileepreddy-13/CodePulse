@@ -3,7 +3,9 @@ import {
   Logger,
   NotFoundException,
   BadRequestException,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -76,18 +78,30 @@ export class VerifiableCredentialsService {
   private publicKeyPem: string;
   private publicKeyJwk: { kty: string; crv: string; x: string; y: string };
 
-  constructor(private readonly prisma: PrismaService) {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
     this.initializeKeys();
   }
 
   private initializeKeys() {
     // If env keys provided, use them; otherwise generate deterministic or ephemeral ECDSA P-256 pair
-    if (process.env.VC_PRIVATE_KEY_PEM && process.env.VC_PUBLIC_KEY_PEM) {
-      this.privateKeyPem = process.env.VC_PRIVATE_KEY_PEM;
-      this.publicKeyPem = process.env.VC_PUBLIC_KEY_PEM;
+    const privatePem =
+      this.configService?.get<string>('VC_PRIVATE_KEY_PEM') ||
+      process.env.VC_PRIVATE_KEY_PEM;
+    const publicPem =
+      this.configService?.get<string>('VC_PUBLIC_KEY_PEM') ||
+      process.env.VC_PUBLIC_KEY_PEM;
+    if (privatePem && publicPem) {
+      this.privateKeyPem = privatePem;
+      this.publicKeyPem = publicPem;
     } else {
       // Deterministic key generation from seed or generate clean P-256
-      const seed = process.env.VC_KEY_SEED || 'codepulse-did-web-default-key-seed-32b-secure';
+      const seed =
+        this.configService?.get<string>('VC_KEY_SEED') ||
+        process.env.VC_KEY_SEED ||
+        'codepulse-did-web-default-key-seed-32b-secure';
       // Generate keypair
       const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', {
         namedCurve: 'P-256',

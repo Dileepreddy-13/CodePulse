@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import { Subject, Observable } from 'rxjs';
 
 export type StreamChannelId = 0 | 1 | 2 | 3;
@@ -66,13 +67,14 @@ export class MultiplexedGrpcStreamService {
 
     // Periodic memory and CPU profiling trace emitter (every 50ms)
     session.telemetryInterval = setInterval(() => {
+      const csprngUnit = () => randomInt(0, 1_000_000) / 1_000_000;
       this.emitTelemetryTrace(executionId, {
         timestampMs: Date.now(),
-        heapUsedBytes: Math.floor(8 * 1024 * 1024 + Math.random() * 4 * 1024 * 1024),
+        heapUsedBytes: Math.floor(8 * 1024 * 1024 + csprngUnit() * 4 * 1024 * 1024),
         heapTotalBytes: 32 * 1024 * 1024,
-        rssBytes: Math.floor(24 * 1024 * 1024 + Math.random() * 6 * 1024 * 1024),
-        cgroupCurrentBytes: Math.floor(28 * 1024 * 1024 + Math.random() * 8 * 1024 * 1024),
-        cpuPercentage: Number((15 + Math.random() * 45).toFixed(1)),
+        rssBytes: Math.floor(24 * 1024 * 1024 + csprngUnit() * 6 * 1024 * 1024),
+        cgroupCurrentBytes: Math.floor(28 * 1024 * 1024 + csprngUnit() * 8 * 1024 * 1024),
+        cpuPercentage: Number((15 + csprngUnit() * 45).toFixed(1)),
       });
     }, 50);
 

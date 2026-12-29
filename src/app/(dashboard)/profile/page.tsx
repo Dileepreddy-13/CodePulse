@@ -8,7 +8,10 @@ import {
   type DeveloperStatsInput,
 } from '../../../lib/persona-classifier';
 import { DeveloperPersonaCard } from '../../../components/cards/developer-persona-card';
+import { StackOverflowCard } from '@/components/cards/stack-overflow-card';
+import { CompetitiveProgrammingCard } from '@/components/cards/competitive-programming-card';
 import { useCurrentUser } from '@/hooks/api/use-auth';
+import { useLinkedStackOverflowId } from '@/hooks/use-stackoverflow-link';
 
 export interface DeveloperProfileResponse {
   username?: string;
@@ -79,6 +82,7 @@ export function buildPersonaInputsFromDeveloper(
 export default function ProfilePage() {
   const { data: currentUser, isLoading: isUserLoading } = useCurrentUser();
   const username = currentUser?.username?.trim() || '';
+  const { stackOverflowUserId, unlinkAccount } = useLinkedStackOverflowId(currentUser?.id);
 
   const [developerData, setDeveloperData] = useState<DeveloperProfileResponse | null>(null);
   const [loadedUsername, setLoadedUsername] = useState<string>('');
@@ -91,11 +95,14 @@ export default function ProfilePage() {
     }
 
     let cancelled = false;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
 
     async function loadProfileMetrics() {
       try {
         const response = await fetch(
           `/api/github/developer?username=${encodeURIComponent(username)}`,
+          { signal: controller.signal },
         );
         if (!response.ok) {
           throw new Error(`Failed to fetch profile metrics (HTTP ${response.status})`);
@@ -119,9 +126,11 @@ export default function ProfilePage() {
       }
     }
 
-    void loadProfileMetrics();
+    void loadProfileMetrics().finally(() => clearTimeout(timeoutId));
     return () => {
       cancelled = true;
+      clearTimeout(timeoutId);
+      controller.abort();
     };
   }, [username, retryTick]);
 
@@ -184,6 +193,13 @@ export default function ProfilePage() {
           )}
 
           <DeveloperPersonaCard persona={persona} username={username} />
+
+          <StackOverflowCard
+            userId={stackOverflowUserId}
+            username={username}
+            onUnlink={() => void unlinkAccount()}
+          />
+          <CompetitiveProgrammingCard />
         </>
       )}
     </main>

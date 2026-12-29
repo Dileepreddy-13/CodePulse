@@ -8,6 +8,7 @@ import {
   Optional,
   SetMetadata,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import { Request, Response } from 'express';
 import { RedisService, RateLimitAlgorithm } from '../redis/redis.service';
@@ -72,6 +73,7 @@ export class TokenBucketRateLimitGuard implements CanActivate {
   constructor(
     private readonly redisService: RedisService,
     @Optional() private readonly reflector?: Reflector,
+    @Optional() private readonly configService?: ConfigService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -164,7 +166,9 @@ export class TokenBucketRateLimitGuard implements CanActivate {
    */
   public isWhitelistedOrBypassed(req: Request): boolean {
     // Check bypass headers
-    const configuredSecret = process.env.RATE_LIMIT_BYPASS_SECRET;
+    const configuredSecret =
+      this.configService?.get<string>('RATE_LIMIT_BYPASS_SECRET') ??
+      process.env.RATE_LIMIT_BYPASS_SECRET;
     for (const header of this.bypassHeaderNames) {
       const val = req.headers[header];
       if (val) {
@@ -194,7 +198,9 @@ export class TokenBucketRateLimitGuard implements CanActivate {
       return true;
     }
 
-    const customWhitelist = process.env.RATE_LIMIT_IP_WHITELIST;
+    const customWhitelist =
+      this.configService?.get<string>('RATE_LIMIT_IP_WHITELIST') ??
+      process.env.RATE_LIMIT_IP_WHITELIST;
     if (customWhitelist) {
       const ips = customWhitelist.split(',').map((ip) => ip.trim());
       if (ips.includes(clientIp)) {
@@ -211,7 +217,9 @@ export class TokenBucketRateLimitGuard implements CanActivate {
    * - Free User: authenticated user
    * - Anonymous: public/unauthenticated request
    */
-  public resolveUserTier(req: any): UserTier {
+  public resolveUserTier(
+    req: Request & { user?: { id?: string; plan?: string; role?: string } },
+  ): UserTier {
     if (req.user?.plan === 'ENTERPRISE' || req.user?.role === 'ENTERPRISE') {
       return UserTier.ENTERPRISE;
     }
@@ -231,7 +239,9 @@ export class TokenBucketRateLimitGuard implements CanActivate {
   /**
    * Resolves tracking identifier: User ID if authenticated, else IP address.
    */
-  public resolveClientIdentifier(req: any): string {
+  public resolveClientIdentifier(
+    req: Request & { user?: { id?: string; plan?: string; role?: string } },
+  ): string {
     if (req.user?.id) {
       return `user:${req.user.id}`;
     }

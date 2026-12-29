@@ -1,12 +1,13 @@
 'use client';
 
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import ReactECharts from 'echarts-for-react';
 import { motion } from 'motion/react';
 import { CHART_THEME } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import { GitCommit, TrendingUp, Calendar } from 'lucide-react';
 import type { CommitActivity } from '@/types';
+import { ChartDataDisclosure } from './chart-data-table';
 
 export type TimeframeOption = '7D' | '1M' | '6M' | '1Y' | 'ALL';
 
@@ -25,6 +26,34 @@ const TIMEFRAMES: TimeframeConfig[] = [
 ];
 
 const STORAGE_KEY = 'codepulse_chart_timeframe';
+const TIMEFRAME_CHANGE_EVENT = 'codepulse-chart-timeframe-change';
+
+function subscribeTimeframe(callback: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  window.addEventListener('storage', callback);
+  window.addEventListener(TIMEFRAME_CHANGE_EVENT, callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener(TIMEFRAME_CHANGE_EVENT, callback);
+  };
+}
+
+function getStoredTimeframeSnapshot(): TimeframeOption {
+  if (typeof window === 'undefined') return '1M';
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY) as TimeframeOption | null;
+    if (saved && TIMEFRAMES.some((t) => t.id === saved)) {
+      return saved;
+    }
+  } catch (e) {
+    console.error('Failed to read timeframe preference', e);
+  }
+  return '1M';
+}
+
+function getServerTimeframeSnapshot(): TimeframeOption {
+  return '1M';
+}
 
 interface CommitActivityChartProps {
   className?: string;
@@ -32,23 +61,21 @@ interface CommitActivityChartProps {
 }
 
 export function CommitActivityChart({ className, data = [] }: CommitActivityChartProps) {
-  const [timeframe, setTimeframe] = useState<TimeframeOption>('1M');
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY) as TimeframeOption | null;
-      if (saved && TIMEFRAMES.some((t) => t.id === saved)) {
-        setTimeframe(saved);
-      }
-    } catch (e) {
-      console.error('Failed to read timeframe preference', e);
-    }
-  }, []);
+  const storedTimeframe = useSyncExternalStore(
+    subscribeTimeframe,
+    getStoredTimeframeSnapshot,
+    getServerTimeframeSnapshot,
+  );
+  const [selectedTimeframe, setSelectedTimeframe] = useState<TimeframeOption | null>(null);
+  const timeframe = selectedTimeframe ?? storedTimeframe;
 
   const handleSelectTimeframe = (tf: TimeframeOption) => {
-    setTimeframe(tf);
+    setSelectedTimeframe(tf);
     try {
       localStorage.setItem(STORAGE_KEY, tf);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event(TIMEFRAME_CHANGE_EVENT));
+      }
     } catch (e) {
       console.error('Failed to save timeframe preference', e);
     }
@@ -106,6 +133,10 @@ export function CommitActivityChart({ className, data = [] }: CommitActivityChar
 
     return {
       ...CHART_THEME,
+      aria: {
+        enabled: true,
+        decal: { show: true },
+      },
       tooltip: {
         ...CHART_THEME.tooltip,
         trigger: 'axis',
@@ -182,6 +213,7 @@ export function CommitActivityChart({ className, data = [] }: CommitActivityChar
           type: 'line',
           data: commits,
           smooth: 0.4,
+          symbol: 'circle',
           showSymbol: false,
           symbolSize: 6,
           emphasis: {
@@ -301,6 +333,32 @@ export function CommitActivityChart({ className, data = [] }: CommitActivityChar
         opts={{ renderer: 'canvas' }}
         theme="dark"
         notMerge={false}
+      />
+
+      <ChartDataDisclosure
+        title="Commit Activity"
+        summary={
+          filteredData.length === 0
+            ? `No commit activity recorded for the ${timeframe} window.`
+            : `${metrics.total.toLocaleString()} total commits across ${filteredData.length} active days (${metrics.avgPerDay} avg/day; peak ${metrics.peakDay.commits} on ${metrics.peakDay.date}).`
+        }
+        columns={[
+          { key: 'date', label: 'Date' },
+          { key: 'commits', label: 'Commits', align: 'right' },
+        ]}
+        rows={filteredData.map((d) => ({
+          id: d.date,
+          cells: {
+            date: d.date,
+            commits: d.commits,
+          },
+          badge: {
+            color: '#8b5cf6',
+            pattern: 'solid',
+            symbol: '●',
+          },
+        }))}
+        emptyMessage="No commit activity for this timeframe."
       />
     </motion.div>
   );

@@ -143,7 +143,9 @@ export class WasmRuntimeService {
           const view = new DataView(memory.buffer);
           view.setUint32(countPtr, 0, true);
           view.setUint32(sizePtr, 0, true);
-        } catch {}
+        } catch (err) {
+          this.logger.debug(`WASI environ_sizes_get memory write skipped: ${err instanceof Error ? err.message : String(err)}`);
+        }
         return 0;
       },
       args_get: () => 0,
@@ -152,7 +154,9 @@ export class WasmRuntimeService {
           const view = new DataView(memory.buffer);
           view.setUint32(countPtr, 0, true);
           view.setUint32(sizePtr, 0, true);
-        } catch {}
+        } catch (err) {
+          this.logger.debug(`WASI args_sizes_get memory write skipped: ${err instanceof Error ? err.message : String(err)}`);
+        }
         return 0;
       },
 

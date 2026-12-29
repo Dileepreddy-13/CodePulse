@@ -28,16 +28,23 @@ export default function DifferentialFuzzingPanel({
 }: DifferentialFuzzingPanelProps) {
     const fuzzMutation = useMutation<DifferentialFuzzReport, Error, DifferentialFuzzRequest>({
         mutationFn: async (payload) => {
-            const res = await fetch('/api/fuzzing', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-            });
-            if (!res.ok) {
-                const errBody = await res.json().catch(() => ({}));
-                throw new Error(errBody.error || `Fuzzing API failed (${res.status})`);
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 15_000);
+            try {
+                const res = await fetch('/api/fuzzing', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                    signal: controller.signal,
+                });
+                if (!res.ok) {
+                    const errBody = await res.json().catch(() => ({}));
+                    throw new Error(errBody.error || `Fuzzing API failed (${res.status})`);
+                }
+                return res.json();
+            } finally {
+                clearTimeout(timer);
             }
-            return res.json();
         },
         onSuccess: (report) => {
             onCertified?.(report);

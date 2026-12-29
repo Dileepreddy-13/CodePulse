@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 
 export interface CsrfTokenDetails {
@@ -6,10 +7,19 @@ export interface CsrfTokenDetails {
   token: string;
 }
 
-export const DEFAULT_CSRF_SECRET =
-  process.env.CSRF_SECRET ||
-  process.env.JWT_SECRET ||
-  'codepulse-csrf-secure-hmac-secret-key-32b-entropy';
+const CSRF_FALLBACK_SECRET = 'codepulse-csrf-secure-hmac-secret-key-32b-entropy';
+
+export function resolveCsrfSecret(configService?: ConfigService): string {
+  return (
+    configService?.get<string>('CSRF_SECRET') ||
+    configService?.get<string>('JWT_SECRET') ||
+    process.env.CSRF_SECRET ||
+    process.env.JWT_SECRET ||
+    CSRF_FALLBACK_SECRET
+  );
+}
+
+export const DEFAULT_CSRF_SECRET = resolveCsrfSecret();
 
 export const SAFE_HTTP_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -17,12 +27,14 @@ export const SAFE_HTTP_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  * Generates a signed, cryptographically random 256-bit CSRF token.
  */
 export function generateCsrfToken(
-  secret: string = DEFAULT_CSRF_SECRET,
+  secret?: string,
+  configService?: ConfigService,
 ): CsrfTokenDetails {
+  const effectiveSecret = secret ?? resolveCsrfSecret(configService);
   // 256-bit cryptographically random entropy (32 bytes = 64 hex characters)
   const rawToken = crypto.randomBytes(32).toString('hex');
   const signature = crypto
-    .createHmac('sha256', secret)
+    .createHmac('sha256', effectiveSecret)
     .update(rawToken)
     .digest('hex');
   const token = `${rawToken}.${signature}`;
@@ -35,9 +47,11 @@ export function generateCsrfToken(
  */
 export function verifyCsrfTokenSignature(
   token?: string | null,
-  secret: string = DEFAULT_CSRF_SECRET,
+  secret?: string,
+  configService?: ConfigService,
 ): boolean {
   if (!token || typeof token !== 'string') return false;
+  const effectiveSecret = secret ?? resolveCsrfSecret(configService);
 
   const parts = token.split('.');
   if (parts.length !== 2) return false;
@@ -48,7 +62,7 @@ export function verifyCsrfTokenSignature(
   }
 
   const expectedSignature = crypto
-    .createHmac('sha256', secret)
+    .createHmac('sha256', effectiveSecret)
     .update(rawToken)
     .digest('hex');
 
@@ -107,10 +121,25 @@ export function parseCookieHeader(cookieHeader?: string): Record<string, string>
   return cookies;
 }
 
+export interface CsrfRequestLike {
+  cookies?: Record<string, string | undefined>;
+  headers?: {
+    cookie?: string;
+    origin?: string;
+    referer?: string;
+    host?: string;
+    'x-csrf-token'?: string | string[];
+    'x-xsrf-token'?: string | string[];
+    'csrf-token'?: string | string[];
+    [key: string]: string | string[] | undefined;
+  };
+  body?: { _csrf?: unknown };
+}
+
 /**
  * Extracts CSRF token from request cookies (__Host-csrf-token, csrf-token, XSRF-TOKEN).
  */
-export function extractCsrfCookie(req: any): string | null {
+export function extractCsrfCookie(req: CsrfRequestLike | null | undefined): string | null {
   if (!req) return null;
 
   // 1. Check pre-parsed cookies
@@ -135,7 +164,7 @@ export function extractCsrfCookie(req: any): string | null {
 /**
  * Extracts CSRF token from request headers (x-csrf-token, x-xsrf-token, etc.).
  */
-export function extractCsrfHeader(req: any): string | null {
+export function extractCsrfHeader(req: CsrfRequestLike | null | undefined): string | null {
   if (!req || !req.headers) return null;
 
   const headerVal =
@@ -161,7 +190,7 @@ export function extractCsrfHeader(req: any): string | null {
  * Validates request Origin and Referer to reject untrusted cross-origin form submissions.
  */
 export function validateRequestOrigin(
-  req: any,
+  req: CsrfRequestLike,
   allowedOrigins: string[] = [],
 ): boolean {
   const origin = req.headers?.origin;

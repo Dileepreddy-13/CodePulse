@@ -4,11 +4,11 @@ export class MsgPackCacheSerializerService {
     return Buffer.from(JSON.stringify(obj), 'utf8');
   }
 
-  public deserialize<T>(buf: Buffer): T | null {
+  public deserialize<T>(buf: Buffer): T {
     try {
       return JSON.parse(buf.toString('utf8')) as T;
     } catch {
-      return null;
+      throw new Error('Malformed JSON payload in cache deserializer');
     }
   }
 }

@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 export interface DeveloperGraphNode {
   userId: string;
@@ -94,7 +94,7 @@ export class GraphTraversalService {
   ): PathMatchCandidate[] {
     const mentee = this.nodes.get(menteeId);
     if (!mentee) {
-      throw new Error(`Mentee ${menteeId} not found in developer graph`);
+      throw new NotFoundException(`Mentee ${menteeId} not found in developer graph`);
     }
 
     const goals = targetGoal ? [targetGoal] : mentee.learningGoals;

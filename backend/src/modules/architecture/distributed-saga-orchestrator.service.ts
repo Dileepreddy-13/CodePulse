@@ -1,3 +1,5 @@
+import { Logger } from '@nestjs/common';
+
 export interface SagaStep {
   name: string;
   forward: () => Promise<any> | any;
@@ -7,6 +9,8 @@ export interface SagaStep {
 export type SagaState = 'STARTED' | 'COMPLETED' | 'COMPENSATED' | 'FAILED';
 
 export class DistributedSagaOrchestrator {
+  private readonly logger = new Logger(DistributedSagaOrchestrator.name);
+
   public async executeSaga(steps: SagaStep[]): Promise<{ state: SagaState; executedSteps: string[]; error?: string }> {
     const executed: SagaStep[] = [];
 
@@ -21,7 +25,10 @@ export class DistributedSagaOrchestrator {
           try {
             await executed[i].compensate();
           } catch (compErr) {
-            console.error('Compensation error:', compErr);
+            this.logger.error(
+              'Compensation error:',
+              compErr instanceof Error ? compErr.stack : String(compErr),
+            );
           }
         }
         return {

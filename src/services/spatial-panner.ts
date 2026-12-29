@@ -3,8 +3,18 @@ export class SpatialPannerEngine {
   private pannerNodes: Map<string, PannerNode> = new Map();
 
   constructor() {
-    if (typeof window !== 'undefined' && (window.AudioContext || (window as any).webkitAudioContext)) {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    const rawWebkitAudio: unknown =
+      typeof window !== 'undefined'
+        ? Reflect.get(window, 'webkitAudioContext')
+        : undefined;
+    const AudioCtx =
+      typeof window !== 'undefined'
+        ? window.AudioContext ||
+          (typeof rawWebkitAudio === 'function'
+            ? (rawWebkitAudio as typeof AudioContext)
+            : undefined)
+        : undefined;
+    if (AudioCtx) {
       this.audioCtx = new AudioCtx();
     }
   }
@@ -34,7 +44,11 @@ export class SpatialPannerEngine {
         panner.positionZ.setValueAtTime(z, this.audioCtx!.currentTime);
       } else {
         // Fallback
-        (panner as any).setPosition(x, y, z);
+        (
+          panner as PannerNode & {
+            setPosition?: (x: number, y: number, z: number) => void;
+          }
+        ).setPosition?.(x, y, z);
       }
     }
   }

@@ -64,9 +64,11 @@ async function githubFetch(path: string, signal?: AbortSignal): Promise<Response
     "X-GitHub-Api-Version": "2022-11-28",
   };
   if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  const timeoutSignal = AbortSignal.timeout(10000);
+  const combinedSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
   return fetch(`${GITHUB_API}${path}`, {
     headers,
-    signal,
+    signal: combinedSignal,
     next: { revalidate: 3600 },
   } as RequestInit);
 }

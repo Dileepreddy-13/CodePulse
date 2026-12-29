@@ -85,7 +85,9 @@ export class ApiKeyGuard implements CanActivate {
     return true;
   }
 
-  private extractApiKey(request: any): string | null {
+  private extractApiKey(
+    request: { headers?: Record<string, string | string[] | undefined> } | null | undefined,
+  ): string | null {
     if (!request || !request.headers) {
       return null;
     }

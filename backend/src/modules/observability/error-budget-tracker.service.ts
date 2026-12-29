@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 export interface SloDefinition {
   sloId: string;
@@ -89,7 +89,7 @@ export class ErrorBudgetTrackerService {
   public getBudgetStatus(sloId: string, nowMs = Date.now()): ErrorBudgetStatus {
     const slo = this.sloDefinitions.get(sloId);
     if (!slo) {
-      throw new Error(`SLO ${sloId} not registered`);
+      throw new NotFoundException(`SLO ${sloId} not registered`);
     }
 
     const windowDurationMs = slo.rollingWindowDays * 24 * 60 * 60 * 1000;

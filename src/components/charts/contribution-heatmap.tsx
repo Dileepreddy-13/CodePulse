@@ -3,6 +3,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 import type { ContributionDay } from "@/types";
+import { ChartDataDisclosure } from "./chart-data-table";
 import { ChevronDown, Flame, Calendar } from "lucide-react";
 import { motion } from "motion/react";
 
@@ -106,10 +107,18 @@ function subscribeToPalette(onChange: () => void) {
   };
 }
 
+function logHeatmapWarning(context: string, err: unknown) {
+  if (process.env.NODE_ENV !== "production") {
+    console.warn(`[ContributionHeatmap] ${context}:`, err);
+  }
+}
+
 function getStoredPalette(): string | null {
+  if (typeof window === "undefined") return null;
   try {
     return window.localStorage.getItem(PALETTE_STORAGE_KEY);
-  } catch {
+  } catch (err: unknown) {
+    logHeatmapWarning("Failed to read stored palette", err);
     return null;
   }
 }
@@ -119,9 +128,12 @@ function getServerPalette(): string | null {
 }
 
 function savePalette(id: PaletteId) {
+  if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(PALETTE_STORAGE_KEY, id);
-  } catch {}
+  } catch (err: unknown) {
+    logHeatmapWarning("Failed to persist palette", err);
+  }
   window.dispatchEvent(new Event(PALETTE_CHANGE_EVENT));
 }
 
@@ -142,7 +154,15 @@ export function ContributionHeatmap({ className, data = [] }: ContributionHeatma
     const weeksCount = isYear ? 52 : 24;
     const totalDays = weeksCount * 7;
 
-    const sorted = [...data].sort(
+    const validData = data.filter((d) => {
+      const valid = typeof d?.date === "string" && !Number.isNaN(new Date(d.date).getTime());
+      if (!valid) {
+        logHeatmapWarning("Skipping contribution day with invalid date", d?.date);
+      }
+      return valid;
+    });
+
+    const sorted = [...validData].sort(
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
     );
 
@@ -155,12 +175,13 @@ export function ContributionHeatmap({ className, data = [] }: ContributionHeatma
 
     if (filtered.length < totalDays) {
       const paddingNeeded = totalDays - filtered.length;
-      const firstDate =
+      const candidateFirstDate =
         filtered.length > 0
           ? new Date(filtered[0].date)
           : isYear
           ? new Date(`${selectedTimeframe}-01-01`)
           : new Date();
+      const firstDate = Number.isNaN(candidateFirstDate.getTime()) ? new Date() : candidateFirstDate;
 
       const paddedDays: ContributionDay[] = [];
       for (let i = paddingNeeded; i > 0; i--) {
@@ -387,16 +408,52 @@ export function ContributionHeatmap({ className, data = [] }: ContributionHeatma
           <span>{weeks.length} Weeks Recorded</span>
         </div>
         <div className="flex items-center gap-2">
-          <span>Less</span>
+          <span>Less (L0–L4)</span>
           {[0, 1, 2, 3, 4].map((l) => (
             <div
               key={l}
-              className={cn("w-3 h-3 rounded-[3px] border", levelColors[l as keyof LevelColors])}
-            />
+              title={`Level ${l}`}
+              className={cn("w-3 h-3 rounded-[3px] border flex items-center justify-center text-[7px] font-mono leading-none text-slate-200", levelColors[l as keyof LevelColors])}
+            >
+              {l}
+            </div>
           ))}
           <span>More</span>
         </div>
       </div>
+
+      <ChartDataDisclosure
+        title="Contribution Activity Grid"
+        summary={(() => {
+          const activeDays = gridData.filter((d) => (d.count || 0) > 0);
+          const peakDay =
+            activeDays.length > 0
+              ? activeDays.reduce((best, curr) =>
+                  curr.count > best.count ? curr : best,
+                )
+              : null;
+          return `${totalContributions.toLocaleString()} total contributions across ${activeDays.length} active days in ${weeks.length} weeks${peakDay ? ` (peak: ${peakDay.count} on ${peakDay.date})` : ""}.`;
+        })()}
+        columns={[
+          { key: "date", label: "Date" },
+          { key: "level", label: "Intensity", align: "right" },
+          { key: "count", label: "Contributions", align: "right" },
+        ]}
+        rows={[...gridData]
+          .filter((d) => d.count > 0)
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 14)
+          .map((d) => ({
+            id: d.date,
+            cells: {
+              date: d.date,
+              level: `Level ${getLevel(d.count)}`,
+              count: d.count,
+            },
+          }))}
+        emptyMessage="No non-zero contribution days recorded in this window."
+        className="mt-4 relative z-10"
+      />
     </div>
   );
 }

@@ -2,10 +2,19 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ComparePage from "./page";
+import {
+  buildCompareUrlSearch,
+  parseCompareQueryParams,
+  reconcileRecentComparisons,
+} from "./compare-url";
+
+const searchParamsState = vi.hoisted(() => ({
+  query: "user1=alice&user2=bob",
+}));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams("user1=alice&user2=bob"),
+  useSearchParams: () => new URLSearchParams(searchParamsState.query),
 }));
 
 vi.mock("motion/react", () => ({
@@ -116,6 +125,8 @@ const bobPayload = {
 describe("ComparePage hoisted ProfileCard & StatBar", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
+    searchParamsState.query = "user1=alice&user2=bob";
     window.history.replaceState = vi.fn();
     global.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
@@ -215,5 +226,292 @@ describe("ComparePage hoisted ProfileCard & StatBar", () => {
     expect(negativeSegments?.[1]?.getAttribute("data-pct")).toBe("50");
     expect(negativeSegments?.[0]?.getAttribute("data-animate-flex-grow")).toBe("50");
     expect(negativeSegments?.[1]?.getAttribute("data-animate-flex-grow")).toBe("50");
+  });
+});
+
+describe("ComparePage URL query params, validation & Recent Comparisons (#7823)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    searchParamsState.query = "";
+    window.history.replaceState = vi.fn();
+  });
+
+  it("parses and builds canonical ?user1=&user2= URLs while validating usernames", () => {
+    expect(
+      parseCompareQueryParams(new URLSearchParams("user1=alice&user2=bob")),
+    ).toEqual({
+      user1: "alice",
+      user2: "bob",
+      invalidUsernames: [],
+    });
+
+    expect(
+      parseCompareQueryParams(new URLSearchParams("user1=../bad&user2=-nope")),
+    ).toEqual({
+      user1: "../bad",
+      user2: "-nope",
+      invalidUsernames: ["../bad", "-nope"],
+    });
+
+    expect(
+      buildCompareUrlSearch("tab=stats&dev1=old1&u2=old2", "carol", "dave"),
+    ).toBe("?tab=stats&user1=carol&user2=dave");
+  });
+
+  it("updates URL without reload when changing users, swapping, or selecting Recent Comparisons", async () => {
+    searchParamsState.query = "user1=alice&user2=bob";
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("username=carol")) {
+        return new Response(
+          JSON.stringify({ ...alicePayload, id: "3", username: "carol", name: "Carol Diaz" }),
+          { status: 200 },
+        );
+      }
+      const body = url.includes("username=bob") ? bobPayload : alicePayload;
+      return new Response(JSON.stringify(body), { status: 200 });
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ComparePage />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Alice Smith")).toBeInTheDocument();
+      expect(screen.getByText("Bob Jones")).toBeInTheDocument();
+    });
+
+    // Recent Comparisons was populated
+    expect(screen.getByText("Recent Comparisons")).toBeInTheDocument();
+    expect(window.history.replaceState).toHaveBeenCalledWith(
+      null,
+      "",
+      "?user1=alice&user2=bob",
+    );
+
+    // Swap developers updates URL without full reload
+    fireEvent.click(
+      screen.getByRole("button", { name: "Swap Developer 1 and Developer 2" }),
+    );
+    expect(window.history.replaceState).toHaveBeenLastCalledWith(
+      null,
+      "",
+      "?user1=bob&user2=alice",
+    );
+
+    // Change user #1 and click Compare -> fetches carol and updates URL
+    const input1 = screen.getByPlaceholderText("GitHub username #1");
+    fireEvent.change(input1, { target: { value: "carol" } });
+    fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Carol Diaz")).toBeInTheDocument();
+    });
+    expect(window.history.replaceState).toHaveBeenLastCalledWith(
+      null,
+      "",
+      "?user1=carol&user2=alice",
+    );
+
+    // Clicking a Recent Comparison entry restores it and updates URL
+    const recentBtn = screen.getAllByRole("button").find(
+      (btn) => btn.textContent?.trim() === "alice vs bob",
+    );
+    expect(recentBtn).toBeDefined();
+    fireEvent.click(recentBtn!);
+
+    await waitFor(() => {
+      expect(screen.getByText("Alice Smith")).toBeInTheDocument();
+      expect(screen.getByText("Bob Jones")).toBeInTheDocument();
+    });
+    expect(window.history.replaceState).toHaveBeenLastCalledWith(
+      null,
+      "",
+      "?user1=alice&user2=bob",
+    );
+  });
+
+  it("shows a clear message when URL contains invalid usernames without calling API", async () => {
+    searchParamsState.query = "user1=../evil&user2=bob";
+    const fetchSpy = vi.fn();
+    global.fetch = fetchSpy;
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ComparePage />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Invalid GitHub username in URL: "\.\.\/evil"/i),
+      ).toBeInTheDocument();
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("shows a clear message naming missing GitHub usernames when API returns 404", async () => {
+    searchParamsState.query = "user1=alice&user2=ghostuser999";
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("username=ghostuser999")) {
+        return new Response(JSON.stringify({ error: "Not found" }), {
+          status: 404,
+        });
+      }
+      return new Response(JSON.stringify(alicePayload), { status: 200 });
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ComparePage />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Could not find GitHub user "ghostuser999"/i),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("displays excluded repository count and lets users toggle including forks & archived repos (#8649)", async () => {
+    searchParamsState.query = "user1=alice&user2=bob";
+    const seenUrls: string[] = [];
+
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      seenUrls.push(url);
+      const includeExcluded = url.includes("includeExcluded=true");
+      const base = url.includes("username=bob") ? bobPayload : alicePayload;
+
+      return new Response(
+        JSON.stringify({
+          ...base,
+          stats: {
+            ...base.stats,
+            repos: includeExcluded ? 20 : 12,
+          },
+          repoFilter: {
+            excludedCount: includeExcluded ? 0 : 2,
+            excludedBreakdown: includeExcluded
+              ? { forks: 0, archived: 0, templates: 0 }
+              : { forks: 1, archived: 1, templates: 0 },
+            includeForks: includeExcluded,
+            includeArchived: includeExcluded,
+            includeTemplates: includeExcluded,
+          },
+        }),
+        { status: 200 },
+      );
+  it("lazily updates recent comparisons when a renamed account redirects or prunes 404 entries (#8653)", async () => {
+    expect(
+      reconcileRecentComparisons(
+        [
+          { u1: "old-alice", u2: "bob" },
+          { u1: "old-alice", u2: "carol" },
+          { u1: "vanished", u2: "bob" },
+        ],
+        {
+          renames: { "old-alice": "new-alice" },
+          removed: ["vanished"],
+          prepend: { u1: "new-alice", u2: "bob" },
+        },
+      ),
+    ).toEqual([
+      { u1: "new-alice", u2: "bob" },
+      { u1: "new-alice", u2: "carol" },
+    ]);
+
+    localStorage.setItem(
+      "codepulse_recent_comparisons",
+      JSON.stringify([
+        { u1: "old-alice", u2: "bob" },
+        { u1: "old-alice", u2: "carol" },
+      ]),
+    );
+    searchParamsState.query = "";
+
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("username=old-alice")) {
+        return new Response(
+          JSON.stringify({ ...alicePayload, username: "new-alice", name: "Alice Renamed" }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("username=vanished")) {
+        return new Response(JSON.stringify({ error: "Not found" }), { status: 404 });
+      }
+      return new Response(JSON.stringify(bobPayload), { status: 200 });
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ComparePage />
+      </QueryClientProvider>,
+    );
+
+    const banner = await screen.findByTestId("repo-filter-banner");
+    expect(banner).toHaveTextContent(
+      "4 forked, archived, or template repositories excluded from totals.",
+    );
+
+    const toggle = screen.getByRole("switch", {
+      name: /Include forks & archived/i,
+    });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(toggle);
+
+    await waitFor(() => {
+      expect(seenUrls.some((u) => u.includes("includeExcluded=true"))).toBe(true);
+    });
+
+    const updatedToggle = screen.getByRole("switch", {
+      name: /Exclude forks & archived/i,
+    });
+    expect(updatedToggle).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("repo-filter-banner")).toHaveTextContent(
+      "Including forks, archived, and template repositories in totals.",
+    const recentBtn = screen.getAllByRole("button").find(
+      (btn) => btn.textContent?.trim() === "old-alice vs bob",
+    );
+    expect(recentBtn).toBeDefined();
+    fireEvent.click(recentBtn!);
+
+    await waitFor(() => {
+      expect(screen.getByText("Alice Renamed")).toBeInTheDocument();
+    });
+
+    // Both stored entries referencing old-alice were lazily updated to new-alice
+    const stored = JSON.parse(localStorage.getItem("codepulse_recent_comparisons") || "[]");
+    expect(stored).toEqual([
+      { u1: "new-alice", u2: "bob" },
+      { u1: "new-alice", u2: "carol" },
+    ]);
+    expect(window.history.replaceState).toHaveBeenLastCalledWith(
+      null,
+      "",
+      "?user1=new-alice&user2=bob",
+    );
   });
 });

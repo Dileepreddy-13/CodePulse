@@ -1,6 +1,6 @@
 import { Processor, WorkerHost, OnWorkerEvent } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
-import { Logger } from '@nestjs/common';
+import { BadGatewayException, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { GithubSyncService } from './github-sync.service';
 import { RankingService } from './ranking.service';
@@ -52,7 +52,7 @@ export class LeaderboardWorker extends WorkerHost {
 
     if (!stats) {
       this.logger.warn(`Could not fetch stats for ${username}`);
-      throw new Error('GitHub statistics unavailable; retry the sync job');
+      throw new BadGatewayException('GitHub statistics unavailable; retry the sync job');
     }
 
     const score = this.ranking.calculateScore(stats);

@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 
@@ -45,13 +45,13 @@ export class DigestMailService {
       (isProduction ? '' : 'CodePulse <noreply@codepulse.local>');
 
     if (!host || !from) {
-      throw new Error('SMTP_HOST and MAIL_FROM must be configured.');
+      throw new InternalServerErrorException('SMTP_HOST and MAIL_FROM must be configured.');
     }
 
     const rawPort = this.getConfig('SMTP_PORT') || '1025';
     const port = Number(rawPort);
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      throw new Error(`Invalid SMTP_PORT value: ${rawPort}`);
+      throw new InternalServerErrorException(`Invalid SMTP_PORT value: ${rawPort}`);
     }
 
     const secure = this.getConfig('SMTP_SECURE') === 'true';

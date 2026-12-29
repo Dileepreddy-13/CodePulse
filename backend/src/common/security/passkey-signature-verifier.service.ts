@@ -12,10 +12,14 @@ export class PasskeySignatureVerifierService {
     counter: number,
     previousCounter: number
   ): PasskeyVerificationResult {
-    let clientData: any;
+    let clientData: { type?: unknown; challenge?: unknown; origin?: unknown };
     try {
       const decoded = Buffer.from(clientDataJsonBase64, 'base64url').toString('utf8');
-      clientData = JSON.parse(decoded);
+      const parsed: unknown = JSON.parse(decoded);
+      if (!parsed || typeof parsed !== 'object') {
+        return { verified: false, userId, credentialId, counter, error: 'Malformed clientDataJSON' };
+      }
+      clientData = parsed as { type?: unknown; challenge?: unknown; origin?: unknown };
     } catch {
       return { verified: false, userId, credentialId, counter, error: 'Malformed clientDataJSON' };
     }

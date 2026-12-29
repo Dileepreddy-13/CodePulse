@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import crypto from 'node:crypto';
 
 export interface LedgerEntry {
@@ -20,11 +21,15 @@ export class XpLedgerService {
   }
 
   public recordTransaction(debitAccount: string, creditAccount: string, amount: number, memo: string): LedgerEntry {
-    if (amount <= 0) throw new Error('Transaction amount must be positive');
+    if (amount <= 0) {
+      throw new BadRequestException('Transaction amount must be positive');
+    }
 
     const sourceBal = this.balances.get(debitAccount) || 0;
     if (sourceBal < amount && debitAccount !== 'SYSTEM_XP_POOL') {
-      throw new Error(`Insufficient balance in ${debitAccount}: available ${sourceBal}, required ${amount}`);
+      throw new BadRequestException(
+        `Insufficient balance in ${debitAccount}: available ${sourceBal}, required ${amount}`,
+      );
     }
 
     const previousHash = this.ledger.length > 0 ? this.ledger[this.ledger.length - 1].hash : 'GENESIS_00000000000000000000000000000000';
