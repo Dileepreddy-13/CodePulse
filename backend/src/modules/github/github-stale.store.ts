@@ -39,7 +39,7 @@ export class GithubStaleStore implements OnModuleDestroy {
     private readonly redis?: StaleRedisClient,
   ) {}
 
-  async get<T>(key: string): Promise<T | undefined> {
+  async get<T>(key: string, guard?: (val: unknown) => val is T): Promise<T | undefined> {
     let raw: string | null | undefined;
     if (this.redis) {
       try {
@@ -53,7 +53,10 @@ export class GithubStaleStore implements OnModuleDestroy {
     if (raw == null) raw = this.readLocal(key);
     if (raw == null) return undefined;
     try {
-      return JSON.parse(raw) as T;
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed === null || parsed === undefined) return undefined;
+      if (guard && !guard(parsed)) return undefined;
+      return parsed as T;
     } catch {
       return undefined;
     }
