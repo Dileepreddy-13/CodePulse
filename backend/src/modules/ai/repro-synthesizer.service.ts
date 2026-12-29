@@ -734,9 +734,7 @@ ${result.dockerRunCommand || 'docker run --rm node:20-alpine'}
     token?: string,
   ): Promise<{ posted: boolean; commentUrl?: string; error?: string }> {
     const githubToken =
-      token ||
-      this.configService?.get<string>('GITHUB_TOKEN') ||
-      process.env.GITHUB_TOKEN;
+      token || this.configService?.get<string>('GITHUB_TOKEN');
 
     if (!githubToken || !repository || !issueNumber) {
       this.logger.debug(
