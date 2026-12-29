@@ -259,5 +259,30 @@ describe('GameDayRunnerService', () => {
       await service.handleQuarterlyScheduledDrill();
       expect(startSpy).not.toHaveBeenCalled();
     });
+
+    it('should read ALLOW_GAMEDAY_DRILLS via ConfigService and ignore raw process.env', () => {
+      const prevAllow = process.env.ALLOW_GAMEDAY_DRILLS;
+      process.env.ALLOW_GAMEDAY_DRILLS = 'true';
+      try {
+        (configService.get as jest.Mock).mockImplementation((key: string) => {
+          if (key === 'NODE_ENV') return 'production';
+          return undefined;
+        });
+        expect(service.isEnvironmentAllowed()).toBe(false);
+
+        (configService.get as jest.Mock).mockImplementation((key: string) => {
+          if (key === 'NODE_ENV') return 'production';
+          if (key === 'ALLOW_GAMEDAY_DRILLS') return 'true';
+          return undefined;
+        });
+        expect(service.isEnvironmentAllowed()).toBe(true);
+      } finally {
+        if (prevAllow === undefined) {
+          delete process.env.ALLOW_GAMEDAY_DRILLS;
+        } else {
+          process.env.ALLOW_GAMEDAY_DRILLS = prevAllow;
+        }
+      }
+    });
   });
 });
