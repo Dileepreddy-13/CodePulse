@@ -395,11 +395,20 @@ export class BattlesGateway
         this.processRingBufferEvent(payload);
       }
 
-      const svc = this.battlesService as unknown as
-        | { batchPersistBattleEvents?: (events: BattleIngestEvent[]) => Promise<unknown> }
-        | undefined;
-      if (batch.length > 0 && svc?.batchPersistBattleEvents) {
-        void svc.batchPersistBattleEvents(batch);
+      if (
+        batch.length > 0 &&
+        this.battlesService &&
+        typeof this.battlesService === 'object' &&
+        'batchPersistBattleEvents' in this.battlesService
+      ) {
+        const persist = (
+          this.battlesService as {
+            batchPersistBattleEvents?: (events: BattleIngestEvent[]) => Promise<unknown>;
+          }
+        ).batchPersistBattleEvents;
+        if (typeof persist === 'function') {
+          void persist.call(this.battlesService, batch);
+        }
       }
     }, 5); // 5ms micro-batching drain
   }
@@ -579,11 +588,14 @@ export class BattlesGateway
       return;
     }
 
-    const metricsApi = this.resolvedMetrics as unknown as
-      | { socketConnected?: (id: string) => void; incrementActiveWebsockets?: (delta?: number) => void }
-      | undefined;
-    metricsApi?.socketConnected?.(client.id);
-    metricsApi?.incrementActiveWebsockets?.(1);
+    if (this.resolvedMetrics && typeof this.resolvedMetrics === 'object') {
+      const metricsApi = this.resolvedMetrics as {
+        socketConnected?: (id: string) => void;
+        incrementActiveWebsockets?: (delta?: number) => void;
+      };
+      metricsApi.socketConnected?.(client.id);
+      metricsApi.incrementActiveWebsockets?.(1);
+    }
     this.logger.log(`Client connected to battle socket: ${client.id}`);
 
     // Negotiate binary encoding (application/x-protobuf) with fallback to JSON
@@ -598,11 +610,14 @@ export class BattlesGateway
 
   handleDisconnect(client: Socket) {
     this.rateLimiter.clear(client?.id);
-    const metricsApi = this.resolvedMetrics as unknown as
-      | { socketDisconnected?: (id: string) => void; incrementActiveWebsockets?: (delta?: number) => void }
-      | undefined;
-    metricsApi?.socketDisconnected?.(client.id);
-    metricsApi?.incrementActiveWebsockets?.(-1);
+    if (this.resolvedMetrics && typeof this.resolvedMetrics === 'object') {
+      const metricsApi = this.resolvedMetrics as {
+        socketDisconnected?: (id: string) => void;
+        incrementActiveWebsockets?: (delta?: number) => void;
+      };
+      metricsApi.socketDisconnected?.(client.id);
+      metricsApi.incrementActiveWebsockets?.(-1);
+    }
     this.logger.log(`Client disconnected: ${client.id}`);
 
     // If client was part of a private room, update room state
@@ -871,9 +886,13 @@ export class BattlesGateway
 
   @SubscribeMessage('battle:get_disruptor_stats')
   handleGetDisruptorStats(@ConnectedSocket() client: Socket) {
-    const svc = this.battlesService as unknown as
-      | { getBatchPersistenceMetrics?: () => unknown; getPersistenceStats?: () => unknown }
-      | undefined;
+    const svc =
+      this.battlesService && typeof this.battlesService === 'object'
+        ? (this.battlesService as {
+            getBatchPersistenceMetrics?: () => unknown;
+            getPersistenceStats?: () => unknown;
+          })
+        : undefined;
     const persistenceStats =
       svc?.getBatchPersistenceMetrics?.() ?? svc?.getPersistenceStats?.();
     const result = {

@@ -87,10 +87,12 @@ export const AudioCasterPlayer: React.FC<AudioCasterPlayerProps> = ({
     async (base64Audio: string) => {
       if (isMuted || typeof window === "undefined") return;
       try {
+        const rawWebkitAudio: unknown = Reflect.get(window, "webkitAudioContext");
         const AudioContextClass =
           window.AudioContext ||
-          (window as unknown as { webkitAudioContext?: typeof AudioContext })
-            .webkitAudioContext;
+          (typeof rawWebkitAudio === "function"
+            ? (rawWebkitAudio as typeof AudioContext)
+            : undefined);
         if (!AudioContextClass) return;
         if (!audioCtxRef.current) {
           audioCtxRef.current = new AudioContextClass();

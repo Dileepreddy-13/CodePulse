@@ -88,52 +88,39 @@ export class PowService implements OnModuleInit, OnModuleDestroy {
     @Optional() private readonly configService?: ConfigService,
     @Optional() options?: PowServiceOptions,
   ) {
-    this.hmacSecret =
+    const nodeEnv = (this.getConfigString('NODE_ENV') ?? '').toLowerCase();
+    const configuredSecret =
       options?.hmacSecret ||
-      this.configService?.get<string>('POW_HMAC_SECRET') ||
-      this.configService?.get<string>('JWT_SECRET') ||
-      process.env.POW_HMAC_SECRET ||
-      process.env.JWT_SECRET ||
-      'codepulse-pow-hmac-secret-key-32bytes';
+      this.getConfigString('POW_HMAC_SECRET') ||
+      this.getConfigString('JWT_SECRET');
+
+    if (!configuredSecret && nodeEnv === 'production') {
+      throw new Error(
+        'POW_HMAC_SECRET or JWT_SECRET must be configured via ConfigService in production.',
+      );
+    }
+
+    this.hmacSecret =
+      configuredSecret || 'codepulse-pow-hmac-secret-key-32bytes';
 
     this.normalDifficulty =
       options?.normalDifficulty ??
-      parseInt(
-        this.configService?.get<string>('POW_NORMAL_DIFFICULTY') ||
-          process.env.POW_NORMAL_DIFFICULTY ||
-          '4',
-        10,
-      );
+      this.parseConfigInt('POW_NORMAL_DIFFICULTY', 4);
 
     this.surgeDifficulty =
       options?.surgeDifficulty ??
-      parseInt(
-        this.configService?.get<string>('POW_SURGE_DIFFICULTY') ||
-          process.env.POW_SURGE_DIFFICULTY ||
-          '6',
-        10,
-      );
+      this.parseConfigInt('POW_SURGE_DIFFICULTY', 6);
 
     this.surgeThresholdPerMin =
       options?.surgeThresholdPerMin ??
-      parseInt(
-        this.configService?.get<string>('POW_SURGE_THRESHOLD_PER_MIN') ||
-          process.env.POW_SURGE_THRESHOLD_PER_MIN ||
-          '60',
-        10,
-      );
+      this.parseConfigInt('POW_SURGE_THRESHOLD_PER_MIN', 60);
 
     this.challengeTtlSeconds =
       options?.challengeTtlSeconds ??
-      parseInt(
-        this.configService?.get<string>('POW_TTL_SECONDS') ||
-          process.env.POW_TTL_SECONDS ||
-          '180',
-        10,
-      );
+      this.parseConfigInt('POW_TTL_SECONDS', 180);
 
     this.disableRedis =
-      options?.disableRedis ?? process.env.NODE_ENV === 'test';
+      options?.disableRedis ?? nodeEnv === 'test';
 
     this.cleanupInterval = setInterval(() => {
       this.purgeExpiredEntries();
@@ -143,25 +130,28 @@ export class PowService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  private getConfigString(key: string): string | undefined {
+    const value = this.configService?.get<string>(key);
+    return typeof value === 'string' && value.trim().length > 0
+      ? value.trim()
+      : undefined;
+  }
+
+  private parseConfigInt(key: string, fallback: number): number {
+    const raw = this.getConfigString(key);
+    if (!raw) return fallback;
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+
   onModuleInit(): void {
     if (this.disableRedis) {
       return;
     }
 
-    const host =
-      this.configService?.get<string>('REDIS_HOST') ||
-      process.env.REDIS_HOST ||
-      'localhost';
-    const port = parseInt(
-      this.configService?.get<string>('REDIS_PORT') ||
-        process.env.REDIS_PORT ||
-        '6379',
-      10,
-    );
-    const password =
-      this.configService?.get<string>('REDIS_PASSWORD') ||
-      process.env.REDIS_PASSWORD ||
-      undefined;
+    const host = this.getConfigString('REDIS_HOST') || 'localhost';
+    const port = this.parseConfigInt('REDIS_PORT', 6379);
+    const password = this.getConfigString('REDIS_PASSWORD');
 
     try {
       const client = new Redis({
@@ -182,7 +172,15 @@ export class PowService implements OnModuleInit, OnModuleDestroy {
       client
         .connect()
         .then(() => {
-          this.redisClient = client as unknown as PowRedisLike;
+          this.redisClient = {
+            get status() {
+              return client.status;
+            },
+            set: (key, value, expiryMode, time, setMode) =>
+              client.set(key, value, expiryMode, time, setMode),
+            exists: (key) => client.exists(key),
+            disconnect: () => client.disconnect(),
+          };
         })
         .catch(() => {
           this.logger.warn(

@@ -86,7 +86,7 @@ export function RadarCompareChart({
           : preset.dash === 'dotted'
             ? 'dotted'
             : preset.dash === 'dashdot'
-              ? ([6, 3, 2, 3] as unknown as 'dashed')
+              ? ([6, 3, 2, 3] as number[])
               : 'solid';
       return {
         value: dev.values,

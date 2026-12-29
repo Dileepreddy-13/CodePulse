@@ -3,8 +3,14 @@ import { SlaEvaluation } from '../../types/tenancy';
 
 export class SlaUptimeCalculator {
   evaluateMonthlySla(tenantId: string, month: string, totalMinutesInMonth: number, downtimeMinutes: number): SlaEvaluation {
-    if (totalMinutesInMonth <= 0) throw new BadRequestException('totalMinutesInMonth must be positive');
-    const uptimeMinutes = Math.max(0, totalMinutesInMonth - downtimeMinutes);
+    if (!Number.isFinite(totalMinutesInMonth) || totalMinutesInMonth <= 0) {
+      throw new BadRequestException('totalMinutesInMonth must be positive');
+    }
+    if (!Number.isFinite(downtimeMinutes) || downtimeMinutes < 0) {
+      throw new BadRequestException('downtimeMinutes must be a finite non-negative number');
+    }
+    const clampedDowntime = Math.min(downtimeMinutes, totalMinutesInMonth);
+    const uptimeMinutes = Math.max(0, totalMinutesInMonth - clampedDowntime);
     const uptimePercentage = Number(((uptimeMinutes / totalMinutesInMonth) * 100).toFixed(4));
     const slaMet = uptimePercentage >= 99.9;
     

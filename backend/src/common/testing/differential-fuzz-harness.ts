@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 export interface DifferentialMismatch<TInput, TOutput> {
   input: TInput;
   baselineOutput: TOutput;
@@ -23,7 +25,7 @@ export class DifferentialFuzzHarness<TInput, TOutput> {
     } = {},
   ): FuzzRunResult<TInput, TOutput> {
     if (seedCorpus.length === 0) {
-      throw new Error('seedCorpus must not be empty');
+      throw new BadRequestException('seedCorpus must not be empty');
     }
     const iterations = options.iterations ?? 25;
     const isEqual = options.isEqual ?? ((a, b) => JSON.stringify(a) === JSON.stringify(b));

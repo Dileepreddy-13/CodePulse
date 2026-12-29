@@ -5,6 +5,7 @@ import {
   Logger,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { WsException } from '@nestjs/websockets';
 import * as jwt from 'jsonwebtoken';
 import type { Socket } from 'socket.io';
@@ -54,15 +55,17 @@ const DEV_WS_JWT_FALLBACK_SECRET =
 
 export function resolveWsJwtSecrets(
   explicitKeys?: string[],
+  configService?: ConfigService,
 ): string[] {
   if (explicitKeys && explicitKeys.length > 0) {
     return explicitKeys.filter((k) => Boolean(k));
   }
-  const envSecret = process.env.JWT_SECRET;
+  const envSecret = configService?.get<string>('JWT_SECRET') ?? process.env.JWT_SECRET;
   if (envSecret) {
     return [envSecret];
   }
-  if (process.env.NODE_ENV === 'production') {
+  const nodeEnv = configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+  if (nodeEnv === 'production') {
     return [];
   }
   return [DEV_WS_JWT_FALLBACK_SECRET];
@@ -116,9 +119,10 @@ export function extractWsAccessToken(client: Partial<Socket>): string | null {
 export function verifyWsAccessToken(
   client: Partial<Socket>,
   candidateSecrets?: string[],
+  configService?: ConfigService,
 ): WsAuthenticatedUser | null {
   const token = extractWsAccessToken(client);
-  const secrets = resolveWsJwtSecrets(candidateSecrets);
+  const secrets = resolveWsJwtSecrets(candidateSecrets, configService);
   if (!token || secrets.length === 0) {
     return null;
   }
@@ -177,10 +181,20 @@ export class WsConnectionRateLimiter {
   constructor(
     private readonly gatewayName: string,
     config?: Partial<WsRateLimitConfig>,
+    configService?: ConfigService,
   ) {
-    const envWindow = Number(process.env.WS_RATE_LIMIT_WINDOW_MS);
-    const envMax = Number(process.env.WS_RATE_LIMIT_MAX_EVENTS);
-    const envStrikes = Number(process.env.WS_RATE_LIMIT_ABUSE_STRIKES);
+    const envWindow = Number(
+      configService?.get<string | number>('WS_RATE_LIMIT_WINDOW_MS') ??
+        process.env.WS_RATE_LIMIT_WINDOW_MS,
+    );
+    const envMax = Number(
+      configService?.get<string | number>('WS_RATE_LIMIT_MAX_EVENTS') ??
+        process.env.WS_RATE_LIMIT_MAX_EVENTS,
+    );
+    const envStrikes = Number(
+      configService?.get<string | number>('WS_RATE_LIMIT_ABUSE_STRIKES') ??
+        process.env.WS_RATE_LIMIT_ABUSE_STRIKES,
+    );
 
     this.config = {
       windowMs:
@@ -434,8 +448,9 @@ export function isAuthorizedForWsRoom(
   if (data?.authorizedRooms?.has(roomKey)) {
     return true;
   }
-  const socketRooms = (client as unknown as { rooms?: Set<string> })?.rooms;
-  return Boolean(socketRooms?.has(roomKey));
+  const rawRooms: unknown =
+    client && typeof client === 'object' ? Reflect.get(client, 'rooms') : undefined;
+  return rawRooms instanceof Set ? rawRooms.has(roomKey) : false;
 }
 
 export function assertWsActorMatchesUser(
@@ -468,6 +483,7 @@ export class WsJwtAuthGuard implements CanActivate {
 
   constructor(
     @Optional() private readonly candidateSecrets?: string[],
+    @Optional() private readonly configService?: ConfigService,
   ) {}
 
   canActivate(context: ExecutionContext): boolean {

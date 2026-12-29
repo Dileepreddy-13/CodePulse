@@ -5,6 +5,7 @@ import {
   OnModuleDestroy,
   Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 
 export type KeystrokeActionType =
@@ -115,14 +116,27 @@ export class ScyllaDbTelemetryService implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Optional() customConfig?: Partial<ScyllaDbConfig>,
     @Optional() customAdapter?: IScyllaDriverAdapter,
+    @Optional() private readonly configService?: ConfigService,
   ) {
+    const contactPointsRaw =
+      this.configService?.get<string>('SCYLLA_CONTACT_POINTS') ||
+      process.env.SCYLLA_CONTACT_POINTS ||
+      '127.0.0.1:9042';
+    const ttlRaw =
+      this.configService?.get<string>('SCYLLA_KEYSTROKE_TTL_SECONDS') ||
+      process.env.SCYLLA_KEYSTROKE_TTL_SECONDS;
     this.config = {
-      contactPoints: (process.env.SCYLLA_CONTACT_POINTS || '127.0.0.1:9042').split(','),
-      localDataCenter: process.env.SCYLLA_DATA_CENTER || 'datacenter1',
-      keyspace: process.env.SCYLLA_KEYSPACE || 'codepulse_telemetry',
+      contactPoints: contactPointsRaw.split(','),
+      localDataCenter:
+        this.configService?.get<string>('SCYLLA_DATA_CENTER') ||
+        process.env.SCYLLA_DATA_CENTER ||
+        'datacenter1',
+      keyspace:
+        this.configService?.get<string>('SCYLLA_KEYSPACE') ||
+        process.env.SCYLLA_KEYSPACE ||
+        'codepulse_telemetry',
       table: 'keystroke_events',
-      defaultTtlSeconds:
-        Number(process.env.SCYLLA_KEYSTROKE_TTL_SECONDS) || 90 * 24 * 60 * 60, // 90 Days
+      defaultTtlSeconds: Number(ttlRaw) || 90 * 24 * 60 * 60, // 90 Days
       batchFlushIntervalMs: 50,
       maxBatchSize: 1000,
       writeConsistency: 'LOCAL_QUORUM',

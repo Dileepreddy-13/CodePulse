@@ -222,9 +222,17 @@ export class SessionMeshService implements OnModuleInit, OnModuleDestroy {
   private publishToBus(msg: RevocationMessage): void {
     if (this.redis) {
       try {
-        const client = (this.redis as unknown as { getClient?: () => { publish?: (ch: string, m: string) => Promise<unknown> } }).getClient?.();
-        if (client?.publish) {
-          client.publish(this.REVOCATION_CHANNEL, JSON.stringify(msg)).catch(() => {});
+        const getClient: unknown = Reflect.get(this.redis, 'getClient');
+        const rawClient: unknown =
+          typeof getClient === 'function' ? getClient.call(this.redis) : undefined;
+        const publish: unknown =
+          rawClient && typeof rawClient === 'object'
+            ? Reflect.get(rawClient, 'publish')
+            : undefined;
+        if (typeof publish === 'function') {
+          Promise.resolve(
+            publish.call(rawClient, this.REVOCATION_CHANNEL, JSON.stringify(msg)),
+          ).catch(() => {});
         }
       } catch {
         // non-blocking
@@ -236,10 +244,23 @@ export class SessionMeshService implements OnModuleInit, OnModuleDestroy {
     // Redis pub/sub listener registration
     if (this.redis) {
       try {
-        const subClient = (this.redis as unknown as { getSubscriber?: () => { on?: (ev: string, cb: (ch: string, msg: string) => void) => void; subscribe?: (ch: string) => void } }).getSubscriber?.();
-        if (subClient?.subscribe) {
-          subClient.subscribe(this.REVOCATION_CHANNEL);
-          subClient.on?.('message', (channel: string, message: string) => {
+        const getSubscriber: unknown = Reflect.get(this.redis, 'getSubscriber');
+        const subClient: unknown =
+          typeof getSubscriber === 'function'
+            ? getSubscriber.call(this.redis)
+            : undefined;
+        const subscribe: unknown =
+          subClient && typeof subClient === 'object'
+            ? Reflect.get(subClient, 'subscribe')
+            : undefined;
+        const onMethod: unknown =
+          subClient && typeof subClient === 'object'
+            ? Reflect.get(subClient, 'on')
+            : undefined;
+        if (typeof subscribe === 'function') {
+          subscribe.call(subClient, this.REVOCATION_CHANNEL);
+          if (typeof onMethod === 'function') {
+            onMethod.call(subClient, 'message', (channel: string, message: string) => {
             if (channel === this.REVOCATION_CHANNEL) {
               try {
                 const parsed: unknown = JSON.parse(message);
@@ -255,7 +276,8 @@ export class SessionMeshService implements OnModuleInit, OnModuleDestroy {
                 // ignore
               }
             }
-          });
+            });
+          }
         }
       } catch {
         // non-blocking

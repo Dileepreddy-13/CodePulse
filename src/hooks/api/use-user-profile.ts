@@ -26,7 +26,17 @@ export function usePublicUserProfile(username: string) {
         }
         // Fallback to developer proxy route if direct backend is unreachable
         try {
-          const fallbackRes = await fetch(`/api/github/developer?username=${encodeURIComponent(username)}`);
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 10_000);
+          let fallbackRes: Response;
+          try {
+            fallbackRes = await fetch(
+              `/api/github/developer?username=${encodeURIComponent(username)}`,
+              { signal: controller.signal },
+            );
+          } finally {
+            clearTimeout(timer);
+          }
           if (fallbackRes.ok) {
             const devData = await fallbackRes.json();
             return {

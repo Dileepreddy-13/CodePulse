@@ -161,7 +161,9 @@ export class ClickHouseService implements OnModuleInit, OnModuleDestroy {
    * Starts background CDC worker streaming facts in micro-batches every 5 seconds
    */
   private startCdcWorker(): void {
-    if (process.env.NODE_ENV === 'test') {
+    const nodeEnv =
+      this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+    if (nodeEnv === 'test') {
       return; // in tests, batches can be triggered manually or run fast
     }
     this.cdcIntervalTimer = setInterval(() => {

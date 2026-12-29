@@ -237,7 +237,14 @@ export async function fetchMentors(params?: { search?: string; language?: string
     const queryStr = searchParams.toString();
     const url = `/api/v1/mentorship${queryStr ? `?${queryStr}` : ''}`;
     
-    const response = await fetch(url);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10_000);
+    let response: Response;
+    try {
+      response = await fetch(url, { signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
     if (!response.ok) {
       throw new Error(`Failed to fetch mentors: ${response.status}`);
     }

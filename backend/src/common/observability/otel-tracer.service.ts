@@ -80,11 +80,16 @@ export class OtelTracerService {
    * - 100% (AlwaysOnSampler) in development/test or if OTEL_SAMPLE_RATE=1.0
    * - Adaptive/Head-based Ratio Sampler (default 10% in production, or OTEL_SAMPLE_RATE)
    */
-  public static getSampler() {
-    const isProd = process.env.NODE_ENV === 'production';
-    const envRatio = process.env.OTEL_SAMPLE_RATE
-      ? parseFloat(process.env.OTEL_SAMPLE_RATE)
-      : undefined;
+  public static getSampler(configLookup?: {
+    get<T = string>(key: string): T | undefined;
+  }) {
+    const nodeEnv =
+      configLookup?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
+    const isProd = nodeEnv === 'production';
+    const rawRate =
+      configLookup?.get<string>('OTEL_SAMPLE_RATE') ??
+      process.env.OTEL_SAMPLE_RATE;
+    const envRatio = rawRate ? parseFloat(rawRate) : undefined;
 
     if (envRatio !== undefined) {
       if (envRatio >= 1.0) return new AlwaysOnSampler();

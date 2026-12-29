@@ -39,12 +39,20 @@ export class BadgeResolver {
           map.set(uid, []);
         }
         for (const item of earned) {
+          const badge: BadgeEntity = {
+            id: item.badge.id,
+            name: item.badge.name,
+            description: item.badge.description,
+            icon: item.badge.icon,
+            tier: item.badge.tier,
+            category: item.badge.category,
+          };
           map.get(item.userId)?.push({
             id: item.id,
             userId: item.userId,
             badgeId: item.badgeId,
             earnedAt: item.earnedAt ? item.earnedAt.toISOString() : new Date().toISOString(),
-            badge: item.badge as unknown as BadgeEntity,
+            badge,
           });
         }
         return userIds.map((uid) => map.get(uid) ?? []);

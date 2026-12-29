@@ -108,12 +108,13 @@ export class IdempotencyCoordinatorService {
     const locked = await this.adapter.acquireLock(key, this.lockTtlSeconds);
     if (!locked) {
       // Another request with the same key is currently running
+      const conflictBody: unknown = {
+        error: 'Conflict',
+        message: 'A request with this Idempotency-Key is currently in progress. Please retry shortly.'
+      };
       return {
         statusCode: 409,
-        body: {
-          error: 'Conflict',
-          message: 'A request with this Idempotency-Key is currently in progress. Please retry shortly.'
-        } as unknown as T,
+        body: conflictBody as T,
         headers: {
           'X-Idempotency-Status': 'CONFLICT'
         }

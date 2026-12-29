@@ -159,7 +159,15 @@ export class WebRtcBattleMesh {
       const PCClass =
         typeof window !== 'undefined'
           ? window.RTCPeerConnection
-          : (globalThis as unknown as { RTCPeerConnection: typeof RTCPeerConnection }).RTCPeerConnection;
+          : typeof globalThis === 'object' &&
+              globalThis !== null &&
+              'RTCPeerConnection' in globalThis
+            ? (globalThis as { RTCPeerConnection?: typeof RTCPeerConnection })
+                .RTCPeerConnection
+            : undefined;
+      if (!PCClass) {
+        throw new Error('RTCPeerConnection is unavailable in this environment');
+      }
       const pc = new PCClass({
         iceServers: this.config.iceServers,
       });

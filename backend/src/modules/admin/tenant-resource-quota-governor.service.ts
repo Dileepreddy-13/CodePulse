@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 
 export interface TenantQuota {
   maxCpuCores: number;
@@ -12,7 +12,7 @@ export class TenantResourceQuotaGovernorService {
 
   public setQuota(tenantId: string, quota: TenantQuota): void {
     if (typeof tenantId !== 'string' || tenantId.trim().length === 0) {
-      throw new Error('tenantId must be a non-empty string');
+      throw new BadRequestException('tenantId must be a non-empty string');
     }
     if (
       !quota ||
@@ -21,7 +21,7 @@ export class TenantResourceQuotaGovernorService {
       !Number.isFinite(quota.maxMemoryMb) ||
       quota.maxMemoryMb < 0
     ) {
-      throw new Error('Quota limits must be finite non-negative numbers');
+      throw new BadRequestException('Quota limits must be finite non-negative numbers');
     }
     this.quotas.set(tenantId, { ...quota });
   }

@@ -121,8 +121,11 @@ export default function RepositoryDeepAnalysisPage() {
   const [now] = useState(() => Date.now());
 
   const repo = useMemo<DetailedRepository | null>(() => {
-    if (!currentUser) return null;
-    const repos = ((currentUser as unknown as { repositories?: DetailedRepository[] }).repositories) || [];
+    if (!currentUser || typeof currentUser !== "object" || !("repositories" in currentUser)) {
+      return null;
+    }
+    const candidate = (currentUser as { repositories?: unknown }).repositories;
+    const repos = Array.isArray(candidate) ? (candidate as DetailedRepository[]) : [];
     return repos.find((r) => r.name === repoName) || null;
   }, [currentUser, repoName]);
 

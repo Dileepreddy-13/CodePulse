@@ -138,8 +138,23 @@ interface GuildPrismaAdapter {
 export class GuildsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  private isGuildPrismaAdapter(client: unknown): client is GuildPrismaAdapter {
+    if (typeof client !== 'object' || client === null) {
+      return false;
+    }
+    const c = client as Record<string, unknown>;
+    return (
+      (typeof c.developerRating === 'object' && c.developerRating !== null) ||
+      (typeof c.guild === 'object' && c.guild !== null) ||
+      (typeof c.guildMember === 'object' && c.guildMember !== null)
+    );
+  }
+
   private get db(): GuildPrismaAdapter {
-    return this.prisma as unknown as GuildPrismaAdapter;
+    if (!this.isGuildPrismaAdapter(this.prisma)) {
+      throw new Error('PrismaService does not expose required guild delegates');
+    }
+    return this.prisma;
   }
 
   async createGuild(userId: string, dto: CreateGuildDto) {

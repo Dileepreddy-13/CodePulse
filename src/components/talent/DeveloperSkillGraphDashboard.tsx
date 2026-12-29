@@ -29,11 +29,18 @@ export default function DeveloperSkillGraphDashboard() {
     const { data, isLoading, error } = useQuery<SkillGraphApiResponse>({
         queryKey: ['skill-graph', selectedDevId],
         queryFn: async () => {
-            const res = await fetch(
-                `/api/skill-graph?developerId=${encodeURIComponent(selectedDevId)}`
-            );
-            if (!res.ok) throw new Error(`Skill Graph API failed (${res.status})`);
-            return res.json();
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 10_000);
+            try {
+                const res = await fetch(
+                    `/api/skill-graph?developerId=${encodeURIComponent(selectedDevId)}`,
+                    { signal: controller.signal }
+                );
+                if (!res.ok) throw new Error(`Skill Graph API failed (${res.status})`);
+                return res.json();
+            } finally {
+                clearTimeout(timer);
+            }
         },
     });
 

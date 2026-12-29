@@ -50,9 +50,12 @@ export function SoundPackDock({
       setTimeout(() => setPlayingSample(null), 350);
 
       try {
+        const rawWebkitAudio: unknown = Reflect.get(window, "webkitAudioContext");
         const AudioContextClass =
           window.AudioContext ||
-          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+          (typeof rawWebkitAudio === "function"
+            ? (rawWebkitAudio as typeof AudioContext)
+            : undefined);
         if (!AudioContextClass) return;
 
         const ctx = new AudioContextClass();

@@ -5,11 +5,20 @@ export class RedisNamespacedClient {
   private inMemoryStore: Map<string, string> = new Map();
 
   constructor(tenantId: string) {
-    if (!tenantId) throw new BadRequestException('Tenant ID required');
-    this.tenantId = tenantId.replace(/[^a-zA-Z0-9_-]/g, '');
+    if (typeof tenantId !== 'string') {
+      throw new BadRequestException('Tenant ID required');
+    }
+    const sanitized = tenantId.replace(/[^a-zA-Z0-9_-]/g, '');
+    if (sanitized.length === 0) {
+      throw new BadRequestException('Tenant ID must contain at least one valid character');
+    }
+    this.tenantId = sanitized;
   }
 
   private qualifyKey(rawKey: string): string {
+    if (typeof rawKey !== 'string' || rawKey.trim().length === 0 || /\s/.test(rawKey)) {
+      throw new BadRequestException('Redis key must be a non-empty string without whitespace');
+    }
     return `tenant:${this.tenantId}:${rawKey}`;
   }
 

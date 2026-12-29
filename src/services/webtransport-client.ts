@@ -41,9 +41,11 @@ export class WebTransportClient {
   }
 
   public async connect(): Promise<boolean> {
+    const rawWtCtor: unknown =
+      typeof window !== 'undefined' ? Reflect.get(window, 'WebTransport') : undefined;
     const wtCtor =
-      typeof window !== 'undefined'
-        ? (window as unknown as { WebTransport?: WebTransportConstructor }).WebTransport
+      typeof rawWtCtor === 'function'
+        ? (rawWtCtor as WebTransportConstructor)
         : undefined;
 
     if (wtCtor) {
@@ -72,7 +74,14 @@ export class WebTransportClient {
         if (done) break;
         if (value && this.onDatagramReceived) {
           const text = new TextDecoder().decode(value);
-          this.onDatagramReceived(JSON.parse(text) as DatagramPacket);
+          try {
+            const parsed: unknown = JSON.parse(text);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              this.onDatagramReceived(parsed as DatagramPacket);
+            }
+          } catch {
+            // Ignore malformed datagram JSON frames
+          }
         }
       }
     } catch (err: unknown) {

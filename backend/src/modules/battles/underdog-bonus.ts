@@ -31,16 +31,13 @@ export function resolveUnderdogBonusConfig(
 ): UnderdogBonusConfig {
   const rawThreshold =
     overrides?.levelGapThreshold ??
-    configLookup?.get<string>('BATTLE_UNDERDOG_LEVEL_THRESHOLD') ??
-    process.env.BATTLE_UNDERDOG_LEVEL_THRESHOLD;
+    configLookup?.get<string>('BATTLE_UNDERDOG_LEVEL_THRESHOLD');
   const rawMultiplier =
     overrides?.multiplier ??
-    configLookup?.get<string>('BATTLE_UNDERDOG_MULTIPLIER') ??
-    process.env.BATTLE_UNDERDOG_MULTIPLIER;
+    configLookup?.get<string>('BATTLE_UNDERDOG_MULTIPLIER');
   const rawMaxBonus =
     overrides?.maxBonusXp ??
-    configLookup?.get<string>('BATTLE_UNDERDOG_MAX_BONUS_XP') ??
-    process.env.BATTLE_UNDERDOG_MAX_BONUS_XP;
+    configLookup?.get<string>('BATTLE_UNDERDOG_MAX_BONUS_XP');
 
   return {
     levelGapThreshold: parsePositiveNumber(

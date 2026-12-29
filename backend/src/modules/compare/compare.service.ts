@@ -49,8 +49,28 @@ interface ComparePrismaAdapter {
 export class CompareService {
   constructor(private readonly prisma: PrismaService) {}
 
+  private isComparePrismaAdapter(
+    client: unknown,
+  ): client is ComparePrismaAdapter {
+    if (typeof client !== 'object' || client === null) {
+      return false;
+    }
+    const c = client as Record<string, unknown>;
+    return (
+      typeof c.user === 'object' &&
+      c.user !== null &&
+      typeof c.battle === 'object' &&
+      c.battle !== null
+    );
+  }
+
   private get db(): ComparePrismaAdapter {
-    return this.prisma as unknown as ComparePrismaAdapter;
+    if (!this.isComparePrismaAdapter(this.prisma)) {
+      throw new Error(
+        'PrismaService does not expose required compare delegates',
+      );
+    }
+    return this.prisma;
   }
 
   async compareDevelopers(username1: string, username2: string) {

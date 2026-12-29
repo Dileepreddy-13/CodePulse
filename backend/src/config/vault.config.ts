@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 
 export interface VaultConfig {
@@ -20,31 +21,22 @@ export interface VaultConfig {
   localEncryptionKey: string; // AES-256 key for fallback encrypted secrets
 }
 
-export interface VaultConfigLookup {
-  get<T = string>(key: string): T | undefined;
-}
-
 export function resolveLocalEncryptionKey(
-  rawKey?: string,
-  configLookup?: VaultConfigLookup,
+  rawKey: string | undefined = process.env.VAULT_LOCAL_ENCRYPTION_KEY,
 ): string {
-  const resolvedKey =
-    rawKey ??
-    configLookup?.get<string>('VAULT_LOCAL_ENCRYPTION_KEY') ??
-    process.env.VAULT_LOCAL_ENCRYPTION_KEY;
-  if (!resolvedKey) {
-    throw new Error(
+  if (!rawKey) {
+    throw new ServiceUnavailableException(
       'VAULT_LOCAL_ENCRYPTION_KEY must be configured; fallback encryption keys are disabled.',
     );
   }
 
-  if (Buffer.byteLength(resolvedKey, 'utf8') !== 32) {
-    throw new Error(
+  if (Buffer.byteLength(rawKey, 'utf8') !== 32) {
+    throw new ServiceUnavailableException(
       'VAULT_LOCAL_ENCRYPTION_KEY must be exactly 32 bytes for AES-256 encryption.',
     );
   }
 
-  return resolvedKey;
+  return rawKey;
 }
 
 export function createVaultConfig(
@@ -121,7 +113,7 @@ export function mergeVaultConfig(
   if (customConfig) {
     for (const [key, value] of Object.entries(customConfig)) {
       if (value !== undefined) {
-        (merged as unknown as Record<string, unknown>)[key] = value;
+        Reflect.set(merged, key, value);
       }
     }
   }
@@ -142,21 +134,14 @@ export function mergeVaultConfig(
  * Resolves the initial JWT signing key from JWT_SECRET, failing closed outside
  * test environments and using an ephemeral per-instance CSPRNG key in tests.
  */
-export function resolveInitialJwtKey(
-  serviceName: string,
-  configLookup?: VaultConfigLookup,
-): string {
-  const jwtSecret =
-    configLookup?.get<string>('JWT_SECRET') ?? process.env.JWT_SECRET;
-  if (jwtSecret) {
-    return jwtSecret;
+export function resolveInitialJwtKey(serviceName: string): string {
+  if (process.env.JWT_SECRET) {
+    return process.env.JWT_SECRET;
   }
-  const nodeEnv =
-    configLookup?.get<string>('NODE_ENV') ?? process.env.NODE_ENV;
-  if (nodeEnv === 'test') {
+  if (process.env.NODE_ENV === 'test') {
     return crypto.randomBytes(32).toString('hex');
   }
-  throw new Error(
+  throw new ServiceUnavailableException(
     `JWT_SECRET must be configured for ${serviceName}; hardcoded fallback secrets are disabled.`,
   );
 }

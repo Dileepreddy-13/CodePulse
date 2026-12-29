@@ -7,6 +7,7 @@ import {
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type {
   ClusterNodeInfo,
   ClusterPartitionStatus,
@@ -63,9 +64,18 @@ export class SplitBrainDetectorService implements OnModuleInit, OnModuleDestroy 
   constructor(
     @Optional() private readonly quorumWitness?: QuorumWitnessService,
     @Optional() config?: SplitBrainDetectorConfig,
+    @Optional() configService?: ConfigService,
   ) {
-    this.localNodeId = config?.localNodeId ?? process.env.POD_NAME ?? `pod-${randomUUID()}`;
-    this.localZone = config?.localZone ?? process.env.AVAILABILITY_ZONE ?? 'us-east-1a';
+    this.localNodeId =
+      config?.localNodeId ??
+      configService?.get<string>('POD_NAME') ??
+      process.env.POD_NAME ??
+      `pod-${randomUUID()}`;
+    this.localZone =
+      config?.localZone ??
+      configService?.get<string>('AVAILABILITY_ZONE') ??
+      process.env.AVAILABILITY_ZONE ??
+      'us-east-1a';
     this.heartbeatIntervalMs = config?.heartbeatIntervalMs ?? 300;
     this.heartbeatTimeoutMs = config?.heartbeatTimeoutMs ?? 1000;
     this.maxConsecutiveMisses = config?.maxConsecutiveMisses ?? 2;

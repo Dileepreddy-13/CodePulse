@@ -109,7 +109,7 @@ export class ClientHsmStorageManager {
    * Transparently retrieves commit diff content regardless of underlying storage tier
    */
   async getCommitDiff(repositoryId: string, commitSha: string): Promise<RetrievedCommitArchive> {
-    const res = await fetch(
+    const res = await this.fetchWithTimeout(
       `${this.baseUrl}/commit/${encodeURIComponent(repositoryId)}/${encodeURIComponent(commitSha)}`,
     );
     if (!res.ok) {
@@ -122,7 +122,7 @@ export class ClientHsmStorageManager {
    * Transparently retrieves match replay recordings
    */
   async getMatchReplay(battleId: string): Promise<RetrievedReplayArchive> {
-    const res = await fetch(`${this.baseUrl}/replay/${encodeURIComponent(battleId)}`);
+    const res = await this.fetchWithTimeout(`${this.baseUrl}/replay/${encodeURIComponent(battleId)}`);
     if (!res.ok) {
       throw new Error(`Failed to retrieve replay for battle ${battleId} (status: ${res.status})`);
     }
@@ -136,7 +136,7 @@ export class ClientHsmStorageManager {
     assetId: string,
     tier: RestoreGlacierTier = 'Standard',
   ): Promise<RestorationProgress> {
-    const res = await fetch(
+    const res = await this.fetchWithTimeout(
       `${this.baseUrl}/hsm/restore/${encodeURIComponent(assetId)}?tier=${tier}`,
       { method: 'POST' },
     );
@@ -152,7 +152,7 @@ export class ClientHsmStorageManager {
    * Queries real-time restoration progress for Glacier cold assets
    */
   async getRestoreStatus(assetId: string): Promise<RestorationProgress> {
-    const res = await fetch(
+    const res = await this.fetchWithTimeout(
       `${this.baseUrl}/hsm/restore/status/${encodeURIComponent(assetId)}`,
     );
     if (!res.ok) {
@@ -167,7 +167,7 @@ export class ClientHsmStorageManager {
    * Manually triggers lifecycle tiering migration (30d -> Warm, 90d -> Cold)
    */
   async triggerLifecycleMigration(): Promise<LifecycleMigrationResult> {
-    const res = await fetch(`${this.baseUrl}/hsm/lifecycle`, { method: 'POST' });
+    const res = await this.fetchWithTimeout(`${this.baseUrl}/hsm/lifecycle`, { method: 'POST' });
     if (!res.ok) {
       throw new Error(`Failed to trigger lifecycle migration (status: ${res.status})`);
     }
@@ -178,7 +178,7 @@ export class ClientHsmStorageManager {
    * Fetches storage tier breakdown and cost audit report
    */
   async getStorageTierAudit(): Promise<StorageTierAuditReport> {
-    const res = await fetch(`${this.baseUrl}/hsm/audit`);
+    const res = await this.fetchWithTimeout(`${this.baseUrl}/hsm/audit`);
     if (!res.ok) {
       throw new Error(`Failed to get storage audit report (status: ${res.status})`);
     }
@@ -252,13 +252,27 @@ export class ClientHsmStorageManager {
   /**
    * Probes an HSM slot health endpoint without exposing private key material.
    */
+  private async fetchWithTimeout(
+    input: string,
+    init: RequestInit = {},
+    timeoutMs = 10_000,
+  ): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(input, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   public async probeSlotHealth(slotId: string): Promise<HsmSlotHealth> {
     const slot = this.slots.get(slotId);
     if (!slot) {
       throw new Error(`Unknown HSM slot: ${slotId}`);
     }
     try {
-      const res = await fetch(`${this.baseUrl}/hsm/slots/${encodeURIComponent(slotId)}/health`);
+      const res = await this.fetchWithTimeout(`${this.baseUrl}/hsm/slots/${encodeURIComponent(slotId)}/health`);
       slot.healthy = res.ok;
     } catch {
       slot.healthy = false;

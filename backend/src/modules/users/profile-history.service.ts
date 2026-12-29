@@ -88,6 +88,21 @@ interface ProfileHistoryPrismaAdapter {
   ): Promise<unknown>;
 }
 
+function isProfileHistoryPrismaAdapter(
+  value: unknown,
+): value is ProfileHistoryPrismaAdapter {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.developerProfileHistory === 'object' ||
+    typeof candidate.user === 'object' ||
+    typeof candidate.$transaction === 'function' ||
+    typeof candidate.$executeRaw === 'function'
+  );
+}
+
 @Injectable()
 export class ProfileHistoryService {
   private readonly logger = new Logger(ProfileHistoryService.name);
@@ -104,7 +119,7 @@ export class ProfileHistoryService {
   constructor(@Optional() private readonly prisma?: PrismaService) {}
 
   private get db(): ProfileHistoryPrismaAdapter | undefined {
-    return this.prisma as unknown as ProfileHistoryPrismaAdapter | undefined;
+    return isProfileHistoryPrismaAdapter(this.prisma) ? this.prisma : undefined;
   }
 
   /**
