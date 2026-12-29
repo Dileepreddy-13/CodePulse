@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 /**
  * Architecture Service: API Payload Desanitization Guard
  * Subsystem: Enterprise Authentication & Cryptography [SEC-AUTH-49]
@@ -17,7 +19,7 @@ export class ApiPayloadDesanitizationGuardService {
 
   private deepSanitize(val: any, currentDepth: number, maxDepth: number): any {
     if (currentDepth > maxDepth) {
-      throw new Error('Payload nesting exceeds maximum allowable depth');
+      throw new BadRequestException('Payload nesting exceeds maximum allowable depth');
     }
 
     if (val === null || typeof val !== 'object') {
@@ -35,7 +37,7 @@ export class ApiPayloadDesanitizationGuardService {
     const cleanObj: Record<string, any> = {};
     for (const key of Object.keys(val)) {
       if (this.forbiddenKeys.has(key)) {
-        throw new Error(`Prototype pollution attempt detected with key '${key}'`);
+        throw new BadRequestException(`Prototype pollution attempt detected with key '${key}'`);
       }
       cleanObj[key] = this.deepSanitize(val[key], currentDepth + 1, maxDepth);
     }

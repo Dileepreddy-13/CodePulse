@@ -1051,17 +1051,85 @@ export class ProblemAuthoringService {
     });
     return rows.map((row) => this.toRecord(row));
   }
+  private isRecordObject(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+  }
+
+  private toValidationSchema(
+    value: unknown,
+  ): PropertyValidationSchema | undefined {
+    if (!this.isRecordObject(value)) {
+      return undefined;
+    }
+    return value as PropertyValidationSchema;
+  }
+
+  private isFuzzingResult(value: unknown): value is FuzzingResult {
+    return (
+      this.isRecordObject(value) &&
+      typeof value.totalCasesExecuted === 'number' &&
+      typeof value.passedCases === 'number' &&
+      typeof value.failedCases === 'number' &&
+      this.isRecordObject(value.edgeCaseCoverage)
+    );
+  }
+
+  private toFuzzingResult(value: unknown): FuzzingResult {
+    if (this.isFuzzingResult(value)) {
+      return value;
+    }
+    return {
+      totalCasesExecuted: 0,
+      passedCases: 0,
+      failedCases: 0,
+      timedOutCases: 0,
+      memoryExceededCases: 0,
+      executionTimeMs: 0,
+      edgeCaseCoverage: {
+        emptyStringsTested: false,
+        negativeNumbersTested: false,
+        extremeArraysTested: false,
+        boundaryNumbersTested: false,
+        unicodeTested: false,
+      },
+    };
+  }
+
+  private isProblemQualityScore(value: unknown): value is ProblemQualityScore {
+    return (
+      this.isRecordObject(value) &&
+      typeof value.overallScore === 'number' &&
+      typeof value.testCoveragePercentage === 'number' &&
+      typeof value.descriptionClarityScore === 'number' &&
+      typeof value.problemNoveltyIndex === 'number' &&
+      typeof value.isApproved === 'boolean' &&
+      Array.isArray(value.rejectionReasons)
+    );
+  }
+
+  private toQualityScore(value: unknown): ProblemQualityScore {
+    if (this.isProblemQualityScore(value)) {
+      return value;
+    }
+    return {
+      overallScore: 0,
+      testCoveragePercentage: 0,
+      descriptionClarityScore: 0,
+      problemNoveltyIndex: 0,
+      isApproved: false,
+      rejectionReasons: [],
+    };
+  }
+
   private toRecord(row: AuthoredProblem): AuthoredProblemRecord {
     return {
       ...row,
       status: row.status as ProblemStatus,
       publishedChallengeId: row.publishedChallengeId ?? undefined,
       testGeneratorScript: row.testGeneratorScript ?? undefined,
-      validationSchema: row.validationSchema
-        ? (row.validationSchema as unknown as PropertyValidationSchema)
-        : undefined,
-      fuzzingResult: row.fuzzingResult as unknown as FuzzingResult,
-      qualityScore: row.qualityScore as unknown as ProblemQualityScore,
+      validationSchema: this.toValidationSchema(row.validationSchema),
+      fuzzingResult: this.toFuzzingResult(row.fuzzingResult),
+      qualityScore: this.toQualityScore(row.qualityScore),
     };
   }
 

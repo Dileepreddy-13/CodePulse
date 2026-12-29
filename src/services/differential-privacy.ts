@@ -122,6 +122,12 @@ export class DifferentialPrivacyClient {
     return cohortSize >= kThreshold;
   }
 
+  private nextUniform(): number {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    return buf[0] / 2 ** 32;
+  }
+
   /**
    * Samples random value from Laplace distribution Lap(0, scale)
    * where scale = L1_sensitivity / epsilon
@@ -129,9 +135,9 @@ export class DifferentialPrivacyClient {
   public sampleLaplaceNoise(scale: number): number {
     if (scale <= 0) return 0;
     // Uniform random in (-0.5, 0.5)
-    let u = Math.random() - 0.5;
+    let u = this.nextUniform() - 0.5;
     while (u === 0) {
-      u = Math.random() - 0.5;
+      u = this.nextUniform() - 0.5;
     }
     return -scale * Math.sign(u) * Math.log(1 - 2 * Math.abs(u));
   }
@@ -142,8 +148,8 @@ export class DifferentialPrivacyClient {
   public sampleStandardGaussian(): number {
     let u1 = 0;
     let u2 = 0;
-    while (u1 === 0) u1 = Math.random();
-    while (u2 === 0) u2 = Math.random();
+    while (u1 === 0) u1 = this.nextUniform();
+    while (u2 === 0) u2 = this.nextUniform();
     return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
   }
 

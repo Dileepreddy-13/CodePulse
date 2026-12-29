@@ -292,7 +292,11 @@ self.onmessage = function(e) { self.postMessage({ language: "html", parsed: true
       if (entry.fileDescriptor) {
         try {
           fs.closeSync(entry.fileDescriptor);
-        } catch {}
+        } catch (err) {
+          this.logger.warn(
+            `Failed to close mapped file descriptor for ${key}: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
       }
     }
     this.mappedAssets.clear();

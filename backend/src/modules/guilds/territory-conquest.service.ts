@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 
 export interface TerritoryNodeState {
@@ -120,7 +120,7 @@ export class TerritoryConquestService {
   }): TerritoryNodeState {
     const node = this.nodes.get(params.nodeKey);
     if (!node) {
-      throw new Error(`Unknown territory node: ${params.nodeKey}`);
+      throw new NotFoundException(`Unknown territory node: ${params.nodeKey}`);
     }
 
     const basePoints =

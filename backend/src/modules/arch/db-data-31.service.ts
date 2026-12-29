@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+
 /**
  * Architecture Service: Row-Level Security (RLS) Policy Engine
  * Subsystem: Database Scalability, Integrity & Analytics [DB-DATA-31]
@@ -10,7 +12,7 @@ export class DatabaseRlsPolicyEngineService {
     client: { query: (sql: string) => Promise<any> }
   ): Promise<T> {
     if (!tenantId || typeof tenantId !== 'string') {
-      throw new Error('Tenant context missing: RLS policy engine requires valid tenantId');
+      throw new BadRequestException('Tenant context missing: RLS policy engine requires valid tenantId');
     }
 
     const sanitizedTenantId = tenantId.replace(/'/g, "''");

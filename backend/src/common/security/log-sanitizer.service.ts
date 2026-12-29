@@ -19,36 +19,40 @@ export class LogSanitizerService {
    * Operates with < 0.2ms overhead.
    */
   static sanitize<T>(input: T): T {
+    return this.sanitizeValue(input) as T;
+  }
+
+  private static sanitizeValue(input: unknown): unknown {
     if (input === null || input === undefined) return input;
 
     if (typeof input === 'string') {
-      let str: string = input as unknown as string;
+      let str = input;
       for (const pattern of this.SECRET_PATTERNS) {
         str = str.replace(pattern.regex, pattern.replacement);
       }
-      return str as unknown as T;
+      return str;
     }
 
     if (Array.isArray(input)) {
-      return input.map(item => this.sanitize(item)) as unknown as T;
+      return input.map(item => this.sanitizeValue(item));
     }
 
     if (typeof input === 'object') {
       if (input instanceof Error) {
-        const sanitizedErr = new Error(this.sanitize(input.message));
-        sanitizedErr.stack = input.stack ? this.sanitize(input.stack) : undefined;
-        return sanitizedErr as unknown as T;
+        const sanitizedErr = new Error(String(this.sanitizeValue(input.message)));
+        sanitizedErr.stack = input.stack ? String(this.sanitizeValue(input.stack)) : undefined;
+        return sanitizedErr;
       }
 
-      const sanitizedObj: Record<string, any> = {};
+      const sanitizedObj: Record<string, unknown> = {};
       for (const [key, val] of Object.entries(input)) {
         if (this.SENSITIVE_KEY_REGEX.test(key)) {
           sanitizedObj[key] = '[REDACTED]';
         } else {
-          sanitizedObj[key] = this.sanitize(val);
+          sanitizedObj[key] = this.sanitizeValue(val);
         }
       }
-      return sanitizedObj as unknown as T;
+      return sanitizedObj;
     }
 
     return input;

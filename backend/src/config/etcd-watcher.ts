@@ -1,5 +1,6 @@
 import { EventEmitter } from 'events';
-import { Logger } from '@nestjs/common';
+import { Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 
 export type EtcdEventType = 'put' | 'delete';
 
@@ -128,14 +129,17 @@ export class EtcdWatcher extends EventEmitter {
   private readonly prefix: string;
   private readonly hosts: string[];
 
-  constructor(options: EtcdWatcherOptions = {}) {
+  constructor(
+    options: EtcdWatcherOptions = {},
+    @Optional() private readonly configService?: ConfigService,
+  ) {
     super();
     this.prefix = options.prefix ?? '/codepulse/config/';
+    const envHosts =
+      this.configService?.get<string>('ETCD_HOSTS') || process.env.ETCD_HOSTS;
     this.hosts =
       options.hosts ??
-      (process.env.ETCD_HOSTS
-        ? process.env.ETCD_HOSTS.split(',')
-        : ['127.0.0.1:2379']);
+      (envHosts ? envHosts.split(',') : ['127.0.0.1:2379']);
     this.client = options.mockClient ?? new InMemoryEtcdClient();
   }
 

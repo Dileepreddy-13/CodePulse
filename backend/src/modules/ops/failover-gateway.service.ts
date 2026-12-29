@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 
 export type CloudRegion = 'AWS_US_EAST_1' | 'GCP_US_CENTRAL1';
 
@@ -67,7 +68,7 @@ export class FailoverGatewayService {
    */
   public async probeHealth(region: CloudRegion, forceFail = false): Promise<HealthProbeResult> {
     const isHealthy = !forceFail;
-    const latency = isHealthy ? Math.floor(Math.random() * 30 + 15) : 5000;
+    const latency = isHealthy ? randomInt(15, 45) : 5000;
 
     if (region === 'AWS_US_EAST_1') {
       if (!isHealthy) {

@@ -3,6 +3,7 @@
  * Subsystem: Database Scalability, Integrity & Analytics [DB-DATA-22]
  */
 
+import { ServiceUnavailableException } from '@nestjs/common';
 import crypto from 'node:crypto';
 
 export class DynamicDatabaseShardRouterService {
@@ -30,7 +31,7 @@ export class DynamicDatabaseShardRouterService {
   }
 
   public getShardForTenant(tenantId: string): string {
-    if (this.sortedHashes.length === 0) throw new Error('No shards available');
+    if (this.sortedHashes.length === 0) throw new ServiceUnavailableException('No shards available');
     const tenantHash = this.hashKey(tenantId);
 
     for (const h of this.sortedHashes) {

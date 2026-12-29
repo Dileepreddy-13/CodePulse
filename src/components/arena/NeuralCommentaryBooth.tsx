@@ -63,39 +63,56 @@ export default function NeuralCommentaryBooth({
                 setWinProbA(event.payload.winProbA);
             }
 
-            const response = await fetch('/api/commentary/stream', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    event,
-                    preferredPersona: personaMode === 'auto' ? undefined : personaMode,
-                }),
-            });
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 15_000);
+            try {
+                const response = await fetch('/api/commentary/stream', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        event,
+                        preferredPersona: personaMode === 'auto' ? undefined : personaMode,
+                    }),
+                    signal: controller.signal,
+                });
+                clearTimeout(timer);
 
-            if (!response.ok || !response.body) return;
+                if (!response.ok || !response.body) return;
 
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder();
-            let buffer = '';
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
 
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                buffer += decoder.decode(value, { stream: true });
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
 
-                const lines = buffer.split('\n');
-                buffer = lines.pop() || '';
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop() || '';
 
-                for (const line of lines) {
-                    if (!line.trim()) continue;
-                    const chunk = JSON.parse(line) as CommentaryStreamChunk;
-                    setActiveChunk(chunk);
-                    audioEngineRef.current?.speakChunk(chunk);
+                    for (const line of lines) {
+                        if (!line.trim()) continue;
+                        let chunk: CommentaryStreamChunk;
+                        try {
+                            const parsed: unknown = JSON.parse(line);
+                            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                                continue;
+                            }
+                            chunk = parsed as CommentaryStreamChunk;
+                        } catch {
+                            continue;
+                        }
+                        setActiveChunk(chunk);
+                        audioEngineRef.current?.speakChunk(chunk);
 
-                    if (chunk.isFinal) {
-                        setHistory((prev) => [chunk, ...prev].slice(0, 8));
+                        if (chunk.isFinal) {
+                            setHistory((prev) => [chunk, ...prev].slice(0, 8));
+                        }
                     }
                 }
+            } catch {
+                clearTimeout(timer);
             }
         },
         [personaMode]

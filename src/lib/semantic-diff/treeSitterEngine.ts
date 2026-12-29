@@ -58,7 +58,20 @@ async function getTreeSitterParser(lang: SupportedLanguage): Promise<TreeSitterP
 
     try {
         // Dynamic runtime import prevents build-time crashes when web-tree-sitter is optional
-        const mod = await (Function('return import("web-tree-sitter")')() as Promise<any>);
+        interface WebTreeSitterModule {
+          init: () => Promise<void>;
+          Language: { load: (wasmPath: string) => Promise<unknown> };
+          new (): {
+            setLanguage: (language: unknown) => void;
+            parse: (source: string) => { rootNode: CstSyntaxNode };
+          };
+        }
+        interface WebTreeSitterImport {
+          default?: WebTreeSitterModule;
+        }
+        const mod = await (Function('return import("web-tree-sitter")')() as Promise<
+          WebTreeSitterModule & WebTreeSitterImport
+        >);
         const Parser = mod.default ?? mod;
         await Parser.init();
 
@@ -67,8 +80,8 @@ async function getTreeSitterParser(lang: SupportedLanguage): Promise<TreeSitterP
         const parser = new Parser();
         parser.setLanguage(language);
 
-        parserCache.set(lang, parser as unknown as TreeSitterParserLike);
-        return parser as unknown as TreeSitterParserLike;
+        parserCache.set(lang, parser);
+        return parser;
     } catch {
         parserCache.set(lang, null);
         return null;

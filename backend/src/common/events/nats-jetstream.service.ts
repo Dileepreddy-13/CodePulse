@@ -4,6 +4,7 @@ import {
   OnApplicationShutdown,
   OnModuleInit,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CloudEvent, CloudEventsProvider, CreateCloudEventOptions } from './cloudevents.provider';
@@ -83,7 +84,8 @@ export class NatsJetStreamService implements OnModuleInit, OnApplicationShutdown
   ) {}
 
   async onModuleInit(): Promise<void> {
-    const natsUrl = this.configService?.get<string>('NATS_URL') || process.env.NATS_URL || 'nats://localhost:4222';
+    const natsUrl =
+      this.configService?.get<string>('NATS_URL') || 'nats://localhost:4222';
     this.logger.log(`Initializing NATS JetStream mesh at ${natsUrl}`);
     // Setup default domain streams
     await this.assertStream({
@@ -142,7 +144,9 @@ export class NatsJetStreamService implements OnModuleInit, OnApplicationShutdown
     streamName = 'BATTLES',
   ): Promise<PublishAck> {
     if (this.isDraining) {
-      throw new Error('Service is shutting down; new JetStream publishes rejected.');
+      throw new ServiceUnavailableException(
+        'Service is shutting down; new JetStream publishes rejected.',
+      );
     }
 
     const event: CloudEvent<T> = this.cloudEvents.validateEvent(eventOrOptions)

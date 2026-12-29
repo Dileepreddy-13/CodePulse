@@ -7,9 +7,11 @@ import {
   HttpCode,
   HttpStatus,
   Injectable,
+  InternalServerErrorException,
   Logger,
   Optional,
   Post,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
@@ -23,6 +25,16 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { Server, Socket } from 'socket.io';
 import { PrismaService } from '../../prisma/prisma.service';
+import { WS_CORS_OPTIONS } from '../../common/config/ws-cors';
+import {
+  WsJwtAuthGuard,
+  WsRateLimitGuard,
+  WsConnectionRateLimiter,
+  authenticateWsHandshake,
+  enforceWsEventSecurity,
+  authorizeBattleAccess,
+  markAuthorizedWsRoom,
+} from '../../common/security/ws-security';
 
 interface FederationRecord extends Record<string, unknown> {
   id: string;
@@ -152,7 +164,7 @@ export class EntityDataLoader<K, V> {
     try {
       const results = await this.batchFn(batch.map((item) => item.key));
       if (results.length !== batch.length) {
-        throw new Error(
+        throw new InternalServerErrorException(
           `DataLoader batch function returned ${results.length} results for ${batch.length} keys`,
         );
       }
@@ -236,6 +248,28 @@ export class GraphqlFederationGatewayService {
   /**
    * Creates per-request DataLoaders that batch N entity lookups into 1 database query per subgraph.
    */
+  private getFederationPrisma(
+    client: unknown = this.prisma,
+  ): FederationPrismaClient | undefined {
+    if (typeof client !== 'object' || client === null) {
+      return undefined;
+    }
+    const c = client as Record<string, unknown>;
+    if (
+      typeof c.user === 'object' &&
+      c.user !== null &&
+      typeof c.repository === 'object' &&
+      c.repository !== null &&
+      typeof c.battle === 'object' &&
+      c.battle !== null &&
+      typeof c.userBadge === 'object' &&
+      c.userBadge !== null
+    ) {
+      return client as FederationPrismaClient;
+    }
+    return undefined;
+  }
+
   createRequestLoaders(): RequestDataLoaders {
     let dbBatchCalls = 0;
 
@@ -245,7 +279,7 @@ export class GraphqlFederationGatewayService {
     >(async (ids) => {
       dbBatchCalls += 1;
       const uniqueIds = Array.from(new Set(ids));
-      const prismaClient = this.prisma as unknown as FederationPrismaClient | undefined;
+      const prismaClient = this.getFederationPrisma();
       const rows = (await prismaClient?.user.findMany({
         where: { id: { in: uniqueIds } },
       })) ?? [];
@@ -261,7 +295,7 @@ export class GraphqlFederationGatewayService {
     >(async (userIds) => {
       dbBatchCalls += 1;
       const uniqueIds = Array.from(new Set(userIds));
-      const prismaClient = this.prisma as unknown as FederationPrismaClient | undefined;
+      const prismaClient = this.getFederationPrisma();
       const rows = (await prismaClient?.repository.findMany({
         where: { userId: { in: uniqueIds } },
         orderBy: { stars: 'desc' },
@@ -281,7 +315,7 @@ export class GraphqlFederationGatewayService {
     >(async (userIds) => {
       dbBatchCalls += 1;
       const uniqueIds = Array.from(new Set(userIds));
-      const prismaClient = this.prisma as unknown as FederationPrismaClient | undefined;
+      const prismaClient = this.getFederationPrisma();
       const rows = (await prismaClient?.battle.findMany({
         where: {
           OR: [
@@ -304,7 +338,7 @@ export class GraphqlFederationGatewayService {
     >(async (userIds) => {
       dbBatchCalls += 1;
       const uniqueIds = Array.from(new Set(userIds));
-      const prismaClient = this.prisma as unknown as FederationPrismaClient | undefined;
+      const prismaClient = this.getFederationPrisma();
       const rows = (await prismaClient?.userBadge.findMany({
         where: { userId: { in: uniqueIds } },
         include: { badge: true },
@@ -313,7 +347,7 @@ export class GraphqlFederationGatewayService {
       const grouped = new Map<string, Array<Record<string, unknown>>>();
       for (const row of rows) {
         const list = grouped.get(row.userId) ?? [];
-        list.push(row as unknown as Record<string, unknown>);
+        list.push({ ...row });
         grouped.set(row.userId, list);
       }
       return userIds.map((id) => grouped.get(id) ?? []);
@@ -422,7 +456,7 @@ export class GraphqlFederationGatewayService {
                   : null,
             });
             data[key] = selectFields(
-              event as unknown as Record<string, unknown>,
+              { ...event },
               field.selections,
             );
           }
@@ -501,7 +535,7 @@ export class GraphqlFederationGatewayService {
       case 'developerProfile': {
         subgraphsQueried.add('UserSubgraph');
         const username = String(field.args.username ?? '');
-        const prismaClient = this.prisma as unknown as FederationPrismaClient | undefined;
+        const prismaClient = this.getFederationPrisma();
         const user = (await prismaClient?.user.findUnique({
           where: { username },
         })) as Record<string, unknown> | null;
@@ -519,7 +553,7 @@ export class GraphqlFederationGatewayService {
         const usernames = Array.isArray(field.args.usernames)
           ? (field.args.usernames as string[])
           : [];
-        const prismaClient = this.prisma as unknown as FederationPrismaClient | undefined;
+        const prismaClient = this.getFederationPrisma();
         const users = (await prismaClient?.user.findMany({
           where: { username: { in: usernames } },
         })) as Array<Record<string, unknown>> | undefined;
@@ -533,7 +567,7 @@ export class GraphqlFederationGatewayService {
       case 'battle': {
         subgraphsQueried.add('BattleSubgraph');
         const id = String(field.args.id ?? '');
-        const prismaClient = this.prisma as unknown as FederationPrismaClient | undefined;
+        const prismaClient = this.getFederationPrisma();
         const battle = (await prismaClient?.battle.findUnique({
           where: { id },
         })) as Record<string, unknown> | null;
@@ -550,7 +584,7 @@ export class GraphqlFederationGatewayService {
         subgraphsQueried.add('UserSubgraph');
         const limit =
           typeof field.args.limit === 'number' ? field.args.limit : 10;
-        const prismaClient = this.prisma as unknown as FederationPrismaClient | undefined;
+        const prismaClient = this.getFederationPrisma();
         const users = (await prismaClient?.user.findMany({
           take: Math.min(limit, 50),
         })) as Array<Record<string, unknown>> | undefined;
@@ -811,20 +845,76 @@ export class GraphqlFederationController {
   }
 }
 
-@WebSocketGateway({ namespace: '/graphql-ws', cors: { origin: '*' } })
+@UseGuards(WsJwtAuthGuard, WsRateLimitGuard)
+@WebSocketGateway({ namespace: '/graphql-ws', cors: WS_CORS_OPTIONS })
 export class GraphqlSubscriptionsGateway {
   @WebSocketServer()
   server?: Server;
 
+  private readonly logger = new Logger(GraphqlSubscriptionsGateway.name);
   private readonly socketSubscriptions = new Map<string, () => void>();
+  private readonly rateLimiter = new WsConnectionRateLimiter(
+    'GraphqlSubscriptionsGateway',
+    { windowMs: 10_000, maxEvents: 30, maxAbuseStrikes: 3 },
+  );
 
-  constructor(private readonly gateway: GraphqlFederationGatewayService) {}
+  constructor(
+    private readonly gateway: GraphqlFederationGatewayService,
+    @Optional() private readonly prisma?: PrismaService,
+  ) {}
+
+  handleConnection(client: Socket) {
+    authenticateWsHandshake(
+      client,
+      this.logger,
+      'GraphqlSubscriptionsGateway',
+      this.rateLimiter,
+    );
+  }
+
+  handleDisconnect(client: Socket) {
+    this.rateLimiter.clear(client?.id);
+    const prefix = `${client.id}:`;
+    for (const [key, unsub] of this.socketSubscriptions.entries()) {
+      if (key.startsWith(prefix)) {
+        unsub();
+        this.socketSubscriptions.delete(key);
+      }
+    }
+  }
 
   @SubscribeMessage('subscribe_battle')
-  handleSubscribeBattle(
+  async handleSubscribeBattle(
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: { battleId: string },
   ) {
+    const guard = enforceWsEventSecurity(
+      client,
+      this.logger,
+      'GraphqlSubscriptionsGateway',
+      'subscribe_battle',
+      this.rateLimiter,
+    );
+    if (!guard.allowed) {
+      return { subscribed: false, error: 'Unauthorized or rate limited' };
+    }
+
+    if (guard.user?.sub && this.prisma) {
+      const authz = await authorizeBattleAccess({
+        battleId: payload.battleId,
+        userId: guard.user.sub,
+        mode: 'spectator',
+        logger: this.logger,
+        gatewayName: 'GraphqlSubscriptionsGateway',
+        prisma: this.prisma,
+      });
+      if (!authz.allowed) {
+        client.emit?.('auth_error', { code: 'FORBIDDEN', message: authz.reason });
+        return { subscribed: false, error: authz.reason };
+      }
+    }
+
+    markAuthorizedWsRoom(client, `battle:${payload.battleId}`);
     const subKey = `${client.id}:${payload.battleId}`;
     this.socketSubscriptions.get(subKey)?.();
 

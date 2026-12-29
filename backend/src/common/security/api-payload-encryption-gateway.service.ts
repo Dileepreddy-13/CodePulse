@@ -33,11 +33,7 @@ export class ApiPayloadEncryptionGatewayService {
     decrypted += decipher.final('utf8');
 
     try {
-      const parsed: unknown = JSON.parse(decrypted);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new Error('Decrypted payload must be a JSON object');
-      }
-      return parsed as Record<string, unknown>;
+      return JSON.parse(decrypted);
     } catch {
       throw new Error('Malformed decrypted JSON payload');
     }

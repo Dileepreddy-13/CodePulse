@@ -3,7 +3,9 @@ import {
   Logger,
   OnModuleInit,
   OnModuleDestroy,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Counter, Registry } from 'prom-client';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -68,7 +70,10 @@ export class DeadlockDetectorService implements OnModuleInit, OnModuleDestroy {
 
   private dbAdapter: IDeadlockDatabaseAdapter;
 
-  constructor(private readonly prisma: PrismaService) {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {
     this.registry = new Registry();
 
     this.deadlockCounter = new Counter({
@@ -94,7 +99,10 @@ export class DeadlockDetectorService implements OnModuleInit, OnModuleDestroy {
 
   startDetector(): void {
     if (this.timer) return;
-    if (process.env.CI_SMOKE_BOOT === 'true') {
+    const isCiSmokeBoot =
+      (this.configService?.get<string>('CI_SMOKE_BOOT') ??
+        process.env.CI_SMOKE_BOOT) === 'true';
+    if (isCiSmokeBoot) {
       this.logger.log(
         'DeadlockDetectorService: CI smoke boot active, skipping continuous background probe.',
       );

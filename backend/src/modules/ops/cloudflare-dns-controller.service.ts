@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 
 export interface DnsRecord {
   id: string;
@@ -29,8 +30,19 @@ export class CloudflareDnsControllerService {
   private readonly poolMembers = new Map<string, DnsPoolMember>();
   private readonly dnsRecords = new Map<string, DnsRecord>();
 
-  private apiToken = process.env.CLOUDFLARE_API_TOKEN || 'cf_token_simulated';
-  private zoneId = process.env.CLOUDFLARE_ZONE_ID || 'zone_codepulse_global';
+  private apiToken: string;
+  private zoneId: string;
+
+  constructor(@Optional() private readonly configService?: ConfigService) {
+    this.apiToken =
+      this.configService?.get<string>('CLOUDFLARE_API_TOKEN') ||
+      process.env.CLOUDFLARE_API_TOKEN ||
+      'cf_token_simulated';
+    this.zoneId =
+      this.configService?.get<string>('CLOUDFLARE_ZONE_ID') ||
+      process.env.CLOUDFLARE_ZONE_ID ||
+      'zone_codepulse_global';
+  }
 
   public registerPoolMember(member: Omit<DnsPoolMember, 'lastStatusChange'>): DnsPoolMember {
     const fullMember: DnsPoolMember = {

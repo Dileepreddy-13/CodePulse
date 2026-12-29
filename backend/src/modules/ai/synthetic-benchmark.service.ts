@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
 import {
   GenerateBenchmarkRequestDto,
@@ -103,15 +104,16 @@ export class SyntheticBenchmarkService {
       // Progressively ramp up RPS
       const progress = sec / totalSeconds;
       const factor = progress < 0.3 ? progress / 0.3 : progress > 0.8 ? (1 - progress) / 0.2 : 1;
-      const rps = Math.round(totalVus * 2.5 * Math.max(0.2, factor) + (Math.random() * 10 - 5));
-      const p95 = Number((35 + Math.random() * 25 + (factor > 0.9 ? 12 : 0)).toFixed(2));
-      const errors = Math.random() < 0.05 ? 1 : 0;
+      const randUnit = () => randomInt(0, 1_000_000) / 1_000_000;
+      const rps = Math.round(totalVus * 2.5 * Math.max(0.2, factor) + (randUnit() * 10 - 5));
+      const p95 = Number((35 + randUnit() * 25 + (factor > 0.9 ? 12 : 0)).toFixed(2));
+      const errors = randUnit() < 0.05 ? 1 : 0;
 
       totalRequests += rps;
       totalErrors += errors;
 
       for (let i = 0; i < 5; i++) {
-        latencies.push(p95 * (0.6 + Math.random() * 0.5));
+        latencies.push(p95 * (0.6 + randUnit() * 0.5));
       }
 
       throughputTimeline.push({
@@ -250,7 +252,7 @@ export class SyntheticBenchmarkService {
         return new Date().toISOString();
       }
       if (propSchema.format === 'email' || lowerKey.includes('email')) {
-        return `dev_${Math.floor(Math.random() * 1000)}@codepulse.dev`;
+        return `dev_${randomInt(0, 1000)}@codepulse.dev`;
       }
       if (lowerKey.includes('name') || lowerKey.includes('user')) {
         return 'CodePulseChampion';

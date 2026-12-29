@@ -41,9 +41,7 @@ export class CookieCsrfGuard implements CanActivate {
       DEFAULT_CSRF_SECRET;
 
     const rawAllowed =
-      this.configService?.get<string>('ALLOWED_ORIGINS') ||
-      process.env.ALLOWED_ORIGINS ||
-      '';
+      this.configService?.get<string>('ALLOWED_ORIGINS') || '';
     this.allowedOrigins = rawAllowed
       ? rawAllowed.split(',').map((o) => o.trim())
       : [];

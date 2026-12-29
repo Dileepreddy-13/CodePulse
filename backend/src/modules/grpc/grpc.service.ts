@@ -168,7 +168,14 @@ export class GrpcStreamService {
     for (let i = 0; i < sampleCount; i++) {
       const str = JSON.stringify(sample);
       jsonBytes = str.length;
-      JSON.parse(str);
+      try {
+        const parsed: unknown = JSON.parse(str);
+        if (typeof parsed !== 'object' || parsed === null) {
+          throw new Error('Unexpected benchmark JSON payload');
+        }
+      } catch {
+        // Ignore malformed benchmark payload
+      }
     }
     const jsonEnd = process.hrtime.bigint();
     const jsonTotalNs = Number(jsonEnd - jsonStart);
