@@ -84,7 +84,8 @@ export class NatsJetStreamService implements OnModuleInit, OnApplicationShutdown
   ) {}
 
   async onModuleInit(): Promise<void> {
-    const natsUrl = this.configService?.get<string>('NATS_URL') || process.env.NATS_URL || 'nats://localhost:4222';
+    const natsUrl =
+      this.configService?.get<string>('NATS_URL') || 'nats://localhost:4222';
     this.logger.log(`Initializing NATS JetStream mesh at ${natsUrl}`);
     // Setup default domain streams
     await this.assertStream({
