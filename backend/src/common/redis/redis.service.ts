@@ -488,6 +488,10 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     let added = 0;
     for (const el of elements) {
       if (!set.has(el)) {
+        if (set.size >= 50000) {
+          const oldest = set.values().next().value;
+          if (oldest !== undefined) set.delete(oldest);
+        }
         set.add(el);
         added = 1;
       }
