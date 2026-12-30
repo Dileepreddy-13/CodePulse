@@ -5,10 +5,18 @@ export interface SkillEdge {
 }
 
 export class IncrementalSkillGraphInfluence {
+  private readonly maxNodes = 10000;
   private readonly edges = new Map<string, SkillEdge[]>();
   private readonly scores = new Map<string, number>();
 
   addEdge(edge: SkillEdge): void {
+    if (!this.edges.has(edge.from) && this.edges.size >= this.maxNodes) {
+      const oldestNode = this.edges.keys().next().value;
+      if (oldestNode !== undefined) {
+        this.edges.delete(oldestNode);
+        this.scores.delete(oldestNode);
+      }
+    }
     const list = this.edges.get(edge.from) ?? [];
     list.push(edge);
     this.edges.set(edge.from, list);
