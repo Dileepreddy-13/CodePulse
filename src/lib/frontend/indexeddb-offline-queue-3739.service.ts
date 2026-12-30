@@ -2,7 +2,8 @@ export interface TxMutation { id: string; payload: unknown; status: 'queued' | '
 export class IndexedDbOfflineQueueService_3739 {
   private queue: TxMutation[] = [];
   public enqueue(payload: unknown): TxMutation {
-    const tx: TxMutation = { id: 'tx-' + Math.random().toString(36).slice(2, 9), payload, status: 'queued', timestamp: Date.now() };
+    const id = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `tx-${Date.now()}`;
+    const tx: TxMutation = { id, payload, status: 'queued', timestamp: Date.now() };
     this.queue.push(tx);
     return tx;
   }
