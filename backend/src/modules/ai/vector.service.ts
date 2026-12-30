@@ -139,8 +139,7 @@ export class VectorService {
     });
 
     // Sort by highest similarity score (lowest cosine distance)
-    results.sort((a, b) => b.similarityScore - a.similarityScore);
-    return results.slice(0, limit);
+    return [...results].sort((a, b) => b.similarityScore - a.similarityScore).slice(0, limit);
   }
 
   /**
