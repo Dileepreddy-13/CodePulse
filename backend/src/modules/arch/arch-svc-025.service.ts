@@ -198,6 +198,7 @@ export function canonicalize(value: unknown): string {
     }
     const obj = v as object;
     if (seen.has(obj)) throw new TypeError('State contains a circular reference.');
+    if (seen.size >= 10000) throw new RangeError('State exceeds maximum canonicalization object limit.');
     seen.add(obj);
     try {
       if (obj instanceof Date) return JSON.stringify(obj.toISOString());
