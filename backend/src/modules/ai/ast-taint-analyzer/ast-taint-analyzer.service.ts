@@ -26,6 +26,7 @@ export class AstTaintAnalyzerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AstTaintAnalyzerService.name);
   private state: AstTaintAnalyzerState = AstTaintAnalyzerState.UNINITIALIZED;
   private readonly records = new Map<string, AstTaintAnalyzerRecord>();
+  private readonly maxRecords = 10000;
   private readonly auditLog: AstTaintAnalyzerAuditEvent[] = [];
   private readonly latencySamples: number[] = [];
   private readonly subscribers = new Set<AstTaintAnalyzerSubscriberCallback>();
@@ -119,6 +120,10 @@ export class AstTaintAnalyzerService implements OnModuleInit, OnModuleDestroy {
 
     if (this.records.size >= this.config.maxConcurrency * 15) {
       this.evictStaleRecords();
+    }
+    if (this.records.size >= this.maxRecords) {
+      const oldest = this.records.keys().next().value;
+      if (oldest !== undefined) this.records.delete(oldest);
     }
 
     const id = crypto.randomUUID();
