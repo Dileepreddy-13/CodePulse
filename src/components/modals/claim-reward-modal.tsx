@@ -75,7 +75,7 @@ async function fireConfetti() {
       scalar: 1.2,
       origin: { x: 0.5, y: 0.4 },
     });
-    window.setTimeout(() => {
+    return window.setTimeout(() => {
       confetti({
         ...base,
         particleCount: 25,
@@ -126,12 +126,20 @@ function RewardCelebration({
   useEffect(() => {
     if (reduceMotion) return;
 
+    let confettiTimer: number | undefined;
     const timer = window.setTimeout(() => {
       setChestOpened(true);
-      void fireConfetti();
+      void fireConfetti().then((id) => {
+        confettiTimer = id;
+      });
     }, CHEST_OPEN_DELAY_MS);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      if (confettiTimer !== undefined) {
+        window.clearTimeout(confettiTimer);
+      }
+    };
   }, [reduceMotion]);
 
   const ChestIcon = chestOpen ? PackageOpen : Package;
