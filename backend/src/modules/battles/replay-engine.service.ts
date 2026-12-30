@@ -542,6 +542,10 @@ export class ReplayEngineService {
     // 1. Compile Error (First time or critical syntax fix needed)
     if (action.type === 'COMPILE_ERROR') {
       const isFirst = !tracker.seenCompileErrorPlayers.has(playerId);
+      if (isFirst && tracker.seenCompileErrorPlayers.size >= 10000) {
+        const oldest = tracker.seenCompileErrorPlayers.values().next().value;
+        if (oldest !== undefined) tracker.seenCompileErrorPlayers.delete(oldest);
+      }
       tracker.seenCompileErrorPlayers.add(playerId);
       session.timelineMarkers.push({
         seq: action.seq,
