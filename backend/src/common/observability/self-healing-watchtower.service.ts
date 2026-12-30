@@ -126,4 +126,8 @@ export class SelfHealingWatchtowerService {
       this.watchInterval = null;
     }
   }
+
+  public onModuleDestroy(): void {
+    this.destroy();
+  }
 }
