@@ -43,6 +43,7 @@ export class SplitBrainDetectorService implements OnModuleInit, OnModuleDestroy 
 
   private fenceState: NodeFenceState = 'ACTIVE';
   private nodes = new Map<string, ClusterNodeInfo>();
+  private readonly maxNodes = 10000;
   private simulatedPartitions = new Set<string>();
   private simulatedLocalIsolation = false;
 
@@ -123,6 +124,10 @@ export class SplitBrainDetectorService implements OnModuleInit, OnModuleDestroy 
   public registerNode(nodeId: string, zone: string = 'us-east-1a', weight: number = 1): void {
     const existing = this.nodes.get(nodeId);
     if (!existing) {
+      if (this.nodes.size >= this.maxNodes) {
+        const oldest = this.nodes.keys().next().value;
+        if (oldest !== undefined) this.nodes.delete(oldest);
+      }
       this.nodes.set(nodeId, {
         nodeId,
         zone,
@@ -314,6 +319,10 @@ export class SplitBrainDetectorService implements OnModuleInit, OnModuleDestroy 
    */
   public simulatePartition(targetNodeIds: string[], isolateSelf = false): void {
     for (const id of targetNodeIds) {
+      if (!this.simulatedPartitions.has(id) && this.simulatedPartitions.size >= 10000) {
+        const oldest = this.simulatedPartitions.values().next().value;
+        if (oldest !== undefined) this.simulatedPartitions.delete(oldest);
+      }
       this.simulatedPartitions.add(id);
     }
     this.simulatedLocalIsolation = isolateSelf;

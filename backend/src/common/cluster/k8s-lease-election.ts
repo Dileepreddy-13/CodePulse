@@ -10,6 +10,7 @@ export interface K8sLeaseRecord {
 
 export class K8sLeaseLeaderElection {
   private readonly leases = new Map<string, K8sLeaseRecord>();
+  private readonly maxLeases = 10000;
 
   tryAcquireOrRenew(
     leaseName: string,
@@ -30,6 +31,10 @@ export class K8sLeaseLeaderElection {
         renewTimeMs: nowMs,
         leaseDurationMs,
       };
+      if (this.leases.size >= this.maxLeases) {
+        const oldest = this.leases.keys().next().value;
+        if (oldest !== undefined) this.leases.delete(oldest);
+      }
       this.leases.set(leaseName, lease);
       return { isLeader: true, lease: { ...lease } };
     }

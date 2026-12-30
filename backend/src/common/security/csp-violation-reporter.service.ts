@@ -73,6 +73,12 @@ export class CspViolationReporterService {
       );
     }
     recent.push(now);
+    if (this.ingestTimestamps.size >= this.maxStored && !this.ingestTimestamps.has(rateKey)) {
+      const oldestRateKey = this.ingestTimestamps.keys().next().value;
+      if (oldestRateKey !== undefined) {
+        this.ingestTimestamps.delete(oldestRateKey);
+      }
+    }
     this.ingestTimestamps.set(rateKey, recent);
 
     if (existing) {

@@ -29,6 +29,7 @@ export class SingleflightService {
 
   // In-flight deduplication map: Map<key, Promise<any>>
   private readonly inFlight = new Map<string, Promise<any>>();
+  private readonly maxInFlight = 10000;
 
   // In-memory cache fallback: Map<key, CacheEntry>
   private readonly localCache = new Map<string, CacheEntry>();
@@ -63,6 +64,10 @@ export class SingleflightService {
       }
     })();
 
+    if (!this.inFlight.has(key) && this.inFlight.size >= this.maxInFlight) {
+      const oldest = this.inFlight.keys().next().value;
+      if (oldest !== undefined) this.inFlight.delete(oldest);
+    }
     this.inFlight.set(key, promise);
     return promise;
   }

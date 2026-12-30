@@ -1080,7 +1080,7 @@ export class GithubService {
     const eventsKey = `${GITHUB_CACHE_KEYS.EVENTS(normalized)}:30`;
     const gistsKey = GITHUB_CACHE_KEYS.GISTS(normalized);
 
-    await Promise.all([
+    await Promise.allSettled([
       this.cacheManager?.del(developerKey),
       this.cacheManager?.del(profileKey),
       this.cacheManager?.del(reposKey),

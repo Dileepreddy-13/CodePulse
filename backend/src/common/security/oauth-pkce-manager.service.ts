@@ -14,6 +14,7 @@ interface RefreshTokenSession {
 export class OAuthTokenManagerService {
   private readonly sessions = new Map<string, RefreshTokenSession>();
   private readonly userSessions = new Map<string, Set<string>>();
+  private readonly maxSessions = 10000;
 
   /**
    * Validates PKCE code_verifier against code_challenge using SHA-256 S256.
@@ -46,6 +47,23 @@ export class OAuthTokenManagerService {
       expiresAt: Date.now() + ttlMs
     };
 
+    if (this.sessions.size >= this.maxSessions) {
+      const now = Date.now();
+      for (const [id, s] of this.sessions.entries()) {
+        if (now > s.expiresAt) {
+          this.sessions.delete(id);
+          this.userSessions.get(s.userId)?.delete(id);
+        }
+      }
+      if (this.sessions.size >= this.maxSessions) {
+        const oldestKey = this.sessions.keys().next().value;
+        if (oldestKey) {
+          const oldest = this.sessions.get(oldestKey);
+          this.sessions.delete(oldestKey);
+          if (oldest) this.userSessions.get(oldest.userId)?.delete(oldestKey);
+        }
+      }
+    }
     this.sessions.set(tokenId, session);
 
     if (!this.userSessions.has(userId)) {

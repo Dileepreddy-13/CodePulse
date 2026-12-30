@@ -571,9 +571,9 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {data.skills.map((cat, idx) => (
+              {data.skills.map((cat) => (
                 <div
-                  key={idx}
+                  key={cat.category}
                   className={cn(
                     "p-2.5 rounded-lg border",
                     isDarkTheme || isExecutive
@@ -585,9 +585,9 @@ export const ResumePreview = forwardRef<HTMLDivElement, ResumePreviewProps>(
                     {cat.category}
                   </h3>
                   <div className="flex flex-wrap gap-1">
-                    {cat.skills.map((s, sIdx) => (
+                    {cat.skills.map((s) => (
                       <span
-                        key={sIdx}
+                        key={s}
                         className={cn(
                           "px-1.5 py-0.5 rounded text-[10px] font-medium border font-mono",
                           isDarkTheme || isExecutive

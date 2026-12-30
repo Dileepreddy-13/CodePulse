@@ -32,9 +32,19 @@ export class DockablePanelLayoutManagerService {
   }
 
   public deserializeLayout(serialized: string): void {
-    const list: PanelConfig[] = JSON.parse(serialized);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(serialized);
+    } catch {
+      return;
+    }
+    if (!Array.isArray(parsed)) return;
     this.panels.clear();
-    list.forEach(p => this.panels.set(p.id, { ...p }));
+    for (const p of parsed) {
+      if (p && typeof p === 'object' && typeof (p as PanelConfig).id === 'string') {
+        this.panels.set((p as PanelConfig).id, { ...(p as PanelConfig) });
+      }
+    }
   }
 
   public getPanel(id: string): PanelConfig | undefined {

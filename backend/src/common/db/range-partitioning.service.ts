@@ -12,6 +12,7 @@ export class RangePartitioningService implements OnModuleDestroy {
   private readonly logger = new Logger(RangePartitioningService.name);
 
   private readonly managedTables = new Map<string, PartitionTableDef>();
+  private readonly maxManagedTables = 1000;
   private readonly partitions = new Map<string, PartitionMetadata[]>();
   private totalPruned = 0;
   private lastCreatedName = '';
@@ -22,6 +23,7 @@ export class RangePartitioningService implements OnModuleDestroy {
       { tableName: 'submissions', partitionColumn: 'submitted_at', interval: 'MONTHLY', retentionMonths: 12 },
     ];
     for (const def of defaultDefs) {
+      if (this.managedTables.size >= this.maxManagedTables) break;
       this.managedTables.set(def.tableName, def);
       this.partitions.set(def.tableName, []);
     }

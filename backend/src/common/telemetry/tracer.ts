@@ -112,7 +112,9 @@ export class BackendTracer {
       otlpEndpoint:
         this.configService?.get<string>('OTEL_EXPORTER_OTLP_ENDPOINT') ||
         process.env.OTEL_EXPORTER_OTLP_ENDPOINT ||
-        'http://localhost:4318/v1/traces',
+        ((this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV) === 'production'
+          ? ''
+          : 'http://localhost:4318/v1/traces'),
       exportFormat:
         (this.configService?.get<string>('OTEL_EXPORTER_TYPE') as 'grpc' | 'http') ||
         (process.env.OTEL_EXPORTER_TYPE as 'grpc' | 'http') ||

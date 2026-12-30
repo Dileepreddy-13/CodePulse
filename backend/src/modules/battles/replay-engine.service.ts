@@ -324,7 +324,16 @@ export class ReplayEngineService {
    */
   decompressSession(buffer: Buffer): BattleReplaySession {
     const decompressed = zlib.gunzipSync(buffer);
-    const session: BattleReplaySession = JSON.parse(decompressed.toString('utf-8'));
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(decompressed.toString('utf-8'));
+    } catch {
+      throw new Error('Malformed replay session JSON payload');
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Invalid replay session payload shape');
+    }
+    const session = parsed as BattleReplaySession;
     session.metadata.compressedSizeBytes = buffer.byteLength;
     return session;
   }
@@ -533,6 +542,10 @@ export class ReplayEngineService {
     // 1. Compile Error (First time or critical syntax fix needed)
     if (action.type === 'COMPILE_ERROR') {
       const isFirst = !tracker.seenCompileErrorPlayers.has(playerId);
+      if (isFirst && tracker.seenCompileErrorPlayers.size >= 10000) {
+        const oldest = tracker.seenCompileErrorPlayers.values().next().value;
+        if (oldest !== undefined) tracker.seenCompileErrorPlayers.delete(oldest);
+      }
       tracker.seenCompileErrorPlayers.add(playerId);
       session.timelineMarkers.push({
         seq: action.seq,

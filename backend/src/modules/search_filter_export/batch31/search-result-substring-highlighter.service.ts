@@ -13,6 +13,9 @@ export class SearchResultSubstringHighlighter {
     }
 
     const trimmedQuery = query.trim();
+    if (trimmedQuery.length > 256) {
+      return [{ text: sourceText, isMatch: false, start: 0, end: sourceText.length }];
+    }
     // Escape regex special characters
     const escaped = trimmedQuery.replace(/[.*+?^$\{}()|[\]\\]/g, '\\$&');
     const regex = new RegExp(escaped, 'gi');

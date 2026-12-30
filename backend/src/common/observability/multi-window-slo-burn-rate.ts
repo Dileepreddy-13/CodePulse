@@ -117,6 +117,10 @@ export class MultiWindowSloBurnRateCalculator {
           : sample.errorRequests / sample.totalRequests;
       const burnRate = errorRate / errorBudget;
 
+      if (!windowMap.has(sample.windowMinutes) && windowMap.size >= 1000) {
+        const oldest = windowMap.keys().next().value;
+        if (oldest !== undefined) windowMap.delete(oldest);
+      }
       windowMap.set(sample.windowMinutes, {
         windowMinutes: sample.windowMinutes,
         totalRequests: sample.totalRequests,

@@ -144,8 +144,11 @@ class MicrotaskBatchLoader<K, V> {
     return promise;
   }
 
-  loadMany(keys: readonly K[]): Promise<V[]> {
-    return Promise.all(keys.map((key) => this.load(key)));
+  async loadMany(keys: readonly K[]): Promise<V[]> {
+    const settled = await Promise.allSettled(keys.map((key) => this.load(key)));
+    return settled
+      .filter((r): r is PromiseFulfilledResult<V> => r.status === 'fulfilled')
+      .map((r) => r.value);
   }
 
   private async dispatch(): Promise<void> {

@@ -5,7 +5,14 @@ export class PwnedPasswordDefenderService {
   private readonly compromisedHashes = new Set<string>();
 
   public registerKnownBreachedHashes(fullSha1Hashes: string[]): void {
-    fullSha1Hashes.forEach(h => this.compromisedHashes.add(h.toUpperCase()));
+    for (const h of fullSha1Hashes) {
+      const normalized = h.toUpperCase();
+      if (!this.compromisedHashes.has(normalized) && this.compromisedHashes.size >= 100_000) {
+        const oldest = this.compromisedHashes.values().next().value;
+        if (oldest !== undefined) this.compromisedHashes.delete(oldest);
+      }
+      this.compromisedHashes.add(normalized);
+    }
   }
 
   public checkPassword(plaintextPassword: string): PwnedCheckResult {

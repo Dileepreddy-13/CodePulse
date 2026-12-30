@@ -49,11 +49,18 @@ export class WorkspaceStateService {
     @Optional() private readonly prisma?: PrismaService,
   ) {}
 
+  private assertSafeKeySegment(value: string, label: string): string {
+    if (typeof value !== 'string' || value.trim().length === 0 || value.includes(':')) {
+      throw new Error(`${label} must be a non-empty string without ':' delimiter`);
+    }
+    return value;
+  }
+
   /**
    * Generates standard workspace key: ws:{userId}:{fileId}
    */
   getWorkspaceKey(userId: string, fileId: string): string {
-    return `ws:${userId}:${fileId}`;
+    return `ws:${this.assertSafeKeySegment(userId, 'userId')}:${this.assertSafeKeySegment(fileId, 'fileId')}`;
   }
 
   /**
@@ -79,7 +86,7 @@ export class WorkspaceStateService {
    * Saves Monaco debugger breakpoint states.
    */
   async saveBreakpoints(state: MonacoBreakpointState): Promise<void> {
-    const key = `bp:${state.userId}:${state.fileId}`;
+    const key = `bp:${this.assertSafeKeySegment(state.userId, 'userId')}:${this.assertSafeKeySegment(state.fileId, 'fileId')}`;
     await this.rocksDb.put(key, state);
   }
 
@@ -87,7 +94,7 @@ export class WorkspaceStateService {
    * Retrieves Monaco debugger breakpoint states.
    */
   async getBreakpoints(userId: string, fileId: string): Promise<MonacoBreakpointState | null> {
-    const key = `bp:${userId}:${fileId}`;
+    const key = `bp:${this.assertSafeKeySegment(userId, 'userId')}:${this.assertSafeKeySegment(fileId, 'fileId')}`;
     return this.rocksDb.get<MonacoBreakpointState>(key);
   }
 

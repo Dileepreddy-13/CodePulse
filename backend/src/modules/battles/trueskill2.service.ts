@@ -89,6 +89,10 @@ export class TrueSkill2Service {
       if (seen.has(id)) {
         throw new ConflictException(`Duplicate participant ID '${id}' is not allowed in match`);
       }
+      if (seen.size >= 10000) {
+        const oldest = seen.values().next().value;
+        if (oldest !== undefined) seen.delete(oldest);
+      }
       seen.add(id);
     }
 

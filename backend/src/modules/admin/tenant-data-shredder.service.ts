@@ -5,6 +5,7 @@ import * as crypto from 'crypto';
 export class TenantDataShredderService {
   private readonly logger = new Logger(TenantDataShredderService.name);
   private tenantKeys = new Map<string, string>(); // tenantId -> encryptionKey
+  private readonly maxTenantKeys = 10000;
 
   public setTenantKey(tenantId: string, keyHex: string): void {
     if (typeof tenantId !== 'string' || tenantId.trim().length === 0) {
@@ -12,6 +13,10 @@ export class TenantDataShredderService {
     }
     if (typeof keyHex !== 'string' || !/^[0-9a-fA-F]{64,}$/.test(keyHex) || keyHex.length % 2 !== 0) {
       throw new Error('keyHex must be a valid even-length hex string of at least 64 characters (256-bit)');
+    }
+    if (!this.tenantKeys.has(tenantId) && this.tenantKeys.size >= this.maxTenantKeys) {
+      const oldest = this.tenantKeys.keys().next().value;
+      if (oldest !== undefined) this.tenantKeys.delete(oldest);
     }
     this.tenantKeys.set(tenantId, keyHex);
   }

@@ -8,14 +8,25 @@ export class CustomDomainTlsProvisioner {
   }
 
   verifyCname(cnameTarget: string): boolean {
-    return cnameTarget.toLowerCase().replace(/\.$/, '') === this.canonicalTarget.toLowerCase();
+    if (typeof cnameTarget !== 'string') {
+      return false;
+    }
+    return cnameTarget.trim().toLowerCase().replace(/\.$/, '') === this.canonicalTarget.toLowerCase();
   }
 
   provisionTlsCertificate(domain: string, tenantId: string, resolvedCname: string): DomainCertificateStatus {
+    const normalizedDomain = typeof domain === 'string' ? domain.trim().toLowerCase().replace(/\.$/, '') : '';
+    const isValidDomain = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(
+      normalizedDomain,
+    );
+    if (!isValidDomain || typeof tenantId !== 'string' || tenantId.trim().length === 0) {
+      throw new Error('Valid domain and non-empty tenantId are required');
+    }
+
     const verified = this.verifyCname(resolvedCname);
     if (!verified) {
       return {
-        domain,
+        domain: normalizedDomain,
         tenantId,
         cnameVerified: false,
         tlsCertificateIssued: false,
@@ -27,7 +38,7 @@ export class CustomDomainTlsProvisioner {
     expires.setDate(expires.getDate() + 90);
 
     return {
-      domain,
+      domain: normalizedDomain,
       tenantId,
       cnameVerified: true,
       tlsCertificateIssued: true,

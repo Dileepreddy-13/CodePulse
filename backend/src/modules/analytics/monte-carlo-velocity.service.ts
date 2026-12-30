@@ -147,7 +147,7 @@ export class MonteCarloVelocityService {
       }
     }
 
-    return assessments.sort((a, b) => b.varianceScore - a.varianceScore);
+    return [...assessments].sort((a, b) => b.varianceScore - a.varianceScore);
   }
 
   /**

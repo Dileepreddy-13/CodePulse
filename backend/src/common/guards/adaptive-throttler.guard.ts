@@ -72,6 +72,7 @@ export class AdaptiveThrottlerGuard implements CanActivate {
     string,
     { tokens: number; lastUpdated: number }
   >();
+  private readonly maxInMemoryBuckets = 50000;
 
   constructor(
     private readonly ipReputation: IpReputationService,
@@ -152,6 +153,10 @@ export class AdaptiveThrottlerGuard implements CanActivate {
         remainingTokens = 0;
         const missing = requested - bucket.tokens;
         retryAfterSec = Math.ceil(missing / profile.refillRatePerSec);
+      }
+      if (!this.inMemoryBuckets.has(key) && this.inMemoryBuckets.size >= this.maxInMemoryBuckets) {
+        const oldest = this.inMemoryBuckets.keys().next().value;
+        if (oldest !== undefined) this.inMemoryBuckets.delete(oldest);
       }
       this.inMemoryBuckets.set(key, bucket);
     }

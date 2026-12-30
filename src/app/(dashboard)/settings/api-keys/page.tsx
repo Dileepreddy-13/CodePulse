@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   Key,
@@ -67,9 +67,13 @@ function formatDate(dateStr: string | null | undefined, fallback = "Never"): str
 
 function generateSecureFallbackSecret(): { rawKey: string; keyPrefix: string } {
   const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  const bytes = new Uint8Array(32);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(bytes);
+  }
   let suffix = "";
   for (let i = 0; i < 32; i++) {
-    suffix += chars[Math.floor(Math.random() * chars.length)];
+    suffix += chars[bytes[i] % chars.length];
   }
   const rawKey = `cp_live_${suffix}`;
   return {
@@ -220,6 +224,14 @@ export default function ApiKeysSettingsPage() {
     }
   };
 
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
   const handleCopyPrefix = async (prefix: string, id: string) => {
     try {
       if (navigator?.clipboard?.writeText) {
@@ -227,7 +239,8 @@ export default function ApiKeysSettingsPage() {
       }
       setCopiedPrefixId(id);
       toast.success("Key prefix copied to clipboard");
-      setTimeout(() => setCopiedPrefixId(null), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedPrefixId(null), 2000);
     } catch {
       toast.error("Failed to copy key prefix");
     }

@@ -82,11 +82,17 @@ export class DeepReadinessCheckService {
     redis: () => Promise<boolean>;
     kafka: () => Promise<boolean>;
   }): Promise<ReadinessReport> {
-    const checks = await Promise.all([
+    const settled = await Promise.allSettled([
       this.checkPostgres(probes.postgres),
       this.checkRedis(probes.redis),
       this.checkKafka(probes.kafka)
     ]);
+    const names = ['postgres', 'redis', 'kafka'] as const;
+    const checks = settled.map((r, i) =>
+      r.status === 'fulfilled'
+        ? r.value
+        : { name: names[i], status: 'DOWN' as const, latencyMs: 0, error: 'Probe failed' }
+    );
 
     const allUp = checks.every(c => c.status === 'UP');
     return {

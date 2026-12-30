@@ -55,10 +55,14 @@ export default function OrgAnalyticsPage({
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
 
     async function fetchOrgAnalytics() {
       try {
-        const res = await fetch(`/api/org/${encodeURIComponent(orgName)}`);
+        const res = await fetch(`/api/org/${encodeURIComponent(orgName)}`, {
+          signal: controller.signal,
+        });
         if (!res.ok) {
           throw new Error(`Failed to fetch organization analytics (HTTP ${res.status})`);
         }
@@ -81,9 +85,11 @@ export default function OrgAnalyticsPage({
       }
     }
 
-    void fetchOrgAnalytics();
+    void fetchOrgAnalytics().finally(() => clearTimeout(timeoutId));
     return () => {
       cancelled = true;
+      clearTimeout(timeoutId);
+      controller.abort();
     };
   }, [orgName, retryTick]);
 

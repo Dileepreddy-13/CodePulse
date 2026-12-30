@@ -38,6 +38,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   private client: Redis | null = null;
   private isConnected = false;
   private readonly luaShaCache = new Map<string, string>();
+  private readonly maxLuaShaCache = 1000;
 
   // In-memory fallback stores when Redis is unavailable
   private memoryTokenBuckets: Map<
@@ -181,6 +182,10 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     let sha = this.luaShaCache.get(script);
     if (!sha) {
       sha = createHash('sha1').update(script).digest('hex');
+      if (this.luaShaCache.size >= this.maxLuaShaCache) {
+        const oldest = this.luaShaCache.keys().next().value;
+        if (oldest !== undefined) this.luaShaCache.delete(oldest);
+      }
       this.luaShaCache.set(script, sha);
     }
 
@@ -483,6 +488,10 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     let added = 0;
     for (const el of elements) {
       if (!set.has(el)) {
+        if (set.size >= 50000) {
+          const oldest = set.values().next().value;
+          if (oldest !== undefined) set.delete(oldest);
+        }
         set.add(el);
         added = 1;
       }
@@ -695,10 +704,12 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     const now = Date.now();
     const cutoff = now - windowMs;
 
-    const [uniqueSpectators, members] = await Promise.all([
+    const [specRes, membersRes] = await Promise.allSettled([
       this.pfCount(hllKey),
       this.zRangeByScore(zsetKey, cutoff, now),
     ]);
+    const uniqueSpectators = specRes.status === 'fulfilled' ? specRes.value : 0;
+    const members = membersRes.status === 'fulfilled' ? membersRes.value : [];
 
     const densityVectors: Record<string, number> = {
       '🔥': 0,
@@ -794,7 +805,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    const regex = new RegExp('^' + pattern.replace(/\*/g, '.*') + '$');
+    const escapedPattern = pattern.slice(0, 256).replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+    const regex = new RegExp('^' + escapedPattern + '$');
     for (const k of Array.from(this.memoryStrings.keys())) {
       if (regex.test(k)) {
         this.memoryStrings.delete(k);

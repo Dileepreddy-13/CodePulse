@@ -501,6 +501,7 @@ export class CodeReviewerService {
         const records = await this.prisma.codeReviewFinding.findMany({
           where: { commitSha },
           orderBy: { severity: 'asc' },
+          take: 100,
         });
         if (records && records.length > 0) {
           return records.map((r) => ({

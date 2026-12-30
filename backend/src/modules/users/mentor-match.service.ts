@@ -23,13 +23,22 @@ export class MentorMatchService {
    * Calculates cosine similarity between tech stack vector profiles
    */
   findBestMatches(mentee: DeveloperVector, mentors: DeveloperVector[]): MatchResult[] {
+    if (!mentee || !Array.isArray(mentors)) {
+      return [];
+    }
+
+    const menteeLanguages = mentee.languages && typeof mentee.languages === 'object' ? mentee.languages : {};
+    const safeWeight = (val: unknown): number =>
+      typeof val === 'number' && Number.isFinite(val) && val > 0 ? val : 0;
+
     const results: MatchResult[] = [];
 
     for (const mentor of mentors) {
-      if (mentor.role !== 'MENTOR') continue;
+      if (!mentor || mentor.role !== 'MENTOR') continue;
 
+      const mentorLanguages = mentor.languages && typeof mentor.languages === 'object' ? mentor.languages : {};
       const techKeys = Array.from(
-        new Set([...Object.keys(mentee.languages), ...Object.keys(mentor.languages)])
+        new Set([...Object.keys(menteeLanguages), ...Object.keys(mentorLanguages)])
       );
 
       let dotProduct = 0;
@@ -38,8 +47,8 @@ export class MentorMatchService {
       const matchingTech: string[] = [];
 
       for (const key of techKeys) {
-        const valA = mentee.languages[key] || 0;
-        const valB = mentor.languages[key] || 0;
+        const valA = safeWeight(menteeLanguages[key]);
+        const valB = safeWeight(mentorLanguages[key]);
 
         dotProduct += valA * valB;
         magA += valA * valA;
@@ -57,9 +66,9 @@ export class MentorMatchService {
       results.push({
         mentorId: mentor.userId,
         mentorUsername: mentor.username,
-        similarityScore: similarityPercent,
+        similarityScore: Number.isFinite(similarityPercent) ? similarityPercent : 0,
         matchingTech,
-        experienceGap: Math.max(0, mentor.experienceYears - mentee.experienceYears),
+        experienceGap: Math.max(0, (mentor.experienceYears || 0) - (mentee.experienceYears || 0)),
       });
     }
 

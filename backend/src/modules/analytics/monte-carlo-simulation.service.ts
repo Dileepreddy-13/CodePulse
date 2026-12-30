@@ -19,10 +19,10 @@ export class MonteCarloSimulationService {
       results.push(days);
     }
 
-    results.sort((a, b) => a - b);
+    const sorted = [...results].sort((a, b) => a - b);
     return {
-      p50Days: results[Math.floor(iterations * 0.50)],
-      p90Days: results[Math.floor(iterations * 0.90)]
+      p50Days: sorted[Math.floor(iterations * 0.50)],
+      p90Days: sorted[Math.floor(iterations * 0.90)]
     };
   }
 }

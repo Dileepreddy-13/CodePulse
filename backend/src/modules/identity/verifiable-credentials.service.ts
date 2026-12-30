@@ -275,9 +275,12 @@ export class VerifiableCredentialsService {
           };
         }
 
-        const decodedPayload = JSON.parse(
+        const decodedPayload: unknown = JSON.parse(
           Buffer.from(payloadB64, 'base64url').toString('utf8'),
         );
+        if (!decodedPayload || typeof decodedPayload !== 'object' || Array.isArray(decodedPayload)) {
+          throw new BadRequestException('Invalid JWT credential payload shape');
+        }
         credential = decodedPayload.vc || decodedPayload;
       } else if (typeof vcInput === 'string') {
         credential = JSON.parse(vcInput);

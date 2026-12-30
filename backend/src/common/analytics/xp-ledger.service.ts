@@ -15,6 +15,7 @@ export interface LedgerEntry {
 export class XpLedgerService {
   private ledger: LedgerEntry[] = [];
   private balances = new Map<string, number>();
+  private readonly maxBalances = 50000;
 
   constructor() {
     this.balances.set('SYSTEM_XP_POOL', 1000000000);
@@ -43,7 +44,15 @@ export class XpLedgerService {
     this.ledger.push(entry);
 
     // Apply double-entry balance mutation
+    if (!this.balances.has(debitAccount) && this.balances.size >= this.maxBalances) {
+      const oldest = this.balances.keys().next().value;
+      if (oldest !== undefined && oldest !== 'SYSTEM_XP_POOL') this.balances.delete(oldest);
+    }
     this.balances.set(debitAccount, sourceBal - amount);
+    if (!this.balances.has(creditAccount) && this.balances.size >= this.maxBalances) {
+      const oldest = this.balances.keys().next().value;
+      if (oldest !== undefined && oldest !== 'SYSTEM_XP_POOL') this.balances.delete(oldest);
+    }
     this.balances.set(creditAccount, (this.balances.get(creditAccount) || 0) + amount);
 
     return entry;

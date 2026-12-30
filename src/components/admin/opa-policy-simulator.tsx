@@ -252,8 +252,8 @@ export const OpaPolicySimulator: React.FC = () => {
             <div className="mt-2 text-xs">
               <span className="font-semibold text-red-400">Denial Audit Traces:</span>
               <ul className="list-disc pl-5 mt-1 space-y-1">
-                {decision.denyReasons.map((r, i) => (
-                  <li key={i}>{r}</li>
+                {decision.denyReasons.map((r) => (
+                  <li key={r}>{r}</li>
                 ))}
               </ul>
             </div>

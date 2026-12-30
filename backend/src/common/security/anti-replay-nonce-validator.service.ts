@@ -21,6 +21,10 @@ export class AntiReplayNonceValidatorService {
       };
     }
 
+    if (!this.nonceStore.has(nonce) && this.nonceStore.size >= 10_000) {
+      const oldestKey = this.nonceStore.keys().next().value;
+      if (oldestKey !== undefined) this.nonceStore.delete(oldestKey);
+    }
     this.nonceStore.set(nonce, now + this.nonceTtlMs);
     return {
       accepted: true,

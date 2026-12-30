@@ -454,7 +454,16 @@ export class AttestationValidatorService
     }
 
     const payloadJson = Buffer.from(segments[1], 'base64url').toString('utf8');
-    const decoded = JSON.parse(payloadJson) as {
+    let decodedRaw: unknown;
+    try {
+      decodedRaw = JSON.parse(payloadJson);
+    } catch {
+      throw new BadRequestException('Malformed MDS3 JWT payload JSON');
+    }
+    if (!decodedRaw || typeof decodedRaw !== 'object' || Array.isArray(decodedRaw)) {
+      throw new BadRequestException('Invalid MDS3 JWT payload shape');
+    }
+    const decoded = decodedRaw as {
       nextUpdate?: string;
       entries?: Array<{
         aaguid?: string;
@@ -479,6 +488,10 @@ export class AttestationValidatorService
         const cleanB64 = base64Der.replace(/\s+/g, '');
         if (!cleanB64) continue;
         const pem = derToPem(Buffer.from(cleanB64, 'base64'));
+        if (!rootCertSet.has(pem) && rootCertSet.size >= 10000) {
+          const oldest = rootCertSet.values().next().value;
+          if (oldest !== undefined) rootCertSet.delete(oldest);
+        }
         rootCertSet.add(pem);
       }
 

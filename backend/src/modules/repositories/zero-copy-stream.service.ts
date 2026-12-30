@@ -152,7 +152,10 @@ export class ZeroCopyStreamService {
     const repoPath = this.getRepositoryDiskPath(repositoryId);
     const prebuiltArchivePath = `${repoPath}.${extension}`;
 
-    if (fs.existsSync(prebuiltArchivePath)) {
+    const hasPrebuiltArchive = await fs.promises
+      .access(prebuiltArchivePath)
+      .then(() => true, () => false);
+    if (hasPrebuiltArchive) {
       return this.streamFileWithRange(
         prebuiltArchivePath,
         safeFilename,

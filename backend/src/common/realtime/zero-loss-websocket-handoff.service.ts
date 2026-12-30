@@ -16,9 +16,21 @@ export class ZeroLossHandoffCoordinatorService {
   private readonly snapshots = new Map<string, BattleStateSnapshot>();
   private readonly tokenToBattle = new Map<string, string>();
   private readonly snapshotTtlMs = 60000; // 60s reconnection grace window
+  private readonly maxSnapshots = 10000;
 
   saveSnapshot(snapshot: BattleStateSnapshot): void {
     const key = `${snapshot.battleId}:${snapshot.userId}`;
+    if (!this.snapshots.has(key) && this.snapshots.size >= this.maxSnapshots) {
+      this.cleanup();
+      if (this.snapshots.size >= this.maxSnapshots) {
+        const oldestKey = this.snapshots.keys().next().value;
+        if (oldestKey) {
+          const oldest = this.snapshots.get(oldestKey);
+          this.snapshots.delete(oldestKey);
+          if (oldest) this.tokenToBattle.delete(oldest.reconnectToken);
+        }
+      }
+    }
     this.snapshots.set(key, snapshot);
     this.tokenToBattle.set(snapshot.reconnectToken, key);
   }

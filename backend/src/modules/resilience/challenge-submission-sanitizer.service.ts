@@ -12,7 +12,8 @@ export class ChallengeSubmissionSanitizerService {
 
     // Strip dangerous tags completely
     for (const tag of this.dangerousTags) {
-      const tagRegex = new RegExp('<\\s*\\/?\\s*' + tag + '[^>]*>', 'gi');
+      const escapedTag = tag.slice(0, 64).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const tagRegex = new RegExp('<\\s*\\/?\\s*' + escapedTag + '[^>]*>', 'gi');
       clean = clean.replace(tagRegex, '');
     }
 

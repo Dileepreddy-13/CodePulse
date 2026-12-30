@@ -288,9 +288,9 @@ export function ScrimmageDebriefModal({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {coachingRecommendations.map((rec, idx) => (
+            {coachingRecommendations.map((rec) => (
               <div
-                key={idx}
+                key={`${rec.category}-${rec.title}`}
                 className="p-4 rounded-xl bg-slate-900/80 border border-slate-800/80 hover:border-slate-700 transition space-y-2.5 flex flex-col justify-between"
               >
                 <div className="space-y-1.5">

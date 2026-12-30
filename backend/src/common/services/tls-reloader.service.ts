@@ -35,6 +35,10 @@ export class TlsReloaderService {
    * Register an HTTPS or TLS server to receive zero-downtime credential hot-reloads.
    */
   registerServer(server: https.Server | tls.Server): void {
+    if (!this.registeredServers.has(server) && this.registeredServers.size >= 1000) {
+      const oldest = this.registeredServers.values().next().value;
+      if (oldest !== undefined) this.registeredServers.delete(oldest);
+    }
     this.registeredServers.add(server);
     this.logger.log(
       `Registered server for zero-downtime TLS hot-reloads (total registered: ${this.registeredServers.size})`,

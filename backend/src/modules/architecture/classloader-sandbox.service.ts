@@ -67,7 +67,9 @@ export class TenantDynamicClassloaderSandbox {
     const blockedCalls: string[] = [];
 
     for (const mod of FORBIDDEN_MODULES) {
-      const modRegex = new RegExp(`\\b${mod}\\b`);
+      if (mod.length > 128) continue;
+      const escapedMod = mod.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const modRegex = new RegExp(`\\b${escapedMod}\\b`);
       if (modRegex.test(code)) {
         blockedCalls.push(mod);
       }

@@ -15,7 +15,7 @@ export class EventStreamReplayDebuggerService {
 
   public recordEvent(event: RecordedEvent): void {
     this.events.push(event);
-    this.events.sort((a, b) => a.timestamp - b.timestamp);
+    this.events = [...this.events].sort((a, b) => a.timestamp - b.timestamp);
   }
 
   public reconstructStateAt<S>(

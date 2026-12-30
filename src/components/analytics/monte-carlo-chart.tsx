@@ -44,11 +44,11 @@ export function simulateClientMonteCarlo(
     }
     days[i] = d;
   }
-  days.sort();
+  const sortedDays = [...days].sort((a, b) => a - b);
 
-  const p50Days = days[Math.floor(iterations * 0.5)];
-  const p85Days = days[Math.floor(iterations * 0.85)];
-  const p95Days = days[Math.min(iterations - 1, Math.floor(iterations * 0.95))];
+  const p50Days = sortedDays[Math.floor(iterations * 0.5)];
+  const p85Days = sortedDays[Math.floor(iterations * 0.85)];
+  const p95Days = sortedDays[Math.min(iterations - 1, Math.floor(iterations * 0.95))];
   const baseMs = Date.parse(startDateIso) || Date.now();
   const fmt = (offset: number) =>
     new Date(baseMs + offset * MS_PER_DAY).toISOString().slice(0, 10);

@@ -70,6 +70,19 @@ export class MicroFlushBufferService<T = any> implements OnModuleDestroy {
     this.highThroughputLingerMs = options?.highThroughputLingerMs ?? 5;
     this.burstRateThresholdPerSec = options?.burstRateThresholdPerSec ?? 2000;
     this.maxBufferSize = options?.maxBufferSize ?? 50000;
+
+    if (!Number.isInteger(this.maxBatchSize) || this.maxBatchSize < 1) {
+      throw new Error('maxBatchSize must be a positive integer');
+    }
+    if (!Number.isFinite(this.maxLingerMs) || this.maxLingerMs <= 0) {
+      throw new Error('maxLingerMs must be a positive finite number');
+    }
+    if (!Number.isFinite(this.highThroughputLingerMs) || this.highThroughputLingerMs <= 0) {
+      throw new Error('highThroughputLingerMs must be a positive finite number');
+    }
+    if (!Number.isInteger(this.maxBufferSize) || this.maxBufferSize < 1) {
+      throw new Error('maxBufferSize must be a positive integer');
+    }
   }
 
   public async onModuleDestroy(): Promise<void> {
@@ -116,6 +129,9 @@ export class MicroFlushBufferService<T = any> implements OnModuleDestroy {
    * Enqueues a batch of items concurrently.
    */
   public enqueueMany(payloads: T[]): void {
+    if (!Array.isArray(payloads)) {
+      throw new Error('payloads must be an array');
+    }
     for (const p of payloads) {
       this.enqueue(p);
     }

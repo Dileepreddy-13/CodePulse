@@ -66,11 +66,20 @@ export class VerificationCoordinatorService {
     this.logger.log(`Swarm coordinator verifying ${language} algorithm (${code.length} chars) across 3 parallel agents`);
 
     // Run the specialized verification agents concurrently in parallel
-    const [fuzzingResult, securityResult, formalResult] = await Promise.all([
+    const [fuzzSettled, secSettled, formalSettled] = await Promise.allSettled([
       this.runFuzzerAgent(code, language),
       this.runSecurityAuditorAgent(code, language),
       this.runFormalInvariantAgent(code, language),
     ]);
+    const fuzzingResult = fuzzSettled.status === 'fulfilled'
+      ? fuzzSettled.value
+      : ({ passed: false, crashesDetected: 0, edgeCasesTested: 0 } as any);
+    const securityResult = secSettled.status === 'fulfilled'
+      ? secSettled.value
+      : ({ riskLevel: 'HIGH', hasMemoryLeakRisk: true, vulnerabilities: [] } as any);
+    const formalResult = formalSettled.status === 'fulfilled'
+      ? formalSettled.value
+      : ({ invariantProof: { loopTerminationGuaranteed: false, unprovableLoops: ['Verification failed'] }, performance: { bigORuntime: 'O(n)' } } as any);
 
     const unprovableLoopRisk = !formalResult.invariantProof.loopTerminationGuaranteed || formalResult.invariantProof.unprovableLoops.length > 0;
     const memoryLeakRisk = securityResult.hasMemoryLeakRisk;
@@ -248,8 +257,9 @@ export class VerificationCoordinatorService {
       const loopBody = match[3];
 
       // Check if loopVar is modified inside loopBody
+      const escapedLoopVar = loopVar.slice(0, 64).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const varModified =
-        new RegExp(`\\b${loopVar}\\s*(?:\\+\\+|--|\\+=|-=|\\*=|\\/=|=[^=])`).test(loopBody) ||
+        new RegExp(`\\b${escapedLoopVar}\\s*(?:\\+\\+|--|\\+=|-=|\\*=|\\/=|=[^=])`).test(loopBody) ||
         loopBody.includes('break') ||
         loopBody.includes('return');
 

@@ -177,6 +177,6 @@ export class ZpdMatcherService {
       }
     }
 
-    return pairs.sort((a, b) => b.overallSynergyScore - a.overallSynergyScore);
+    return [...pairs].sort((a, b) => b.overallSynergyScore - a.overallSynergyScore);
   }
 }

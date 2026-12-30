@@ -200,6 +200,13 @@ export class TournamentEngineService {
 
     const newMatches: MatchRecord[] = [];
     const pairedUserIds = new Set<string>();
+    const markPaired = (userId: string) => {
+      if (!pairedUserIds.has(userId) && pairedUserIds.size >= 50000) {
+        const oldest = pairedUserIds.values().next().value;
+        if (oldest !== undefined) pairedUserIds.delete(oldest);
+      }
+      pairedUserIds.add(userId);
+    };
 
     // 1. Check for Odd number of active players: award BYE to eligible player
     if (activeParticipants.length % 2 !== 0) {
@@ -209,7 +216,7 @@ export class TournamentEngineService {
         if (!candidate.hasReceivedBye) {
           candidate.hasReceivedBye = true;
           candidate.score += 1.0; // Standard 1.0 point for BYE
-          pairedUserIds.add(candidate.userId);
+          markPaired(candidate.userId);
 
           const byeMatch: MatchRecord = {
             id: `m_${tournament.id}_r${roundNumber}_bye_${candidate.userId}`,
@@ -256,8 +263,8 @@ export class TournamentEngineService {
         scheduledAt: new Date(),
       };
       newMatches.push(match);
-      pairedUserIds.add(p1.userId);
-      pairedUserIds.add(p2.userId);
+      markPaired(p1.userId);
+      markPaired(p2.userId);
     }
 
     tournament.matches.push(...newMatches);

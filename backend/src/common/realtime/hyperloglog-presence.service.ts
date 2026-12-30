@@ -8,6 +8,7 @@ import * as crypto from 'crypto';
 export class DistributedPresenceService {
   private readonly hllRegisters = new Uint8Array(1024); // 1024 8-bit registers
   private readonly roomPresence = new Map<string, Set<string>>();
+  private readonly maxRooms = 10000;
 
   private hashToRegister(userId: string): { regIdx: number; leadingZeros: number } {
     const hash = crypto.createHash('sha256').update(userId).digest();
@@ -46,6 +47,10 @@ export class DistributedPresenceService {
 
   joinRoom(roomId: string, userId: string): void {
     if (!this.roomPresence.has(roomId)) {
+      if (this.roomPresence.size >= this.maxRooms) {
+        const oldest = this.roomPresence.keys().next().value;
+        if (oldest !== undefined) this.roomPresence.delete(oldest);
+      }
       this.roomPresence.set(roomId, new Set());
     }
     this.roomPresence.get(roomId)!.add(userId);

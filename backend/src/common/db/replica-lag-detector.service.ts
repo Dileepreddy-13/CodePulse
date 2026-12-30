@@ -7,6 +7,7 @@ export type DatabaseTarget = 'PRIMARY' | 'REPLICA';
  */
 export class ReplicaLagDetectorService {
   private readonly userLastWriteTime = new Map<string, number>();
+  private readonly maxTrackedUsers = 50000;
   private readonly maxLagAllowedMs: number;
   private readonly writerStickinessMs: number;
   private currentReplicaLagMs = 0;
@@ -21,6 +22,10 @@ export class ReplicaLagDetectorService {
   }
 
   recordUserWrite(userId: string, now: number = Date.now()): void {
+    if (!this.userLastWriteTime.has(userId) && this.userLastWriteTime.size >= this.maxTrackedUsers) {
+      const oldest = this.userLastWriteTime.keys().next().value;
+      if (oldest !== undefined) this.userLastWriteTime.delete(oldest);
+    }
     this.userLastWriteTime.set(userId, now);
   }
 

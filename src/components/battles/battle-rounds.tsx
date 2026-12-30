@@ -167,7 +167,7 @@ function RoundDisplay({ round, p1, p2, isMuted, selectedBot = null, isBotBattle 
         return [
           { label: "Followers", v1: p1.stats.followers, v2: p2.stats.followers * botAccuracy },
           { label: "Public Repos", v1: p1.stats.repos, v2: p2.stats.repos * botAccuracy },
-          { label: "Account Age (yr)", v1: 2026 - parseInt(p1.joinedAt.slice(-4)), v2: 2026 - parseInt(p2.joinedAt.slice(-4)) },
+          { label: "Account Age (yr)", v1: 2026 - parseInt(p1.joinedAt.slice(-4), 10), v2: 2026 - parseInt(p2.joinedAt.slice(-4), 10) },
         ];
       case "repository":
         return [

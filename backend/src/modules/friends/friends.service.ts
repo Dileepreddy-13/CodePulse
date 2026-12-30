@@ -165,7 +165,7 @@ export class FriendsService {
       };
     }
 
-    const [items, total] = await Promise.all([
+    const [itemsRes, totalRes] = await Promise.allSettled([
       this.db.activity.findMany({
         where: {
           userId: { in: followingIds },
@@ -190,6 +190,8 @@ export class FriendsService {
         },
       }),
     ]);
+    const items = itemsRes.status === 'fulfilled' ? itemsRes.value : [];
+    const total = totalRes.status === 'fulfilled' ? totalRes.value : items.length;
 
     return {
       items,

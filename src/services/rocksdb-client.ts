@@ -281,9 +281,9 @@ export class ClientRocksDbManager {
     const totalDurationMs = performance.now() - startTime;
     const opsPerSecond = Math.round((iterations / (totalDurationMs / 1000)));
 
-    latencies.sort((a, b) => a - b);
+    const sortedLatencies = [...latencies].sort((a, b) => a - b);
     const avgLatencyMs = parseFloat((totalDurationMs / iterations).toFixed(4));
-    const p99LatencyMs = parseFloat((latencies[Math.floor(latencies.length * 0.99)] || 0).toFixed(4));
+    const p99LatencyMs = parseFloat((sortedLatencies[Math.floor(sortedLatencies.length * 0.99)] || 0).toFixed(4));
 
     return {
       iterations,

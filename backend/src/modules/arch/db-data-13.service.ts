@@ -26,7 +26,7 @@ export class DatabaseConnectionPoolWarmUpWorkerService {
       );
     }
 
-    await Promise.all(tasks);
+    await Promise.allSettled(tasks);
     const durationMs = Date.now() - start;
 
     return { warmedCount, failedCount, durationMs };

@@ -512,9 +512,9 @@ function runMicroBenchmark(
             }
         }
 
-        samples.sort((a, b) => a - b);
-        const mean = samples.reduce((s, v) => s + v, 0) / samples.length;
-        const p95 = samples[Math.min(samples.length - 1, Math.floor(samples.length * 0.95))];
+        const sortedSamples = [...samples].sort((a, b) => a - b);
+        const mean = sortedSamples.reduce((s, v) => s + v, 0) / sortedSamples.length;
+        const p95 = sortedSamples[Math.min(sortedSamples.length - 1, Math.floor(sortedSamples.length * 0.95))];
 
         return {
             meanMs: Number(mean.toFixed(4)),

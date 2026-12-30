@@ -363,8 +363,8 @@ export class BenchmarkGeneratorService {
             timeLimitMs: suite.constraints.timeLimitMs,
             memoryLimitMb: suite.constraints.memoryLimitMb,
             syntheticCasesCount: suite.testCases.length,
-            testDataPayload: JSON.parse(JSON.stringify(suite.testCases)),
-            rejectionCriteria: JSON.parse(JSON.stringify(suite.constraints)),
+            testDataPayload: structuredClone(suite.testCases),
+            rejectionCriteria: structuredClone(suite.constraints),
             verified: suite.verified,
           },
         });

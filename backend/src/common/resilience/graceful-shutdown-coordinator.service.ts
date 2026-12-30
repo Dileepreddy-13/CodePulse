@@ -21,6 +21,7 @@ export class GracefulShutdownCoordinatorService implements BeforeApplicationShut
   private phase: ShutdownPhase = 'IDLE';
   private isAcceptingTraffic = true;
   private readonly inFlightRequests = new Map<string, InFlightRequest>();
+  private readonly maxInFlightRequests = 10000;
   private readonly activeWebSockets = new Map<string, WebSocketSessionStub>();
   private readonly drainTimeoutMs: number;
 
@@ -65,6 +66,10 @@ export class GracefulShutdownCoordinatorService implements BeforeApplicationShut
   public registerRequest(id: string, route: string): boolean {
     if (!this.isAcceptingTraffic) {
       return false; // reject when shutting down
+    }
+    if (!this.inFlightRequests.has(id) && this.inFlightRequests.size >= this.maxInFlightRequests) {
+      const oldest = this.inFlightRequests.keys().next().value;
+      if (oldest !== undefined) this.inFlightRequests.delete(oldest);
     }
     this.inFlightRequests.set(id, { id, route, startTime: Date.now() });
     return true;

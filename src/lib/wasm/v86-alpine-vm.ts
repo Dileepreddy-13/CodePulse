@@ -644,7 +644,15 @@ export class V86AlpineVm {
             exitCode: 2,
           };
         }
-        const regex = new RegExp(pattern, ignoreCase ? "i" : "");
+        let regex: RegExp;
+        try {
+          regex = new RegExp(pattern, ignoreCase ? "i" : "");
+        } catch {
+          return {
+            output: `grep: invalid regular expression: ${pattern}`,
+            exitCode: 2,
+          };
+        }
         const matched = sourceText
           .split("\n")
           .filter((line) => line.length > 0)

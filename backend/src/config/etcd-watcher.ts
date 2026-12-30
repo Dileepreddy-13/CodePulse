@@ -38,6 +38,7 @@ export interface IEtcdWatcherStream extends EventEmitter {
  */
 export class InMemoryEtcdClient implements IEtcdClient {
   private readonly store = new Map<string, string>();
+  private readonly maxStoreSize = 10000;
   private readonly watchers = new Set<{
     prefix: string;
     stream: InMemoryWatcherStream;
@@ -49,6 +50,10 @@ export class InMemoryEtcdClient implements IEtcdClient {
 
   put(key: string, value: string): Promise<void> {
     const prev = this.store.get(key) ?? null;
+    if (!this.store.has(key) && this.store.size >= this.maxStoreSize) {
+      const oldest = this.store.keys().next().value;
+      if (oldest !== undefined) this.store.delete(oldest);
+    }
     this.store.set(key, value);
 
     const event: EtcdWatchEvent = {
@@ -93,6 +98,10 @@ export class InMemoryEtcdClient implements IEtcdClient {
         if (w.stream === stream) this.watchers.delete(w);
       });
     });
+    if (this.watchers.size >= 1000) {
+      const oldest = this.watchers.values().next().value;
+      if (oldest !== undefined) this.watchers.delete(oldest);
+    }
     this.watchers.add({ prefix, stream });
     return stream;
   }

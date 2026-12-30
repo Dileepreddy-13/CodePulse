@@ -27,6 +27,7 @@ export class ReplicaRouter implements OnModuleDestroy {
 
   // Local in-memory fallback for sticky write window (TTL: 5s)
   private readonly inMemoryRecentWrites = new Map<string, number>();
+  private readonly maxRecentWrites = 50000;
 
   private replicaHealth: ReplicaHealthStatus = {
     isHealthy: true,
@@ -111,6 +112,10 @@ export class ReplicaRouter implements OnModuleDestroy {
     }
 
     // In-memory fallback
+    if (!this.inMemoryRecentWrites.has(userId) && this.inMemoryRecentWrites.size >= this.maxRecentWrites) {
+      const oldest = this.inMemoryRecentWrites.keys().next().value;
+      if (oldest !== undefined) this.inMemoryRecentWrites.delete(oldest);
+    }
     this.inMemoryRecentWrites.set(userId, now + ReplicaRouter.STICKY_WINDOW_MS);
   }
 
