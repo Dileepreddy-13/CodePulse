@@ -16,7 +16,8 @@ export class ClickHouseDistributedQueryOptimizerService {
     query: string;
     warning?: string;
   } {
-    const keyPattern = new RegExp(`\\b${this.shardingKey}\\s*=`, 'i');
+    const escapedKey = this.shardingKey.slice(0, 128).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const keyPattern = new RegExp(`\\b${escapedKey}\\s*=`, 'i');
     const hasShardingKey = keyPattern.test(rawQuery);
 
     if (!hasShardingKey) {

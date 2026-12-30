@@ -189,7 +189,8 @@ export class ExecutionService {
     const funcMatch = sourceCode.match(/function\s+([a-zA-Z_$][a-zA-Z0-9_$]*)/);
     if (funcMatch) {
       const funcName = funcMatch[1];
-      const selfCallRegex = new RegExp(`\\b${funcName}\\s*\\(`, 'g');
+      const escapedFuncName = funcName.slice(0, 128).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const selfCallRegex = new RegExp(`\\b${escapedFuncName}\\s*\\(`, 'g');
       const callCount = (sourceCode.match(selfCallRegex) || []).length;
       // 1 for declaration + 2 or more recursive calls inside body
       if (callCount >= 3 && !hasCache && n >= 25) {

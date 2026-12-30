@@ -14,9 +14,14 @@ export interface TestExecutionResult {
 
 export class ApiDocumentationTryItOutService {
   private readonly sandboxTokens = new Set<string>();
+  private readonly maxSandboxTokens = 10000;
 
   public issueSandboxToken(): string {
     const token = `sandbox_tok_${randomUUID()}`;
+    if (this.sandboxTokens.size >= this.maxSandboxTokens) {
+      const oldest = this.sandboxTokens.values().next().value;
+      if (oldest !== undefined) this.sandboxTokens.delete(oldest);
+    }
     this.sandboxTokens.add(token);
     return token;
   }

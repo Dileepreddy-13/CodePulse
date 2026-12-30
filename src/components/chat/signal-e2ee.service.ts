@@ -335,7 +335,9 @@ export class SignalE2EEService {
   private sessions = new Map<string, DoubleRatchetSession>();
 
   constructor() {
-    this.registrationId = Math.floor(Math.random() * 10000) + 1;
+    const buf = new Uint32Array(1);
+    globalThis.crypto.getRandomValues(buf);
+    this.registrationId = (buf[0] % 10000) + 1;
     this.identityKeyPair = generateKeyPair();
     this.signedPreKeyPair = generateKeyPair();
     this.signedPreKeySignature = signData(

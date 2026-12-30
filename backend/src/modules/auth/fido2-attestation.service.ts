@@ -57,11 +57,16 @@ export class Fido2AttestationService {
       throw new BadRequestException(`Origin mismatch: ${origin} does not match expected RP ID ${rpId}`);
     }
 
-    let parsedClientData: any;
+    let parsedClientData: Record<string, unknown>;
     try {
       const decodedClientData = Buffer.from(clientDataJSON, 'base64').toString('utf8');
-      parsedClientData = JSON.parse(decodedClientData);
-    } catch {
+      const parsed: unknown = JSON.parse(decodedClientData);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new BadRequestException('Invalid clientDataJSON payload shape');
+      }
+      parsedClientData = parsed as Record<string, unknown>;
+    } catch (err: unknown) {
+      if (err instanceof BadRequestException) throw err;
       throw new BadRequestException('Invalid clientDataJSON encoding');
     }
 

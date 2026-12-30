@@ -7,6 +7,7 @@ export class TenantRlsService implements OnModuleDestroy {
   private readonly logger = new Logger(TenantRlsService.name);
 
   private readonly activeSessions = new Map<string, RlsSessionState>();
+  private readonly maxActiveSessions = 10000;
   private totalEstablished = 0;
   private totalQueriesGuarded = 0;
   private unauthorizedAttempts = 0;
@@ -33,6 +34,10 @@ export class TenantRlsService implements OnModuleDestroy {
       createdAt: Date.now(),
     };
 
+    if (this.activeSessions.size >= this.maxActiveSessions) {
+      const oldest = this.activeSessions.keys().next().value;
+      if (oldest !== undefined) this.activeSessions.delete(oldest);
+    }
     this.activeSessions.set(sessionId, state);
     return state;
   }

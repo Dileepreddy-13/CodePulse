@@ -612,7 +612,7 @@ export default function SettingsPage() {
                             max="10"
                             value={mentorSlots}
                             onChange={(e) => {
-                              const val = Math.max(1, Math.min(10, parseInt(e.target.value) || 1));
+                              const val = Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 1));
                               setMentorSlots(val);
                               if (typeof window !== "undefined") {
                                 localStorage.setItem("codepulse_mentor_slots", String(val));

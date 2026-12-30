@@ -428,6 +428,14 @@ export function BattleReport({
     });
   };
 
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
   const handleShare = async () => {
     const origin = typeof window !== "undefined" ? window.location.origin : "";
     const p1User = player1.username || player1.name;
@@ -448,7 +456,8 @@ export function BattleReport({
       }
 
       setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2500);
 
       toast.success("Battle result copied to clipboard!", {
         description: `${player1.name} vs ${player2.name} — Winner: ${winner.name} (+${scoreDiff} pts)`,

@@ -376,10 +376,10 @@ export class DebtForecastingService {
     });
 
     // Sort descending by hotspot score
-    scoredFiles.sort((a, b) => b.hotspotScore - a.hotspotScore);
+    const sortedFiles = [...scoredFiles].sort((a, b) => b.hotspotScore - a.hotspotScore);
 
     // Take top 5 and assign ranks
-    return scoredFiles.slice(0, 5).map((f, idx) => ({
+    return sortedFiles.slice(0, 5).map((f, idx) => ({
       ...f,
       rank: idx + 1,
     }));

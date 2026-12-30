@@ -90,6 +90,7 @@ export class SessionMeshService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(SessionMeshService.name);
   private readonly bloomFilter = new FastBloomFilter();
   private readonly revokedSessions = new Set<string>();
+  private readonly maxRevokedSessions = 50000;
   private readonly revokedUsers = new Map<string, number>(); // userId -> revokedAt timestamp
   private readonly activeSockets = new Map<string, ClientConnectionSocket>(); // socketId -> socket
 
@@ -196,6 +197,10 @@ export class SessionMeshService implements OnModuleInit, OnModuleDestroy {
   applyLocalRevocation(msg: RevocationMessage): void {
     if (msg.type === 'REVOKE_SESSION' && msg.sessionId) {
       this.bloomFilter.add(`sess:${msg.sessionId}`);
+      if (!this.revokedSessions.has(msg.sessionId) && this.revokedSessions.size >= this.maxRevokedSessions) {
+        const oldest = this.revokedSessions.values().next().value;
+        if (oldest !== undefined) this.revokedSessions.delete(oldest);
+      }
       this.revokedSessions.add(msg.sessionId);
     } else if (msg.type === 'REVOKE_USER_ALL') {
       this.bloomFilter.add(`user:${msg.userId}`);

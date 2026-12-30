@@ -487,9 +487,13 @@ export class AuthService {
     const user = this.configService.get<string>('SMTP_USER');
     const password = this.configService.get<string>('SMTP_PASSWORD');
     const secure = this.configService.get<string>('SMTP_SECURE') === 'true';
-    const appUrl = (
-      this.configService.get<string>('APP_URL') || 'http://localhost:3000'
-    ).replace(/\/$/, '');
+    const isProd =
+      (this.configService.get<string>('NODE_ENV') ?? process.env.NODE_ENV) === 'production';
+    const configuredAppUrl = this.configService.get<string>('APP_URL');
+    if (isProd && !configuredAppUrl) {
+      throw new InternalServerErrorException('APP_URL must be configured in production.');
+    }
+    const appUrl = (configuredAppUrl || 'http://localhost:3000').replace(/\/$/, '');
     const resetUrl = `${appUrl}/reset-password?token=${encodeURIComponent(token)}`;
     const transporter = nodemailer.createTransport({
       host,

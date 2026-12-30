@@ -11,8 +11,13 @@ export interface ScimUser {
 export class ScimProvisioningGatewayService {
   private readonly logger = new Logger(ScimProvisioningGatewayService.name);
   private users = new Map<string, ScimUser>();
+  private readonly maxUsers = 10000;
 
   public createUser(user: ScimUser): ScimUser {
+    if (!this.users.has(user.id) && this.users.size >= this.maxUsers) {
+      const oldest = this.users.keys().next().value;
+      if (oldest !== undefined) this.users.delete(oldest);
+    }
     this.users.set(user.id, { ...user });
     this.logger.log(`Provisioned SCIM user ${user.userName} (${user.id})`);
     return user;

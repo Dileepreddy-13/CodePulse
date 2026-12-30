@@ -50,6 +50,7 @@ export class ShardedMatchmakingQueueService implements OnModuleDestroy {
   private readonly shardQueues = new Map<string, MatchmakingTicket[]>();
   // Matched player lock to prevent race conditions / duplicate matches
   private readonly matchedPlayers = new Set<string>();
+  private readonly maxMatchedPlayers = 50000;
 
   // Expansion and tick loop
   private expansionInterval: NodeJS.Timeout | null = null;
@@ -185,6 +186,10 @@ export class ShardedMatchmakingQueueService implements OnModuleDestroy {
       // Check max wait time cap (30s) -> Autonomous AI Ghost Scrimmage backfill
       if (waitDuration >= ShardedMatchmakingQueueService.MAX_WAIT_TIME_MS) {
         processedInBatch.add(p1.userId);
+        if (!this.matchedPlayers.has(p1.userId) && this.matchedPlayers.size >= this.maxMatchedPlayers) {
+          const oldest = this.matchedPlayers.values().next().value;
+          if (oldest !== undefined) this.matchedPlayers.delete(oldest);
+        }
         this.matchedPlayers.add(p1.userId);
 
         const bracket: '1200' | '1600' | '2100' =
@@ -232,8 +237,13 @@ export class ShardedMatchmakingQueueService implements OnModuleDestroy {
         const p2 = queue[bestOpponentIdx];
         processedInBatch.add(p1.userId);
         processedInBatch.add(p2.userId);
-        this.matchedPlayers.add(p1.userId);
-        this.matchedPlayers.add(p2.userId);
+        for (const uid of [p1.userId, p2.userId]) {
+          if (!this.matchedPlayers.has(uid) && this.matchedPlayers.size >= this.maxMatchedPlayers) {
+            const oldest = this.matchedPlayers.values().next().value;
+            if (oldest !== undefined) this.matchedPlayers.delete(oldest);
+          }
+          this.matchedPlayers.add(uid);
+        }
 
         matches.push({
           matchId: `match_${Date.now()}_${p1.userId}_${p2.userId}`,

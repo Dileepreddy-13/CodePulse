@@ -9,11 +9,19 @@ export class StreamTokenParser {
     this.buffer += chunk.argumentFragment;
 
     try {
-      const parsed = JSON.parse(this.buffer);
+      const parsed: unknown = JSON.parse(this.buffer);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return {
+          isComplete: false,
+          toolName: this.toolName,
+          args: {},
+          rawBuffer: this.buffer
+        };
+      }
       return {
         isComplete: true,
         toolName: this.toolName,
-        args: parsed,
+        args: parsed as Record<string, unknown>,
         rawBuffer: this.buffer
       };
     } catch {

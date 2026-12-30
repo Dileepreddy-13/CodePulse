@@ -98,6 +98,7 @@ export class ApiKeyService {
     const keys = await this.prisma.apiKey.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
+      take: 100,
       select: {
         id: true,
         name: true,

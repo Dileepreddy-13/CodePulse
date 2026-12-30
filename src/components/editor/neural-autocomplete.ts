@@ -120,6 +120,13 @@ export class NeuralAutocompleteEngine {
     this.lruCache.clear();
   }
 
+  public dispose(): void {
+    if (this.debounceTimer) {
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = null;
+    }
+  }
+
   private addToCache(key: string, val: string): void {
     if (this.lruCache.size >= this.maxCacheSize) {
       const firstKey = this.lruCache.keys().next().value;

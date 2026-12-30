@@ -18,7 +18,13 @@ export class DeadExportReachabilityService {
           set = new Set<string>();
           referenced.set(imp.from, set);
         }
-        for (const sym of imp.symbols) set.add(sym);
+        for (const sym of imp.symbols) {
+          if (!set.has(sym) && set.size >= 10000) {
+            const oldest = set.values().next().value;
+            if (oldest !== undefined) set.delete(oldest);
+          }
+          set.add(sym);
+        }
       }
     }
 

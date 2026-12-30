@@ -27,6 +27,6 @@ export class StreamingHeapSnapshotDiffer {
       }
     }
 
-    return diffs.sort((x, y) => y.deltaBytes - x.deltaBytes);
+    return [...diffs].sort((x, y) => y.deltaBytes - x.deltaBytes);
   }
 }

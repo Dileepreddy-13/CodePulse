@@ -46,6 +46,10 @@ export class TenantRoleDelegationManagerService {
       expiresAt: Date.now() + durationMs,
       revoked: false
     };
+    if (this.leases.size >= 10_000) {
+      const oldestKey = this.leases.keys().next().value;
+      if (oldestKey !== undefined) this.leases.delete(oldestKey);
+    }
     this.leases.set(id, lease);
     return lease;
   }

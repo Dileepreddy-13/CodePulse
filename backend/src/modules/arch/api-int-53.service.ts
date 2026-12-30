@@ -11,8 +11,13 @@ export interface CertClaims {
 
 export class WebhookMtlsClientCertValidatorService {
   private readonly allowedIssuers = new Set<string>();
+  private readonly maxAllowedIssuers = 10000;
 
   public registerTrustedIssuer(issuerCN: string): void {
+    if (!this.allowedIssuers.has(issuerCN) && this.allowedIssuers.size >= this.maxAllowedIssuers) {
+      const oldest = this.allowedIssuers.values().next().value;
+      if (oldest !== undefined) this.allowedIssuers.delete(oldest);
+    }
     this.allowedIssuers.add(issuerCN);
   }
 

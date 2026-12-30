@@ -47,12 +47,12 @@ export class TwoPhaseCommitCoordinator {
     // Phase 2: Commit or Abort Phase
     if (allVotedYes) {
       tx.state = 'COMMITTING';
-      await Promise.all(tx.participants.map(p => Promise.resolve(p.commit(txId))));
+      await Promise.allSettled(tx.participants.map(p => Promise.resolve(p.commit(txId))));
       tx.state = 'COMMITTED';
       return true;
     } else {
       tx.state = 'ABORTED';
-      await Promise.all(tx.participants.map(p => Promise.resolve(p.abort(txId))));
+      await Promise.allSettled(tx.participants.map(p => Promise.resolve(p.abort(txId))));
       return false;
     }
   }

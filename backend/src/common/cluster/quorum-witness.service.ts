@@ -42,6 +42,7 @@ export class QuorumWitnessService implements OnModuleDestroy {
   private clusterMode: ClusterMode = 'READ_WRITE';
   private witnessReachable = true;
   private activePeerNodes = new Set<string>();
+  private readonly maxActivePeers = 1000;
   private heartbeatTimer: NodeJS.Timeout | null = null;
   private lastWitnessCheckAt = Date.now();
 
@@ -101,7 +102,7 @@ export class QuorumWitnessService implements OnModuleDestroy {
    * Directly registers peer nodes (useful in testing or consensus gossip).
    */
   public updateActivePeers(nodeIds: string[]): void {
-    this.activePeerNodes = new Set(nodeIds);
+    this.activePeerNodes = new Set(nodeIds.slice(0, this.maxActivePeers));
     this.activePeerNodes.add(this.nodeId);
     this.evaluateQuorum();
   }

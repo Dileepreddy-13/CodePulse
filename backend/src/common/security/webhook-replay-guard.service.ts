@@ -5,6 +5,7 @@
  */
 export class WebhookAntiReplayGuard {
   private readonly nonceCache = new Map<string, number>();
+  private readonly maxNonces = 50000;
   private readonly maxDriftSeconds: number;
   private readonly ttlMs: number;
 
@@ -53,6 +54,15 @@ export class WebhookAntiReplayGuard {
     }
 
     // 3. Record nonce
+    if (!this.nonceCache.has(deliveryId) && this.nonceCache.size >= this.maxNonces) {
+      for (const [k, exp] of this.nonceCache.entries()) {
+        if (now > exp) this.nonceCache.delete(k);
+      }
+      if (this.nonceCache.size >= this.maxNonces) {
+        const oldest = this.nonceCache.keys().next().value;
+        if (oldest !== undefined) this.nonceCache.delete(oldest);
+      }
+    }
     this.nonceCache.set(deliveryId, now + this.ttlMs);
     return { valid: true, statusCode: 200 };
   }

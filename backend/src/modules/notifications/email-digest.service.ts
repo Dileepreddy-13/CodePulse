@@ -434,18 +434,23 @@ export class EmailDigestService {
     const weekKey = options?.weekKey ?? getIsoWeekKey(windowEnd);
 
     const [
-      xpGainedThisWeek,
-      rating,
-      completedChallenges,
-      activityCounts,
-      activeChallenge,
-    ] = await Promise.all([
+      xpRes,
+      ratingRes,
+      completedRes,
+      activityRes,
+      activeRes,
+    ] = await Promise.allSettled([
       this.fetchWeeklyXpGained(userId, windowStart, windowEnd),
       this.fetchDeveloperRating(userId),
       this.fetchCompletedChallenges(userId, windowStart, windowEnd),
       this.fetchWeeklyActivityCounts(userId, windowStart, windowEnd),
       this.fetchActiveQuest(userId),
     ]);
+    const xpGainedThisWeek = xpRes.status === 'fulfilled' ? xpRes.value : 0;
+    const rating = ratingRes.status === 'fulfilled' ? ratingRes.value : null;
+    const completedChallenges = completedRes.status === 'fulfilled' ? completedRes.value : [];
+    const activityCounts = activityRes.status === 'fulfilled' ? activityRes.value : { battles: 0, submissions: 0, prs: 0 };
+    const activeChallenge = activeRes.status === 'fulfilled' ? activeRes.value : null;
 
     const currentXp = rating?.xp ?? 0;
     const currentLevel = rating?.level ?? 1;

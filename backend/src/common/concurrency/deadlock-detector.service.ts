@@ -42,6 +42,7 @@ export class DistributedDeadlockDetectorService implements OnModuleDestroy {
   // Resource Allocation Graph (RAG) in-memory storage
   // lockKey -> LockHolder
   private readonly lockHolders = new Map<string, LockHolder>();
+  private readonly maxLockHolders = 10000;
   // lockKey -> LockWaiter[]
   private readonly lockWaiters = new Map<string, LockWaiter[]>();
   // workerId -> Set of lockKeys held
@@ -96,6 +97,10 @@ export class DistributedDeadlockDetectorService implements OnModuleDestroy {
       acquiredAt: new Date(),
     };
 
+    if (!this.lockHolders.has(lockKey) && this.lockHolders.size >= this.maxLockHolders) {
+      const oldest = this.lockHolders.keys().next().value;
+      if (oldest !== undefined) this.lockHolders.delete(oldest);
+    }
     this.lockHolders.set(lockKey, holder);
 
     if (!this.workerHeldLocks.has(workerId)) {

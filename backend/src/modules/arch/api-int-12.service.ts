@@ -14,6 +14,7 @@ export interface WebhookDeliveryResult {
 export class GithubAppWebhookListenerService {
   private readonly secret: string;
   private readonly processedDeliveries = new Set<string>();
+  private readonly maxProcessedDeliveries = 50000;
 
   constructor(secret = 'github-app-secret-123') {
     this.secret = secret;
@@ -37,6 +38,10 @@ export class GithubAppWebhookListenerService {
     }
     if (this.processedDeliveries.has(deliveryId)) {
       return { accepted: false, duplicate: true, reason: 'Duplicate delivery ID' };
+    }
+    if (this.processedDeliveries.size >= this.maxProcessedDeliveries) {
+      const oldest = this.processedDeliveries.values().next().value;
+      if (oldest !== undefined) this.processedDeliveries.delete(oldest);
     }
     this.processedDeliveries.add(deliveryId);
     return { accepted: true, duplicate: false };

@@ -15,6 +15,7 @@ export interface DlqJob {
  */
 export class DlqInspectorService {
   private readonly dlqJobs = new Map<string, DlqJob>();
+  private readonly maxDlqJobs = 10000;
 
   classifyError(reason: string): 'TRANSIENT' | 'PERMANENT' {
     const lower = (reason || '').toLowerCase();
@@ -33,6 +34,10 @@ export class DlqInspectorService {
   addFailedJob(job: Omit<DlqJob, 'errorCategory'>): DlqJob {
     const category = this.classifyError(job.failedReason);
     const dlqJob: DlqJob = { ...job, errorCategory: category };
+    if (!this.dlqJobs.has(job.id) && this.dlqJobs.size >= this.maxDlqJobs) {
+      const oldest = this.dlqJobs.keys().next().value;
+      if (oldest !== undefined) this.dlqJobs.delete(oldest);
+    }
     this.dlqJobs.set(job.id, dlqJob);
     return dlqJob;
   }

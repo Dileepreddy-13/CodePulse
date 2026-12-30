@@ -54,8 +54,8 @@ export function AiPrInsightsCard() {
       <div className="space-y-2">
         <span className="text-xs uppercase font-bold text-slate-400 tracking-wider">Observed Strengths</span>
         <div className="space-y-1.5">
-          {analysis.strengths.map((str, idx) => (
-            <div key={idx} className="flex items-center gap-2 text-xs text-slate-300">
+          {analysis.strengths.map((str) => (
+            <div key={str} className="flex items-center gap-2 text-xs text-slate-300">
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>{str}</span>
             </div>

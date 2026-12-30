@@ -33,7 +33,10 @@ import { CustomThrottlerGuard } from '../../common/guards/custom-throttler.guard
         const password = config.get<string>('REDIS_PASSWORD') || undefined;
         const client = new Redis({
           host: config.get<string>('REDIS_HOST') || 'localhost',
-          port: parseInt(config.get<string>('REDIS_PORT') || '6379', 10),
+          port: (() => {
+            const p = parseInt(config.get<string>('REDIS_PORT') || '6379', 10);
+            return Number.isFinite(p) && p > 0 ? p : 6379;
+          })(),
           password,
           tls:
             config.get<string>('REDIS_TLS') === 'true' ||

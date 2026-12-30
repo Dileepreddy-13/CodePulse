@@ -11,6 +11,7 @@ export interface OverageRecord {
 export class RateLimitOverageLedgerService {
   private readonly logger = new Logger(RateLimitOverageLedgerService.name);
   private overages = new Map<string, number>(); // tenantId -> count
+  private readonly maxTenants = 10000;
 
   public recordOverage(tenantId: string, count: number): number {
     if (typeof tenantId !== 'string' || tenantId.trim().length === 0) {
@@ -18,6 +19,10 @@ export class RateLimitOverageLedgerService {
     }
     if (!Number.isInteger(count) || count < 0) {
       throw new BadRequestException('count must be a non-negative integer');
+    }
+    if (!this.overages.has(tenantId) && this.overages.size >= this.maxTenants) {
+      const oldest = this.overages.keys().next().value;
+      if (oldest !== undefined) this.overages.delete(oldest);
     }
     const cur = (this.overages.get(tenantId) || 0) + count;
     this.overages.set(tenantId, cur);

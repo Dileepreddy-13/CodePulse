@@ -21,6 +21,7 @@ export class CrossRegionLoopDetectorService {
   private readonly localRegion: string;
   private readonly maxHops: number;
   private readonly entityVersions = new Map<string, { version: number; timestamp: number }>();
+  private readonly maxEntityVersions = 50000;
 
   constructor(localRegion = 'us-east', maxHops = 3) {
     this.localRegion = localRegion;
@@ -58,6 +59,10 @@ export class CrossRegionLoopDetectorService {
       }
     }
 
+    if (!this.entityVersions.has(msg.id) && this.entityVersions.size >= this.maxEntityVersions) {
+      const oldest = this.entityVersions.keys().next().value;
+      if (oldest !== undefined) this.entityVersions.delete(oldest);
+    }
     this.entityVersions.set(msg.id, { version, timestamp });
     return { process: true };
   }

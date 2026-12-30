@@ -69,7 +69,7 @@ export class DeadlockResolverService {
     const vertices = new Map<number, TransactionVertex>();
 
     for (const row of rows) {
-      if (!vertices.has(row.blockedPid)) {
+      if (!vertices.has(row.blockedPid) && vertices.size < 10000) {
         vertices.set(row.blockedPid, {
           pid: row.blockedPid,
           query: row.blockedQuery,

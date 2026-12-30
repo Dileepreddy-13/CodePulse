@@ -211,10 +211,12 @@ export class LeaderboardsService {
 
     if (!usernames || usernames.length === 0) {
       // Fetch directly from github API
-      const [following, followers] = await Promise.all([
+      const [followingRes, followersRes] = await Promise.allSettled([
         this.githubSync.fetchNetwork(username, undefined, 'following', 50),
         this.githubSync.fetchNetwork(username, undefined, 'followers', 50)
       ]);
+      const following = followingRes.status === 'fulfilled' ? followingRes.value : [];
+      const followers = followersRes.status === 'fulfilled' ? followersRes.value : [];
       
       usernames = Array.from(new Set([...following, ...followers]));
       // Cache network for 24 hours (86,400,000 ms)

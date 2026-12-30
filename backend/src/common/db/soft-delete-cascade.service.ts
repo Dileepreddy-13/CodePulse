@@ -12,9 +12,19 @@ export interface SoftDeleteRecord {
 export class SoftDeleteCascadeService {
   private readonly records = new Map<string, SoftDeleteRecord>();
   private readonly retentionPeriodMs = 90 * 24 * 3600 * 1000; // 90 days
+  private readonly maxRecords = 10000;
 
   softDelete(entity: string, id: string, cascadeRelations: string[] = [], now: number = Date.now()): void {
     const key = `${entity}:${id}`;
+    if (!this.records.has(key) && this.records.size >= this.maxRecords) {
+      this.scrubTombstones(now);
+      if (this.records.size >= this.maxRecords) {
+        const oldestKey = this.records.keys().next().value;
+        if (oldestKey !== undefined) {
+          this.records.delete(oldestKey);
+        }
+      }
+    }
     this.records.set(key, { id, entity, deletedAt: now, cascadeRelations });
   }
 

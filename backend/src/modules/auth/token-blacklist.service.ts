@@ -16,7 +16,8 @@ export class TokenBlacklistService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     const host = this.configService.get<string>('REDIS_HOST') || 'localhost';
-    const port = parseInt(this.configService.get<string>('REDIS_PORT') || '6379', 10);
+    const parsedPort = parseInt(this.configService.get<string>('REDIS_PORT') || '6379', 10);
+    const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 6379;
     const password = this.configService.get<string>('REDIS_PASSWORD') || undefined;
 
     try {

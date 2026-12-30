@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Flame, Snowflake, ShieldCheck, Zap, Plus, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,10 +21,19 @@ export function StreakFreezeModal({ isOpen, onClose, streakCount }: StreakFreeze
   const [freezeCount, setFreezeCount] = useState(2);
   const [purchased, setPurchased] = useState(false);
 
+  const purchaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (purchaseTimerRef.current) clearTimeout(purchaseTimerRef.current);
+    };
+  }, []);
+
   const handleBuy = () => {
     setFreezeCount((c) => c + 1);
     setPurchased(true);
-    setTimeout(() => setPurchased(false), 2000);
+    if (purchaseTimerRef.current) clearTimeout(purchaseTimerRef.current);
+    purchaseTimerRef.current = setTimeout(() => setPurchased(false), 2000);
   };
 
   return (

@@ -228,7 +228,7 @@ export class MaterializedViewRefreshService {
       // Invalidate relevant cache keys in cacheManager
       if (this.cacheManager) {
         try {
-          await Promise.all([
+          await Promise.allSettled([
             this.cacheManager.del(RedisKeys.leaderboardGlobal(undefined, 20)),
             this.cacheManager.del(RedisKeys.leaderboardIndia(undefined, 20)),
           ]);

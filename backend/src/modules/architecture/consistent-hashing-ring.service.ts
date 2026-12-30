@@ -21,6 +21,10 @@ export class ConsistentHashingRing {
 
   public addNode(nodeId: string, weight = 1): void {
     if (this.nodes.has(nodeId)) return;
+    if (this.nodes.size >= 1_000) {
+      const oldest = this.nodes.values().next().value;
+      if (oldest !== undefined) this.removeNode(oldest);
+    }
     this.nodes.add(nodeId);
 
     const vnodeCount = Math.floor(this.vnodesPerNode * weight);

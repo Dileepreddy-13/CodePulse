@@ -25,6 +25,7 @@ export class SelfHealingWatchtowerService {
 
   private auditLog: SelfHealingAuditEntry[] = [];
   private watchInterval: NodeJS.Timeout | null = null;
+  private readonly maxCircuits = 10000;
 
   constructor(private readonly scanIntervalMs = 2000) {
     this.startWatchtower();
@@ -35,6 +36,10 @@ export class SelfHealingWatchtowerService {
     probe: () => Promise<boolean>,
     failureThreshold = 3
   ): void {
+    if (!this.circuits.has(name) && this.circuits.size >= this.maxCircuits) {
+      const oldest = this.circuits.keys().next().value;
+      if (oldest !== undefined) this.circuits.delete(oldest);
+    }
     this.circuits.set(name, {
       state: 'CLOSED',
       failures: 0,

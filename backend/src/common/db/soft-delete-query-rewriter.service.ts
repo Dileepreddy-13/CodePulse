@@ -5,7 +5,8 @@ export class SoftDeleteQueryRewriterService {
     let rewritten = sql;
     let count = 0;
 
-    const regex = new RegExp('\\bFROM\\s+' + targetTable + '\\b', 'i');
+    const escapedTable = targetTable.slice(0, 128).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp('\\bFROM\\s+' + escapedTable + '\\b', 'i');
     if (regex.test(sql)) {
       if (/\bWHERE\b/i.test(sql)) {
         rewritten = rewritten.replace(/\bWHERE\b/i, 'WHERE ' + targetTable + '.deleted_at IS NULL AND');

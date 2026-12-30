@@ -645,6 +645,10 @@ export class PasskeyService implements OnModuleInit, OnModuleDestroy {
       return null;
     }
 
+    if (!this.consumingChallengeKeys.has(key) && this.consumingChallengeKeys.size >= 10000) {
+      const oldest = this.consumingChallengeKeys.values().next().value;
+      if (oldest !== undefined) this.consumingChallengeKeys.delete(oldest);
+    }
     this.consumingChallengeKeys.add(key);
     const now = Date.now();
 

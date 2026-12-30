@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Bot,
   Send,
@@ -55,6 +55,14 @@ export function AiTutorDrawer({
   ]);
   const [input, setInput] = useState<string>("");
 
+  const replyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (replyTimerRef.current) clearTimeout(replyTimerRef.current);
+    };
+  }, []);
+
   const handleSend = () => {
     if (!input.trim()) return;
 
@@ -69,7 +77,8 @@ export function AiTutorDrawer({
     setInput("");
 
     // Automated tutor response
-    setTimeout(() => {
+    if (replyTimerRef.current) clearTimeout(replyTimerRef.current);
+    replyTimerRef.current = setTimeout(() => {
       const tutorReply: TutorMessage = {
         id: `t-${Date.now()}`,
         sender: "tutor",

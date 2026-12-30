@@ -18,6 +18,7 @@ export interface RedisEvalShaClient {
 }
 
 const LUA_SHA_CACHE = new Map<string, string>();
+const MAX_LUA_SHA_CACHE = 1000;
 
 /**
  * Executes a static Lua script via Redis EVALSHA, loading it via SCRIPT LOAD on NOSCRIPT.
@@ -31,6 +32,10 @@ export async function executeRedlockLuaSha(
   let sha = LUA_SHA_CACHE.get(script);
   if (!sha) {
     sha = createHash('sha1').update(script).digest('hex');
+    if (LUA_SHA_CACHE.size >= MAX_LUA_SHA_CACHE) {
+      const oldest = LUA_SHA_CACHE.keys().next().value;
+      if (oldest !== undefined) LUA_SHA_CACHE.delete(oldest);
+    }
     LUA_SHA_CACHE.set(script, sha);
   }
   try {

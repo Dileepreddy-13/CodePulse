@@ -119,10 +119,12 @@ export class LeaderboardReconcilerService {
       }
 
       // 2. Read Current Projected Read Model from Redis ZSETs
-      const [redisRatingMap, redisCommitsMap] = await Promise.all([
+      const [ratingRes, commitsRes] = await Promise.allSettled([
         this.redisProjector.getAllMembersWithScores(globalRatingKey),
         this.redisProjector.getAllMembersWithScores(globalCommitsKey),
       ]);
+      const redisRatingMap = ratingRes.status === 'fulfilled' ? ratingRes.value : new Map<string, number>();
+      const redisCommitsMap = commitsRes.status === 'fulfilled' ? commitsRes.value : new Map<string, number>();
 
       const totalPostgresRecords = postgresUsersMap.size;
       const totalRedisRecords = Math.max(redisRatingMap.size, redisCommitsMap.size);

@@ -5,6 +5,10 @@ export class MsgPackCacheSerializerService {
   }
 
   public deserialize<T>(buf: Buffer): T {
-    return JSON.parse(buf.toString('utf8'));
+    try {
+      return JSON.parse(buf.toString('utf8')) as T;
+    } catch {
+      throw new Error('Malformed JSON payload in cache deserializer');
+    }
   }
 }
