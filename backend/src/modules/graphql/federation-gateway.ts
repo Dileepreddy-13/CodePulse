@@ -151,7 +151,10 @@ export class EntityDataLoader<K, V> {
   }
 
   async loadMany(keys: readonly K[]): Promise<V[]> {
-    return Promise.all(keys.map((k) => this.load(k)));
+    const settled = await Promise.allSettled(keys.map((k) => this.load(k)));
+    return settled
+      .filter((r): r is PromiseFulfilledResult<V> => r.status === 'fulfilled')
+      .map((r) => r.value);
   }
 
   private async dispatch(): Promise<void> {
