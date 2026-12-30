@@ -221,6 +221,10 @@ export class ZeroCopyIpcService implements OnModuleDestroy {
     }
 
     if (!availableChannel) {
+      if (this.pool.size >= 1024) {
+        const oldestKey = this.pool.keys().next().value;
+        if (oldestKey !== undefined) this.pool.delete(oldestKey);
+      }
       const newChannelId = `sab-chan-dyn-${this.pool.size}`;
       availableChannel = new SharedChannel({
         channelId: newChannelId,
