@@ -29,7 +29,7 @@ export class MatchResultProjector implements IEventHandler<MatchResultRecordedEv
     const globalRatingKey = this.redisProjector.getGlobalRatingKey();
 
     // 1. Update Global Rating ZSET
-    await Promise.all([
+    await Promise.allSettled([
       this.redisProjector.zAdd(globalRatingKey, winnerNewScore, winnerId),
       this.redisProjector.zAdd(globalRatingKey, loserNewScore, loserId),
     ]);
