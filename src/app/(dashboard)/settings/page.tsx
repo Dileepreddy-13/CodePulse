@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { motion } from "motion/react";
@@ -279,10 +279,21 @@ export default function SettingsPage() {
     website: "",
   };
 
+  const exportTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (exportTimerRef.current) clearTimeout(exportTimerRef.current);
+    };
+  }, []);
+
   const handleExportData = async () => {
     try {
       setIsExporting(true);
-      await new Promise((resolve) => setTimeout(resolve, 350));
+      await new Promise<void>((resolve) => {
+        if (exportTimerRef.current) clearTimeout(exportTimerRef.current);
+        exportTimerRef.current = setTimeout(resolve, 350);
+      });
 
       const payload = buildUserDataExport({
         user: displayUser,
