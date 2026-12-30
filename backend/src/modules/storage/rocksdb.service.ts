@@ -948,10 +948,14 @@ export class RocksDbService implements OnModuleInit, OnModuleDestroy {
     if (fs.existsSync(manifestPath)) {
       try {
         const raw = await fs.promises.readFile(manifestPath, 'utf8');
-        const parsed = JSON.parse(raw);
+        const parsed: unknown = JSON.parse(raw);
 
         // Support legacy array format or object manifest
-        const entries: Array<[string, any]> = Array.isArray(parsed) ? parsed : parsed.index || [];
+        const entries: Array<[string, any]> = Array.isArray(parsed)
+          ? parsed
+          : parsed && typeof parsed === 'object' && Array.isArray((parsed as { index?: unknown }).index)
+            ? (parsed as { index: Array<[string, any]> }).index
+            : [];
         for (const [key, meta] of entries) {
           if (fs.existsSync(meta.file)) {
             this.sstIndex.set(key, meta);
