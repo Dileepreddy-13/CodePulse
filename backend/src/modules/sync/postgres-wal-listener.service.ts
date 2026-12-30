@@ -91,7 +91,7 @@ export class PostgresWalListenerService implements OnModuleInit, OnModuleDestroy
       }
     });
 
-    await Promise.all(promises);
+    await Promise.allSettled(promises);
     return record;
   }
 
