@@ -703,8 +703,8 @@ export const TechnicalDebtChart: React.FC<TechnicalDebtChartProps> = ({
                         Actionable Refactoring Recommendations:
                       </div>
                       <ul className="space-y-1.5 text-xs text-muted-foreground">
-                        {hotspot.recommendations.map((rec, i) => (
-                          <li key={i} className="flex items-start gap-2">
+                        {hotspot.recommendations.map((rec) => (
+                          <li key={rec} className="flex items-start gap-2">
                             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
                             <span>{rec}</span>
                           </li>
