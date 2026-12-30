@@ -12,6 +12,7 @@ export interface PartitionInfo {
  */
 export class PostgresPartitionManagerService {
   private readonly partitions = new Map<string, PartitionInfo>();
+  private readonly maxPartitions = 10000;
 
   generatePartitionName(baseTable: string, year: number, month: number): string {
     const m = month.toString().padStart(2, '0');
@@ -29,6 +30,10 @@ export class PostgresPartitionManagerService {
     const end = new Date(Date.UTC(nextMonthYear, nextMonth - 1, 1)).toISOString().split('T')[0];
 
     const info: PartitionInfo = { tableName: baseTable, partitionName: partName, startDate: start, endDate: end };
+    if (!this.partitions.has(partName) && this.partitions.size >= this.maxPartitions) {
+      const oldest = this.partitions.keys().next().value;
+      if (oldest !== undefined) this.partitions.delete(oldest);
+    }
     this.partitions.set(partName, info);
     return info;
   }
