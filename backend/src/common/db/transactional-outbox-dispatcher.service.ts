@@ -40,6 +40,10 @@ export class TransactionalOutboxDispatcherService {
   }
 
   subscribe(listener: (event: OutboxEvent) => void): () => void {
+    if (!this.subscribers.has(listener) && this.subscribers.size >= 1000) {
+      const oldest = this.subscribers.values().next().value;
+      if (oldest !== undefined) this.subscribers.delete(oldest);
+    }
     this.subscribers.add(listener);
     return () => this.subscribers.delete(listener);
   }
