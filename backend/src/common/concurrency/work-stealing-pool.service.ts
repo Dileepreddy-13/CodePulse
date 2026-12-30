@@ -164,7 +164,10 @@ export class WorkStealingPoolService implements OnModuleDestroy {
       return localProcessed;
     });
 
-    const results = await Promise.all(workerPromises);
+    const settled = await Promise.allSettled(workerPromises);
+    const results = settled
+      .filter((r): r is PromiseFulfilledResult<number> => r.status === 'fulfilled')
+      .map((r) => r.value);
     processed = results.reduce((sum, n) => sum + n, 0);
     return processed;
   }

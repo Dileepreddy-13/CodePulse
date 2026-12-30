@@ -41,6 +41,7 @@ export interface MultiAgentReviewResult {
 export class MultiAgentReviewerService {
   private readonly logger = new Logger(MultiAgentReviewerService.name);
   private readonly recentReviewsByPr = new Map<number, number[]>();
+  private readonly maxTrackedPrs = 10000;
   private readonly audits: MultiAgentReviewResult[] = [];
 
   constructor(@Optional() private readonly prisma?: PrismaService) {}
@@ -128,6 +129,10 @@ export class MultiAgentReviewerService {
     if (prev.length >= maxPerMinute) {
       this.recentReviewsByPr.set(prNumber, prev);
       return true;
+    }
+    if (!this.recentReviewsByPr.has(prNumber) && this.recentReviewsByPr.size >= this.maxTrackedPrs) {
+      const oldest = this.recentReviewsByPr.keys().next().value;
+      if (oldest !== undefined) this.recentReviewsByPr.delete(oldest);
     }
     prev.push(nowMs);
     this.recentReviewsByPr.set(prNumber, prev);

@@ -1,4 +1,7 @@
 export function beginGitHubOAuth(): void {
+  if (typeof window === "undefined") {
+    return;
+  }
   const clientId = process.env.NEXT_PUBLIC_GITHUB_CLIENT_ID;
   if (!clientId) {
     return;

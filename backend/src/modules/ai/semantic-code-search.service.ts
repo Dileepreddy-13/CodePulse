@@ -17,8 +17,7 @@ export class SemanticCodeSearchService {
       };
     });
 
-    results.sort((a, b) => b.similarityScore - a.similarityScore);
-    return results.slice(0, limit);
+    return [...results].sort((a, b) => b.similarityScore - a.similarityScore).slice(0, limit);
   }
 
   private cosineSimilarity(a: number[], b: number[]): number {

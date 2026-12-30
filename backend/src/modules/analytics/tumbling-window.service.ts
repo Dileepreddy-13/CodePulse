@@ -65,6 +65,10 @@ export class TumblingWindowService {
 
     bucket.durationSumMs += Math.max(0, durationMs);
     if (entityId) {
+      if (!bucket.uniqueEntities.has(entityId) && bucket.uniqueEntities.size >= 10000) {
+        const oldest = bucket.uniqueEntities.values().next().value;
+        if (oldest !== undefined) bucket.uniqueEntities.delete(oldest);
+      }
       bucket.uniqueEntities.add(entityId);
     }
   }

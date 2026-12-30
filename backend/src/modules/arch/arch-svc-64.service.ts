@@ -23,7 +23,13 @@ export class StreamingPartitionRebalancerService {
       const existing = currentAssignments.get(consumer) || [];
       const retained = existing.slice(0, partitionsPerConsumer);
       newAssignments.set(consumer, retained);
-      retained.forEach(p => assignedSet.add(p));
+      retained.forEach(p => {
+        if (!assignedSet.has(p) && assignedSet.size >= 10000) {
+          const oldest = assignedSet.values().next().value;
+          if (oldest !== undefined) assignedSet.delete(oldest);
+        }
+        assignedSet.add(p);
+      });
     }
 
     for (let p = 0; p < totalPartitions; p++) {

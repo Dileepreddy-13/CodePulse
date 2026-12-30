@@ -154,7 +154,7 @@ export class XpService {
       where.source = query.source;
     }
 
-    const [transactions, total] = await Promise.all([
+    const [txRes, totalRes] = await Promise.allSettled([
       this.prisma.xpTransaction.findMany({
         where,
         orderBy: { createdAt: 'desc' },
@@ -163,6 +163,8 @@ export class XpService {
       }),
       this.prisma.xpTransaction.count({ where }),
     ]);
+    const transactions = txRes.status === 'fulfilled' ? txRes.value : [];
+    const total = totalRes.status === 'fulfilled' ? totalRes.value : transactions.length;
 
     return {
       transactions,

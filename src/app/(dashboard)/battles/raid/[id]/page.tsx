@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
 import {
   Shield,
@@ -157,10 +157,19 @@ export default function CooperativeRaidBossPage() {
     return () => clearInterval(interval);
   }, [raid.status]);
 
+  const shakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
+    };
+  }, []);
+
   const handleExecuteRefactorStrike = () => {
     if (raid.status !== "ACTIVE") return;
     setIsShaking(true);
-    setTimeout(() => setIsShaking(false), 380);
+    if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
+    shakeTimerRef.current = setTimeout(() => setIsShaking(false), 380);
 
     setRaid((prev) => {
       if (prev.status !== "ACTIVE") return prev;

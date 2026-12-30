@@ -12,6 +12,7 @@ export interface ImpersonationSession {
 export class AdminImpersonationGuardService {
   private readonly logger = new Logger(AdminImpersonationGuardService.name);
   private sessions = new Map<string, ImpersonationSession>();
+  private readonly maxSessions = 10000;
 
   public startImpersonation(sessionId: string, adminId: string, targetUserId: string, ttlMs: number = 3600000): ImpersonationSession {
     if (typeof sessionId !== 'string' || sessionId.trim().length === 0) {
@@ -43,6 +44,10 @@ export class AdminImpersonationGuardService {
       revoked: false,
       expiresAt: now + ttlMs
     };
+    if (!this.sessions.has(sessionId) && this.sessions.size >= this.maxSessions) {
+      const oldest = this.sessions.keys().next().value;
+      if (oldest !== undefined) this.sessions.delete(oldest);
+    }
     this.sessions.set(sessionId, session);
     this.logger.warn(`Admin ${adminId} initiated impersonation of user ${targetUserId} (Session: ${sessionId})`);
     return { ...session };

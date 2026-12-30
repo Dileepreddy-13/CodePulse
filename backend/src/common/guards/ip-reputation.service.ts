@@ -22,6 +22,7 @@ export class IpReputationService {
     string,
     { score: number; failures: number; lastDecayedAt: number }
   >();
+  private readonly maxThreatCache = 50000;
 
   // Known sample Tor exit nodes and datacenter ranges
   private readonly torExitNodes = new Set<string>([
@@ -64,11 +65,17 @@ export class IpReputationService {
     const current = this.inMemoryThreatCache.get(ip) || { score: 0, failures: 0, lastDecayedAt: Date.now() };
     current.score = Math.min(100, current.score + 30);
     current.failures += 1;
+<<<<<<< HEAD
     if (!this.inMemoryThreatCache.has(ip) && this.inMemoryThreatCache.size >= this.maxThreatEntries) {
       const oldestIp = this.inMemoryThreatCache.keys().next().value;
       if (oldestIp !== undefined) {
         this.inMemoryThreatCache.delete(oldestIp);
       }
+=======
+    if (!this.inMemoryThreatCache.has(ip) && this.inMemoryThreatCache.size >= this.maxThreatCache) {
+      const oldest = this.inMemoryThreatCache.keys().next().value;
+      if (oldest !== undefined) this.inMemoryThreatCache.delete(oldest);
+>>>>>>> origin/main
     }
     this.inMemoryThreatCache.set(ip, current);
     return current.score;

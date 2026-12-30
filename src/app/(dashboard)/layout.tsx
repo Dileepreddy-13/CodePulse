@@ -56,8 +56,9 @@ export default function DashboardLayout({
       // before switching to the client snapshot; verify localStorage before redirecting.
       try {
         if (
-          localStorage.getItem("devbattle_session_active") === "1" ||
-          Boolean(localStorage.getItem("devbattle_token"))
+          typeof window !== "undefined" &&
+          (localStorage.getItem("devbattle_session_active") === "1" ||
+            Boolean(localStorage.getItem("devbattle_token")))
         ) {
           return;
         }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { motion } from "motion/react";
 import {
   Volume2,
@@ -36,7 +36,13 @@ export function SoundPackDock({
   const [isMuted, setIsMuted] = useState(false);
   const [playingSample, setPlayingSample] = useState<string | null>(null);
 
-  const packs = useMemo(() => Object.values(SOUND_PACK_PROFILES), []);
+  const sampleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (sampleTimerRef.current) clearTimeout(sampleTimerRef.current);
+    };
+  }, []);
 
   // Web Audio Synth playback for instant auditioning
   const playSampleSound = useCallback(
@@ -47,7 +53,8 @@ export function SoundPackDock({
       if (!profile) return;
 
       setPlayingSample(`${packId}-${event}`);
-      setTimeout(() => setPlayingSample(null), 350);
+      if (sampleTimerRef.current) clearTimeout(sampleTimerRef.current);
+      sampleTimerRef.current = setTimeout(() => setPlayingSample(null), 350);
 
       try {
         const rawWebkitAudio: unknown = Reflect.get(window, "webkitAudioContext");

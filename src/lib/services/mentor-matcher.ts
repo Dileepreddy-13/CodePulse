@@ -61,7 +61,7 @@ export function rankMentorMatches(
     });
   }
 
-  return results.sort(
+  return [...results].sort(
     (a, b) => b.score - a.score || a.mentor.id.localeCompare(b.mentor.id),
   );
 }

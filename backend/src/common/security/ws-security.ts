@@ -236,6 +236,10 @@ export class WsConnectionRateLimiter {
         strikes: 0,
         disconnected: false,
       };
+      if (!this.states.has(socketId) && this.states.size >= 10000) {
+        const oldest = this.states.keys().next().value;
+        if (oldest !== undefined) this.states.delete(oldest);
+      }
       this.states.set(socketId, state);
     }
 

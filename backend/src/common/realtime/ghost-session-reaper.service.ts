@@ -14,8 +14,13 @@ export interface SocketSession {
 export class GhostSessionReaperService {
   private readonly sessions = new Map<string, SocketSession>();
   private readonly maxMissedHeartbeats = 2;
+  private readonly maxSessions = 10000;
 
   registerSession(socketId: string, userId: string, now: number = Date.now()): void {
+    if (!this.sessions.has(socketId) && this.sessions.size >= this.maxSessions) {
+      const oldest = this.sessions.keys().next().value;
+      if (oldest !== undefined) this.sessions.delete(oldest);
+    }
     this.sessions.set(socketId, {
       socketId,
       userId,

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Sheet,
   SheetContent,
@@ -91,13 +91,22 @@ export function BountyEscrowDrawer({
   const activeTxHash =
     bounty?.escrowTxHash || deriveFallbackEscrowHash(fallbackTxSeed);
 
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
   const handleCopyTx = () => {
     if (navigator?.clipboard) {
       navigator.clipboard.writeText(activeTxHash);
     }
     setCopiedHash(true);
     toast.success("Escrow transaction hash copied to clipboard!");
-    setTimeout(() => setCopiedHash(false), 2000);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopiedHash(false), 2000);
   };
 
   const handlePledge = (e: React.FormEvent) => {
@@ -108,7 +117,7 @@ export function BountyEscrowDrawer({
     }
 
     setIsSubmitting(true);
-    const generatedHash = `0xescrow_${Math.random().toString(16).substring(2, 12)}`;
+    const generatedHash = `0xescrow_${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`;
 
     setTimeout(() => {
       setIsSubmitting(false);

@@ -236,9 +236,17 @@ export const ReactionCanvas: React.FC<ReactionCanvasProps> = ({
       particlesRef.current.push(p);
     }
 
+  const shakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
+    };
+  }, []);
     // Trigger visual screen shake
     setIsScreenShaking(true);
-    setTimeout(() => setIsScreenShaking(false), 600);
+    if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
+    shakeTimerRef.current = setTimeout(() => setIsScreenShaking(false), 600);
 
     // Trigger audio fanfare
     play100PercentFanfare();

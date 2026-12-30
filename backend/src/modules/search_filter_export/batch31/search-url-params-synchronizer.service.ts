@@ -40,7 +40,7 @@ export class SearchUrlParamsSynchronizer {
     if (params.has('diff')) state.diff = params.get('diff') || undefined;
     if (params.has('page')) {
       const p = parseInt(params.get('page') || '1', 10);
-      if (!isNaN(p) && p > 0) state.page = p;
+      if (Number.isFinite(p) && p > 0) state.page = p;
     }
     if (params.has('tags')) {
       const rawTags = params.get('tags') || '';

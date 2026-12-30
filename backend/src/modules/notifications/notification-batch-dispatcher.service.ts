@@ -92,7 +92,10 @@ export class NotificationBatchDispatcherService {
     for (let i = 0; i < notifications.length; i += concurrencyChunkSize) {
       const chunk = notifications.slice(i, i + concurrencyChunkSize);
       const chunkPromises = chunk.map(async (item) => this.dispatchSingle(item));
-      const chunkResults = await Promise.all(chunkPromises);
+      const settled = await Promise.allSettled(chunkPromises);
+      const chunkResults = settled
+        .filter((r): r is PromiseFulfilledResult<DeliveryResult> => r.status === 'fulfilled')
+        .map((r) => r.value);
       results.push(...chunkResults);
     }
 

@@ -22,9 +22,15 @@ export class DuplicateAstFingerprintService {
   public computeFingerprints(code: string): Set<string> {
     const tokens = this.tokenizeNormalized(code);
     const hashes = new Set<string>();
+    const maxHashes = 10000;
     for (let i = 0; i <= tokens.length - this.shingleSize; i++) {
       const window = tokens.slice(i, i + this.shingleSize).join(' ');
-      hashes.add(createHash('sha256').update(window).digest('hex').slice(0, 16));
+      const hash = createHash('sha256').update(window).digest('hex').slice(0, 16);
+      if (!hashes.has(hash) && hashes.size >= maxHashes) {
+        const oldest = hashes.values().next().value;
+        if (oldest !== undefined) hashes.delete(oldest);
+      }
+      hashes.add(hash);
     }
     return hashes;
   }

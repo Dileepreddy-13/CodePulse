@@ -26,6 +26,7 @@ export function toHourlyBucket(date: Date = new Date()): string {
 @Injectable()
 export class TenantUsageMeterService {
   private readonly buckets = new Map<string, TenantUsageBucket>();
+  private readonly maxBuckets = 10000;
   private droppedEvents = 0;
 
   private key(tenantId: string, hourBucket: string): string {
@@ -68,6 +69,10 @@ export class TenantUsageMeterService {
         existing.bytes += safeBytes;
         existing.computeMs = Number((existing.computeMs + safeComputeMs).toFixed(3));
       } else {
+        if (this.buckets.size >= this.maxBuckets) {
+          const oldest = this.buckets.keys().next().value;
+          if (oldest !== undefined) this.buckets.delete(oldest);
+        }
         this.buckets.set(bucketKey, {
           tenantId,
           hourBucket,

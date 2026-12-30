@@ -56,14 +56,14 @@ export function computeInstitutionLeaderboard(
     });
   }
 
-  qualified.sort((a, b) =>
+  const sortedQualified = [...qualified].sort((a, b) =>
     sortBy === 'averageXp' ? b.averageXp - a.averageXp : b.totalXp - a.totalXp,
   );
 
   const start = (page - 1) * pageSize;
   return {
-    items: qualified.slice(start, start + pageSize),
-    total: qualified.length,
+    items: sortedQualified.slice(start, start + pageSize),
+    total: sortedQualified.length,
     page,
     pageSize,
   };

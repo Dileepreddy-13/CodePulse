@@ -9,6 +9,7 @@ export interface TenantQuota {
 export class TenantResourceQuotaGovernorService {
   private readonly logger = new Logger(TenantResourceQuotaGovernorService.name);
   private quotas = new Map<string, TenantQuota>();
+  private readonly maxQuotas = 10000;
 
   public setQuota(tenantId: string, quota: TenantQuota): void {
     if (typeof tenantId !== 'string' || tenantId.trim().length === 0) {
@@ -22,6 +23,10 @@ export class TenantResourceQuotaGovernorService {
       quota.maxMemoryMb < 0
     ) {
       throw new BadRequestException('Quota limits must be finite non-negative numbers');
+    }
+    if (!this.quotas.has(tenantId) && this.quotas.size >= this.maxQuotas) {
+      const oldest = this.quotas.keys().next().value;
+      if (oldest !== undefined) this.quotas.delete(oldest);
     }
     this.quotas.set(tenantId, { ...quota });
   }

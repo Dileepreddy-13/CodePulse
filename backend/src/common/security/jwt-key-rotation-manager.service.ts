@@ -6,6 +6,10 @@ export class JwtKeyRotationManagerService {
   private revokedKeyIds = new Set<string>();
 
   public rotateKey(newKeyId: string): KeyRotationState {
+    if (!this.validKeyIds.has(newKeyId) && this.validKeyIds.size >= 100) {
+      const oldest = this.validKeyIds.values().next().value;
+      if (oldest !== undefined) this.validKeyIds.delete(oldest);
+    }
     this.validKeyIds.add(newKeyId);
     this.activeKeyId = newKeyId;
     return this.getState();

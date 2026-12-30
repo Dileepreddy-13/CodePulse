@@ -14,6 +14,10 @@ export class NodeDrainCoordinatorService {
     if (this.isCordoned) {
       return false; // Node is cordoned, reject new battle assignments
     }
+    if (!this.activeBattles.has(battleId) && this.activeBattles.size >= 10_000) {
+      const oldestKey = this.activeBattles.keys().next().value;
+      if (oldestKey !== undefined) this.activeBattles.delete(oldestKey);
+    }
     this.activeBattles.set(battleId, {
       battleId,
       status: 'IN_PROGRESS',

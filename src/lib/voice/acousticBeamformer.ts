@@ -37,6 +37,9 @@ export class AcousticBeamformerProcessor {
             },
         });
 
+        if (typeof window === 'undefined') {
+            throw new Error('Web Audio API is not available during SSR');
+        }
         const rawWebkitAudio: unknown = Reflect.get(window, 'webkitAudioContext');
         const AudioCtx =
             window.AudioContext ||

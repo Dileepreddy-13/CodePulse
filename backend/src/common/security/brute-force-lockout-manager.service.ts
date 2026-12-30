@@ -2,6 +2,7 @@ import { LockoutStatus } from '../../types/security';
 
 export class BruteForceLockoutManagerService {
   private readonly strikeMap = new Map<string, { strikes: number; lockedUntil: number }>();
+  private readonly maxEntries = 10000;
 
   constructor(
     private readonly strikeThreshold: number = 5,
@@ -9,6 +10,10 @@ export class BruteForceLockoutManagerService {
   ) {}
 
   public recordFailedAttempt(identity: string, now: number = Date.now()): LockoutStatus {
+    if (!this.strikeMap.has(identity) && this.strikeMap.size >= this.maxEntries) {
+      const oldest = this.strikeMap.keys().next().value;
+      if (oldest !== undefined) this.strikeMap.delete(oldest);
+    }
     const current = this.strikeMap.get(identity) || { strikes: 0, lockedUntil: 0 };
     current.strikes++;
 

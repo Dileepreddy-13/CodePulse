@@ -6,6 +6,9 @@ export class SubstringHighlightService {
     }
 
     const clean = search.trim();
+    if (clean.length > 256) {
+      return [{ text, isMatch: false }];
+    }
     const escaped = clean.replace(/[.*+?^$\{}()|[\]\\]/g, '\\$&');
     const regex = new RegExp(`(${escaped})`, 'gi');
     const parts = text.split(regex);

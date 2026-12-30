@@ -32,6 +32,7 @@ export class AdaptiveCircuitBreakerService {
   private readonly logger = new Logger(AdaptiveCircuitBreakerService.name);
 
   private readonly circuits = new Map<string, CircuitEntry>();
+  private readonly maxCircuits = 10000;
 
   private readonly defaultConfig: CircuitBreakerConfig = {
     failureThreshold: 5,
@@ -62,6 +63,10 @@ export class AdaptiveCircuitBreakerService {
         totalCalls: 0,
         totalFastFailed: 0,
       };
+      if (this.circuits.size >= this.maxCircuits) {
+        const oldest = this.circuits.keys().next().value;
+        if (oldest !== undefined) this.circuits.delete(oldest);
+      }
       this.circuits.set(serviceName, circuit);
     }
 

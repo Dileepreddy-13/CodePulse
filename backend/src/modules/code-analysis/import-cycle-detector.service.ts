@@ -17,6 +17,10 @@ export class ImportCycleDetectorService {
       lowlink.set(v, index);
       index += 1;
       stack.push(v);
+      if (!onStack.has(v) && onStack.size >= 10000) {
+        const oldest = onStack.values().next().value;
+        if (oldest !== undefined) onStack.delete(oldest);
+      }
       onStack.add(v);
 
       for (const w of graph[v] ?? []) {

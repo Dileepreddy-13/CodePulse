@@ -713,6 +713,7 @@ export class MpcVaultService {
         },
       },
       orderBy: { createdAt: 'desc' },
+      take: 100,
     });
   }
 
@@ -725,6 +726,7 @@ export class MpcVaultService {
     return this.prisma.mpcAuditProof.findMany({
       where: { secretId },
       orderBy: { createdAt: 'desc' },
+      take: 100,
     });
   }
 

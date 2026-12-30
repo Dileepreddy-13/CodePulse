@@ -158,7 +158,7 @@ export class AuditLogService {
       }
     }
 
-    const [total, data] = await Promise.all([
+    const [totalRes, dataRes] = await Promise.allSettled([
       this.prisma.auditLog.count({ where }),
       this.prisma.auditLog.findMany({
         where,
@@ -167,6 +167,8 @@ export class AuditLogService {
         take: limit,
       }),
     ]);
+    const data = dataRes.status === 'fulfilled' ? dataRes.value : [];
+    const total = totalRes.status === 'fulfilled' ? totalRes.value : data.length;
 
     const mappedData = data.map((item) => ({
       ...item,

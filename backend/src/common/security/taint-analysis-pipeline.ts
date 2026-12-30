@@ -21,6 +21,10 @@ export class TaintAnalysisPipeline {
 
     for (const edge of edges) {
       if (edge.sanitized) continue;
+      if (!adj.has(edge.from) && adj.size >= 10000) {
+        const oldest = adj.keys().next().value;
+        if (oldest !== undefined) adj.delete(oldest);
+      }
       const list = adj.get(edge.from) ?? [];
       list.push(edge);
       adj.set(edge.from, list);

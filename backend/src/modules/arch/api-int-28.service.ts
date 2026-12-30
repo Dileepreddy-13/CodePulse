@@ -6,6 +6,7 @@
 export class WebhookReplayAttackDetectorService {
   private readonly maxToleranceMs: number;
   private readonly seenSignatures = new Set<string>();
+  private readonly maxSeenSignatures = 50000;
 
   constructor(maxToleranceMs = 5 * 60 * 1000) { // 5 minutes default
     this.maxToleranceMs = maxToleranceMs;
@@ -21,6 +22,10 @@ export class WebhookReplayAttackDetectorService {
       return { valid: false, reason: 'Replay detected: duplicate signature' };
     }
 
+    if (this.seenSignatures.size >= this.maxSeenSignatures) {
+      const oldest = this.seenSignatures.values().next().value;
+      if (oldest !== undefined) this.seenSignatures.delete(oldest);
+    }
     this.seenSignatures.add(signature);
     return { valid: true };
   }

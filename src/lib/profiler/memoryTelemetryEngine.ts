@@ -332,7 +332,7 @@ export function detectLineLevelMemoryBottlenecks(
         });
     }
 
-    return diagnostics.sort((a, b) => b.allocatedBytes - a.allocatedBytes);
+    return [...diagnostics].sort((a, b) => b.allocatedBytes - a.allocatedBytes);
 }
 
 /**

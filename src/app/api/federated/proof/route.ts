@@ -104,7 +104,7 @@ export async function POST(request: NextRequest) {
                 platform: (body.platform as SignedWebhookEnvelope['platform']) || 'github',
                 developerId: String(body.developerId || 'dev_abhi_01'),
                 developerHandle: String(body.developerHandle || 'code-with-abhi'),
-                deliveryId: `wh_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                deliveryId: `wh_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`,
                 timestamp: new Date().toISOString(),
                 eventType: (body.eventType as SignedWebhookEnvelope['eventType']) || 'pr_merged',
                 payload: {

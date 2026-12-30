@@ -59,13 +59,13 @@ export function computePrSizeDistribution(prs: PrSizeSample[]): PrSizeDistributi
   }
 
   const totalPrs = prs.length;
-  sizes.sort((a, b) => a - b);
+  const sortedSizes = [...sizes].sort((a, b) => a - b);
   const medianLinesChanged =
     totalPrs === 0
       ? 0
       : totalPrs % 2 === 1
-        ? sizes[(totalPrs - 1) / 2]
-        : Math.round((sizes[totalPrs / 2 - 1] + sizes[totalPrs / 2]) / 2);
+        ? sortedSizes[(totalPrs - 1) / 2]
+        : Math.round((sortedSizes[totalPrs / 2 - 1] + sortedSizes[totalPrs / 2]) / 2);
 
   const under200LinesShare = totalPrs === 0 ? 0 : Math.round((under200Count / totalPrs) * 100);
   const sufficientData = totalPrs >= 5;

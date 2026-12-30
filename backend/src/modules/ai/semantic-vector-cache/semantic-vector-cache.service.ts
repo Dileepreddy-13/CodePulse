@@ -104,6 +104,11 @@ export class SemanticVectorCacheService implements OnModuleInit, OnModuleDestroy
   }
 
   public subscribe(callback: SemanticVectorCacheSubscriberCallback): () => void {
+    const maxSubscribers = 1000;
+    if (!this.subscribers.has(callback) && this.subscribers.size >= maxSubscribers) {
+      const oldest = this.subscribers.values().next().value;
+      if (oldest) this.subscribers.delete(oldest);
+    }
     this.subscribers.add(callback);
     return () => this.subscribers.delete(callback);
   }

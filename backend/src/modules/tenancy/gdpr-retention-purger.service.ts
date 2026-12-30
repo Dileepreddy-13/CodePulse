@@ -9,14 +9,31 @@ export interface UserRecord {
 
 export class GdprRetentionPurger {
   purgeInactiveRecords(tenantId: string, records: UserRecord[], retentionDays: number = 90): RetentionPurgeReport {
+    if (typeof tenantId !== 'string' || tenantId.trim().length === 0) {
+      throw new Error('tenantId must be a non-empty string');
+    }
+    if (!Array.isArray(records)) {
+      throw new Error('records must be an array');
+    }
+    if (!Number.isFinite(retentionDays) || retentionDays < 0) {
+      throw new Error('retentionDays must be a finite non-negative number');
+    }
+
     const cutoffTimestamp = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
     let recordsPurged = 0;
     let storageReclaimedMb = 0;
 
     for (const r of records) {
-      if (r.tenantId === tenantId && r.lastActiveTimestamp < cutoffTimestamp) {
+      if (
+        r &&
+        r.tenantId === tenantId &&
+        Number.isFinite(r.lastActiveTimestamp) &&
+        r.lastActiveTimestamp < cutoffTimestamp
+      ) {
         recordsPurged++;
-        storageReclaimedMb += r.dataSizeMb;
+        if (Number.isFinite(r.dataSizeMb) && r.dataSizeMb > 0) {
+          storageReclaimedMb += r.dataSizeMb;
+        }
       }
     }
 

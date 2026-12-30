@@ -42,6 +42,7 @@ export class VaultService implements OnModuleInit, OnModuleDestroy {
   private leaderAddress = 'http://127.0.0.1:8200';
 
   private readonly activeLeases = new Map<string, VaultLease>();
+  private readonly maxActiveLeases = 10000;
   private rotationTimers = new Map<string, NodeJS.Timeout>();
   private inMemorySecrets = new Map<string, Record<string, any>>();
 
@@ -115,6 +116,10 @@ export class VaultService implements OnModuleInit, OnModuleDestroy {
       data: { username, password },
     };
 
+    if (!this.activeLeases.has(leaseId) && this.activeLeases.size >= this.maxActiveLeases) {
+      const oldest = this.activeLeases.keys().next().value;
+      if (oldest !== undefined) this.activeLeases.delete(oldest);
+    }
     this.activeLeases.set(leaseId, lease);
 
     // Schedule automated rotation at 80% of lease TTL to ensure zero downtime

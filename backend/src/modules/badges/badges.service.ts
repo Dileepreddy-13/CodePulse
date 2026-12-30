@@ -14,13 +14,15 @@ export class BadgesService {
   }
 
   async getUserBadges(userId: string) {
-    const [earned, totalUsers] = await Promise.all([
+    const [earnedSettled, totalUsersSettled] = await Promise.allSettled([
       this.prisma.userBadge.findMany({
         where: { userId },
         include: { badge: { include: { _count: { select: { users: true } } } } },
       }),
       this.prisma.user.count(),
     ]);
+    const earned = earnedSettled.status === 'fulfilled' ? earnedSettled.value : [];
+    const totalUsers = totalUsersSettled.status === 'fulfilled' ? totalUsersSettled.value : 0;
     return earned.map(({ badge, ...record }) => {
       const { _count, ...details } = badge;
       return {

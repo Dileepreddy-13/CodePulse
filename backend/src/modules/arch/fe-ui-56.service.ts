@@ -13,6 +13,9 @@ export interface RegexMatch {
 export class MonacoRegexSearchReplaceService {
   public findMatches(text: string, pattern: string, replacementTemplate: string, caseSensitive: boolean = true): RegexMatch[] {
     const flags = caseSensitive ? 'g' : 'gi';
+    if (pattern.length > 256) {
+      return [];
+    }
     let regex: RegExp;
     try {
       regex = new RegExp(pattern, flags);

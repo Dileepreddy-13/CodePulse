@@ -41,6 +41,7 @@ export interface FlagEvaluationResult {
 export class FeatureFlagService {
   private readonly logger = new Logger(FeatureFlagService.name);
   private readonly inMemoryFlags = new Map<string, FeatureFlag>();
+  private readonly maxFlags = 10000;
 
   constructor(@Optional() private readonly redisService?: RedisService) {
     this.seedDefaultFlags();
@@ -84,6 +85,10 @@ export class FeatureFlagService {
       updatedAt: new Date(),
     };
 
+    if (!this.inMemoryFlags.has(flag.key) && this.inMemoryFlags.size >= this.maxFlags) {
+      const oldest = this.inMemoryFlags.keys().next().value;
+      if (oldest !== undefined) this.inMemoryFlags.delete(oldest);
+    }
     this.inMemoryFlags.set(flag.key, flag);
     return flag;
   }

@@ -26,6 +26,7 @@ export class AstSemanticEmbeddingEngineService implements OnModuleInit, OnModule
   private readonly logger = new Logger(AstSemanticEmbeddingEngineService.name);
   private state: AstSemanticEmbeddingEngineState = AstSemanticEmbeddingEngineState.UNINITIALIZED;
   private readonly records = new Map<string, AstSemanticEmbeddingEngineRecord>();
+  private readonly maxRecords = 10000;
   private readonly auditLog: AstSemanticEmbeddingEngineAuditEvent[] = [];
   private readonly latencySamples: number[] = [];
   private readonly subscribers = new Set<AstSemanticEmbeddingEngineSubscriberCallback>();
@@ -104,6 +105,10 @@ export class AstSemanticEmbeddingEngineService implements OnModuleInit, OnModule
   }
 
   public subscribe(callback: AstSemanticEmbeddingEngineSubscriberCallback): () => void {
+    if (!this.subscribers.has(callback) && this.subscribers.size >= 1000) {
+      const oldest = this.subscribers.values().next().value;
+      if (oldest !== undefined) this.subscribers.delete(oldest);
+    }
     this.subscribers.add(callback);
     return () => this.subscribers.delete(callback);
   }
@@ -119,6 +124,10 @@ export class AstSemanticEmbeddingEngineService implements OnModuleInit, OnModule
 
     if (this.records.size >= this.config.maxConcurrency * 15) {
       this.evictStaleRecords();
+    }
+    if (this.records.size >= this.maxRecords) {
+      const oldest = this.records.keys().next().value;
+      if (oldest !== undefined) this.records.delete(oldest);
     }
 
     const id = crypto.randomUUID();

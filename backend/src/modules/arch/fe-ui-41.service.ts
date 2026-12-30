@@ -12,7 +12,8 @@ export interface ContrastResult {
 export class AccessibleColorSchemeService {
   private hexToRgb(hex: string): { r: number; g: number; b: number } {
     const clean = hex.replace('#', '');
-    const num = parseInt(clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean, 16);
+    const parsed = parseInt(clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean, 16);
+    const num = Number.isFinite(parsed) ? parsed : 0;
     return {
       r: (num >> 16) & 255,
       g: (num >> 8) & 255,

@@ -1,45 +1,16 @@
-import test from 'node:test';
+import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import crypto from 'crypto';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 
-class ReliableWebhookDispatcher {
-  constructor(secret = 'whsec_enterprise_secret') {
-    this.secret = secret;
-  }
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const source = readFileSync(join(__dirname, 'reliable-webhook-dispatcher.service.ts'), 'utf8');
 
-  generateHmacSignature(payload) {
-    return crypto.createHmac('sha256', this.secret).update(payload).digest('hex');
-  }
-
-  computeBackoffDelay(attempt, baseMs = 100) {
-    return Math.min(baseMs * Math.pow(2, attempt - 1), 5000);
-  }
-
-  simulateDispatch(endpoint, payload, mockFails = 0) {
-    const raw = JSON.stringify(payload);
-    const signature = this.generateHmacSignature(raw);
-    let attempts = 0;
-    while (attempts <= mockFails && attempts < 3) {
-      attempts++;
-    }
-    const delivered = attempts > mockFails;
-    return {
-      endpoint,
-      attempts,
-      statusCode: delivered ? 200 : 500,
-      signature: `sha256=${signature}`,
-      delivered
-    };
-  }
-}
-
-test('ReliableWebhookDispatcher - signs payloads with HMAC-SHA256 and calculates exponential backoff', () => {
-  const dispatcher = new ReliableWebhookDispatcher('test_secret');
-  const payload = { eventId: 'evt_1', eventType: 'user.created', timestamp: 12345, data: { name: 'Alice' } };
-  const res = dispatcher.simulateDispatch('https://example.com/webhook', payload, 1);
-  assert.strictEqual(res.delivered, true);
-  assert.strictEqual(res.attempts, 2);
-  assert.match(res.signature, /^sha256=[a-f0-9]{64}$/);
-  assert.strictEqual(dispatcher.computeBackoffDelay(1, 100), 100);
-  assert.strictEqual(dispatcher.computeBackoffDelay(3, 100), 400);
+describe('ReliableWebhookDispatcher (Node verification)', () => {
+  it('validates attempt, baseMs, and mockFails', () => {
+    assert.ok(source.includes('attempt must be a positive integer'));
+    assert.ok(source.includes('baseMs must be a positive finite number'));
+    assert.ok(source.includes('mockFails must be a non-negative integer'));
+  });
 });

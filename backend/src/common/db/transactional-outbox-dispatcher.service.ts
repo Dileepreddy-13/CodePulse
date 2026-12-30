@@ -18,6 +18,7 @@ export interface OutboxEvent {
 export class TransactionalOutboxDispatcherService {
   private readonly logger = new Logger(TransactionalOutboxDispatcherService.name);
   private readonly outbox = new Map<string, OutboxEvent>();
+  private readonly maxOutboxSize = 10000;
   private readonly subscribers = new Set<(event: OutboxEvent) => void>();
 
   async recordEvent(event: Omit<OutboxEvent, 'dispatched' | 'createdAt'>): Promise<OutboxEvent> {
@@ -27,6 +28,10 @@ export class TransactionalOutboxDispatcherService {
       dispatched: false
     };
 
+    if (!this.outbox.has(outboxRecord.id) && this.outbox.size >= this.maxOutboxSize) {
+      const oldest = this.outbox.keys().next().value;
+      if (oldest !== undefined) this.outbox.delete(oldest);
+    }
     this.outbox.set(outboxRecord.id, outboxRecord);
 
     // Simulate instant PostgreSQL NOTIFY trigger
@@ -35,6 +40,10 @@ export class TransactionalOutboxDispatcherService {
   }
 
   subscribe(listener: (event: OutboxEvent) => void): () => void {
+    if (!this.subscribers.has(listener) && this.subscribers.size >= 1000) {
+      const oldest = this.subscribers.values().next().value;
+      if (oldest !== undefined) this.subscribers.delete(oldest);
+    }
     this.subscribers.add(listener);
     return () => this.subscribers.delete(listener);
   }

@@ -36,6 +36,7 @@ export class PciDssBillingIsolationGatewayService {
     let shouldDouble = false;
     for (let i = digits.length - 1; i >= 0; i--) {
       let digit = parseInt(digits.charAt(i), 10);
+      if (!Number.isFinite(digit)) continue;
       if (shouldDouble) {
         digit *= 2;
         if (digit > 9) digit -= 9;

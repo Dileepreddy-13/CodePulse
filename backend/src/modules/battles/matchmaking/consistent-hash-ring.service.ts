@@ -23,6 +23,7 @@ export class ConsistentHashRingService {
   private readonly virtualNodesPerServer: number;
   private readonly ring: VirtualNode[] = [];
   private readonly nodes = new Set<string>();
+  private readonly maxNodes = 1000;
 
   constructor(@Optional() virtualNodes?: number) {
     this.virtualNodesPerServer = virtualNodes ?? ConsistentHashRingService.DEFAULT_VIRTUAL_NODES;
@@ -35,6 +36,10 @@ export class ConsistentHashRingService {
   public addNode(nodeId: string): void {
     if (this.nodes.has(nodeId)) {
       return;
+    }
+    if (this.nodes.size >= this.maxNodes) {
+      const oldest = this.nodes.values().next().value;
+      if (oldest !== undefined) this.removeNode(oldest);
     }
 
     this.nodes.add(nodeId);

@@ -32,6 +32,7 @@ interface SignatureTracker {
 export class AdaptiveLogSamplerService {
   private readonly logger = new Logger(AdaptiveLogSamplerService.name);
   private readonly signatureMap = new Map<string, SignatureTracker>();
+  private readonly maxSignatures = 10000;
 
   constructor(private readonly rateController: LogRateControllerService) {}
 
@@ -73,6 +74,10 @@ export class AdaptiveLogSamplerService {
         suppressedCount: 0,
         lastSampledIndex: 1,
       };
+      if (this.signatureMap.size >= this.maxSignatures) {
+        const oldest = this.signatureMap.keys().next().value;
+        if (oldest !== undefined) this.signatureMap.delete(oldest);
+      }
       this.signatureMap.set(signature, tracker);
 
       return {

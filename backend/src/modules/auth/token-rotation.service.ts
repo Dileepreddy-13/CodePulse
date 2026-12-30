@@ -154,6 +154,10 @@ export class TokenRotationService {
     }
 
     // Mark current active token as USED
+    if (!family.usedTokenHashes.has(presentedHash) && family.usedTokenHashes.size >= 10000) {
+      const oldest = family.usedTokenHashes.values().next().value;
+      if (oldest !== undefined) family.usedTokenHashes.delete(oldest);
+    }
     family.usedTokenHashes.add(presentedHash);
 
     // Issue brand-new single-use Refresh Token

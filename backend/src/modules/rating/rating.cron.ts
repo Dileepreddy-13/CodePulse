@@ -29,6 +29,7 @@ export class RatingDecayCron {
           lastMatchAt: { lt: thirtyDaysAgo },
           eloRating: { gt: 1200 },
         },
+        take: 100,
       });
 
       for (const entry of inactiveRatings) {

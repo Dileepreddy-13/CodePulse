@@ -58,9 +58,12 @@ export class GraphqlSchemaStitchingGatewayService {
     const battle: any = await battleSubgraph.query('getBattle', { id: battleId });
     const challengeIds: string[] = battle.challengeIds || [];
 
-    const challenges = await Promise.all(
+    const settled = await Promise.allSettled(
       challengeIds.map((cId) => challengeSubgraph.query('getChallenge', { id: cId }))
     );
+    const challenges = settled
+      .filter((r): r is PromiseFulfilledResult<any> => r.status === 'fulfilled')
+      .map((r) => r.value);
 
     return {
       ...battle,
