@@ -38,6 +38,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   private client: Redis | null = null;
   private isConnected = false;
   private readonly luaShaCache = new Map<string, string>();
+  private readonly maxLuaShaCache = 1000;
 
   // In-memory fallback stores when Redis is unavailable
   private memoryTokenBuckets: Map<
@@ -181,6 +182,10 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     let sha = this.luaShaCache.get(script);
     if (!sha) {
       sha = createHash('sha1').update(script).digest('hex');
+      if (this.luaShaCache.size >= this.maxLuaShaCache) {
+        const oldest = this.luaShaCache.keys().next().value;
+        if (oldest !== undefined) this.luaShaCache.delete(oldest);
+      }
       this.luaShaCache.set(script, sha);
     }
 
