@@ -424,7 +424,13 @@ export class ArchSvc025Service {
     });
     try {
       const entries = [...this.replicas.values()];
-      const settled = await Promise.all(entries.map((node) => this.applyOnReplica(node, command, index)));
+      const settled = (
+        await Promise.allSettled(entries.map((node) => this.applyOnReplica(node, command, index)))
+      ).map((res, idx) =>
+        res.status === 'fulfilled'
+          ? res.value
+          : ({ kind: 'failed', id: entries[idx].id } as const),
+      );
 
       const outcomes: Record<string, ReplicaOutcome> = {};
       const groups = new Map<string, { ids: string[]; state: unknown }>();
