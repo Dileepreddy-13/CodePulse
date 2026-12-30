@@ -20,7 +20,8 @@ export class ConsistentHashShardRebalancer {
     for (let i = 0; i < this.virtualNodes; i++) {
       this.ring.push({ hash: this.hashInt(`${shardId}#${i}`), shard: shardId });
     }
-    this.ring.sort((a, b) => a.hash - b.hash);
+    const sorted = [...this.ring].sort((a, b) => a.hash - b.hash);
+    this.ring.splice(0, this.ring.length, ...sorted);
   }
 
   removeShard(shardId: string): void {
