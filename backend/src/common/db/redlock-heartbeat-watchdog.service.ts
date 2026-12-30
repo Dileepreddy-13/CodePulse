@@ -152,4 +152,11 @@ export class RedlockHeartbeatWatchdog {
       lostLocksDetected: this.lostLocksDetected
     };
   }
+
+  public onModuleDestroy(): void {
+    for (const timer of this.activeTimers.values()) {
+      clearInterval(timer);
+    }
+    this.activeTimers.clear();
+  }
 }
