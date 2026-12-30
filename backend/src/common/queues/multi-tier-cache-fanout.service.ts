@@ -13,6 +13,7 @@ export interface CacheInvalidationMessage {
 export class CacheInvalidationFanoutService {
   private readonly nodeId: string;
   private readonly l1Cache = new Map<string, { value: unknown; expiry: number }>();
+  private readonly maxL1Entries = 10000;
   private readonly pubSubListeners = new Set<(msg: CacheInvalidationMessage) => void>();
 
   constructor(nodeId = `node-${randomUUID()}`) {
@@ -20,6 +21,12 @@ export class CacheInvalidationFanoutService {
   }
 
   setL1<T = unknown>(key: string, value: T, ttlMs = 60000): void {
+    if (!this.l1Cache.has(key) && this.l1Cache.size >= this.maxL1Entries) {
+      const oldestKey = this.l1Cache.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.l1Cache.delete(oldestKey);
+      }
+    }
     this.l1Cache.set(key, { value, expiry: Date.now() + ttlMs });
   }
 
