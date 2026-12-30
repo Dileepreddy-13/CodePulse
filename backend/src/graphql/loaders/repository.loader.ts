@@ -21,6 +21,10 @@ export class RepositoryLoader {
 
     const repoMap = new Map<string, RepositoryDto[]>();
     for (const repo of allRepos) {
+      if (!repoMap.has(repo.userId) && repoMap.size >= 10000) {
+        const oldest = repoMap.keys().next().value;
+        if (oldest !== undefined) repoMap.delete(oldest);
+      }
       const list = repoMap.get(repo.userId) || [];
       list.push(repo);
       repoMap.set(repo.userId, list);
