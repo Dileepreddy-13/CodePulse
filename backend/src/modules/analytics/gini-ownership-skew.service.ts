@@ -4,7 +4,8 @@
  */
 export class GiniOwnershipSkewService {
   public computeGini(contributions: ReadonlyArray<number>): number {
-    const clean = contributions.filter((v) => v >= 0).sort((a, b) => a - b);
+    if (!Array.isArray(contributions)) return 0;
+    const clean = contributions.filter((v) => Number.isFinite(v) && v >= 0).sort((a, b) => a - b);
     const n = clean.length;
     if (n === 0) return 0;
     const total = clean.reduce((a, b) => a + b, 0);
