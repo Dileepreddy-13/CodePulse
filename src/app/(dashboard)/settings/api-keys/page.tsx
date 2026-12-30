@@ -67,9 +67,13 @@ function formatDate(dateStr: string | null | undefined, fallback = "Never"): str
 
 function generateSecureFallbackSecret(): { rawKey: string; keyPrefix: string } {
   const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  const bytes = new Uint8Array(32);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(bytes);
+  }
   let suffix = "";
   for (let i = 0; i < 32; i++) {
-    suffix += chars[Math.floor(Math.random() * chars.length)];
+    suffix += chars[bytes[i] % chars.length];
   }
   const rawKey = `cp_live_${suffix}`;
   return {
