@@ -73,6 +73,7 @@ export class DistributedRateLimiterGuard implements CanActivate {
     string,
     { tokens: number; lastRefillSec: number }
   >();
+  private readonly maxFallbackBuckets = 50000;
 
   constructor(
     private readonly redisService: RedisService,
@@ -261,6 +262,10 @@ export class DistributedRateLimiterGuard implements CanActivate {
 
     if (!bucket) {
       bucket = { tokens: quota.capacity, lastRefillSec: nowSec };
+      if (this.localFallbackBuckets.size >= this.maxFallbackBuckets) {
+        const oldest = this.localFallbackBuckets.keys().next().value;
+        if (oldest !== undefined) this.localFallbackBuckets.delete(oldest);
+      }
       this.localFallbackBuckets.set(key, bucket);
     } else {
       const deltaSec = Math.max(0, nowSec - bucket.lastRefillSec);
