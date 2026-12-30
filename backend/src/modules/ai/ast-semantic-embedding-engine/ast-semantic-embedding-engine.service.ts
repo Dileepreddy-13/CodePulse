@@ -105,6 +105,10 @@ export class AstSemanticEmbeddingEngineService implements OnModuleInit, OnModule
   }
 
   public subscribe(callback: AstSemanticEmbeddingEngineSubscriberCallback): () => void {
+    if (!this.subscribers.has(callback) && this.subscribers.size >= 1000) {
+      const oldest = this.subscribers.values().next().value;
+      if (oldest !== undefined) this.subscribers.delete(oldest);
+    }
     this.subscribers.add(callback);
     return () => this.subscribers.delete(callback);
   }
