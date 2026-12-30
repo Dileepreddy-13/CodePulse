@@ -475,7 +475,10 @@ function CompareDashboard() {
         if (githubToken) {
           headers["Authorization"] = `Bearer ${githubToken}`;
         }
-        const res = await fetch(fetchUrl, { headers });
+        const res = await fetch(fetchUrl, {
+          headers,
+          signal: AbortSignal.timeout(15000),
+        });
         if (!res.ok) return { data: null, status: res.status };
         const data = await res.json();
         return { data, status: res.status };
