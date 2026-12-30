@@ -24,10 +24,12 @@ export class GetCountryLeaderboardQueryHandler
         : this.redisProjector.getCountryRatingKey(country);
 
     // Read exclusively from Redis Sorted Set Read Model for specified country
-    const [rawEntries, total] = await Promise.all([
+    const [entriesRes, totalRes] = await Promise.allSettled([
       this.redisProjector.zRevRangeWithScores(zsetKey, offset, limit),
       this.redisProjector.zCard(zsetKey),
     ]);
+    const rawEntries = entriesRes.status === 'fulfilled' ? entriesRes.value : [];
+    const total = totalRes.status === 'fulfilled' ? totalRes.value : rawEntries.length;
 
     // Fast in-memory decoration with cached metadata
     const data: LeaderboardRankItem[] = await Promise.all(
