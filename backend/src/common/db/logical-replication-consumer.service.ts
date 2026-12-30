@@ -2,8 +2,13 @@ import { LogicalReplicationEvent } from '../../types/db';
 
 export class LogicalReplicationConsumerService {
   private readonly subscribers = new Map<string, Array<(event: LogicalReplicationEvent) => void>>();
+  private readonly maxTables = 1000;
 
   public subscribe(table: string, handler: (event: LogicalReplicationEvent) => void): void {
+    if (!this.subscribers.has(table) && this.subscribers.size >= this.maxTables) {
+      const oldest = this.subscribers.keys().next().value;
+      if (oldest !== undefined) this.subscribers.delete(oldest);
+    }
     const existing = this.subscribers.get(table) || [];
     existing.push(handler);
     this.subscribers.set(table, existing);
