@@ -236,12 +236,21 @@ export function RepositoryCompareView() {
     }
   };
 
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
   const handleCopyShareUrl = async () => {
     if (typeof window === "undefined") return;
     try {
       await navigator.clipboard.writeText(window.location.href);
       setCopiedUrl(true);
-      setTimeout(() => setCopiedUrl(false), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedUrl(false), 2000);
     } catch {
       // Fallback: ignore if clipboard API unavailable
     }
