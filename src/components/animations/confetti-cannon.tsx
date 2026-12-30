@@ -53,8 +53,9 @@ export function fireConfettiCannon(options: ConfettiCannonOptions = {}): (() => 
 
   // Check prefers-reduced-motion
   if (
-    respectReducedMotion &&
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    typeof window === "undefined" ||
+    (respectReducedMotion &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
   ) {
     return;
   }
