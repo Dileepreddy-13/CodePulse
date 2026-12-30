@@ -42,6 +42,15 @@ export class InMemoryIdempotencyAdapter implements IdempotencyStorageAdapter {
     if (expiry && expiry > now) {
       return false; // Lock already held
     }
+    if (this.locks.size >= 10_000) {
+      for (const [k, exp] of this.locks) {
+        if (exp <= now) this.locks.delete(k);
+      }
+      if (this.locks.size >= 10_000) {
+        const oldestKey = this.locks.keys().next().value;
+        if (oldestKey !== undefined) this.locks.delete(oldestKey);
+      }
+    }
     this.locks.set(key, now + (ttlSeconds * 1000));
     return true;
   }
