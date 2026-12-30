@@ -230,7 +230,7 @@ export class BruteForceService {
   public async recordSuccessfulLogin(identifier: string, ip?: string): Promise<void> {
     const userKey = this.normalizeIdentifier(identifier);
 
-    await Promise.all([
+    await Promise.allSettled([
       this.redisService.del(`attempts:user:${userKey}`),
       this.redisService.del(`lockout:user:${userKey}`),
       ip ? this.redisService.del(`attempts:ip:${ip}`) : Promise.resolve(0),
