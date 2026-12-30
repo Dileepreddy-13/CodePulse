@@ -7,6 +7,7 @@ import * as crypto from 'crypto';
  */
 export class JwtRevocationService {
   private readonly revokedSet = new Map<string, number>(); // jti -> expiresAt
+  private readonly maxRevoked = 10000;
   private readonly bloomFilterSize = 100000;
   private readonly bloomBitArray: Uint8Array;
   private readonly hashCount = 3;
@@ -41,6 +42,13 @@ export class JwtRevocationService {
    * Revokes a JWT by its JTI (JWT ID) with an expiration timestamp.
    */
   async revokeToken(jti: string, expiresAt: number): Promise<void> {
+    if (this.revokedSet.size >= this.maxRevoked) {
+      this.cleanupExpired();
+      if (this.revokedSet.size >= this.maxRevoked) {
+        const oldest = this.revokedSet.keys().next().value;
+        if (oldest !== undefined) this.revokedSet.delete(oldest);
+      }
+    }
     this.revokedSet.set(jti, expiresAt);
     const hashes = this.getHashes(jti);
     for (const h of hashes) {
