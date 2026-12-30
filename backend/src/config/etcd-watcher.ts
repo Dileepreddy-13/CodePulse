@@ -98,6 +98,10 @@ export class InMemoryEtcdClient implements IEtcdClient {
         if (w.stream === stream) this.watchers.delete(w);
       });
     });
+    if (this.watchers.size >= 1000) {
+      const oldest = this.watchers.values().next().value;
+      if (oldest !== undefined) this.watchers.delete(oldest);
+    }
     this.watchers.add({ prefix, stream });
     return stream;
   }
