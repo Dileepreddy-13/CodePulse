@@ -26,6 +26,7 @@ export function BadgeShowcase({ userId, badges: supplied, placement = "gallery" 
   const badges = useMemo(() => normalizeBadges(query.data ?? supplied), [supplied, query.data]);
   const key = `codepulse:featured-badges:${encodeURIComponent(userId)}`;
   const snapshot = useCallback(() => {
+    if (typeof window === "undefined") return "";
     try { return localStorage.getItem(key) ?? ""; } catch { return ""; }
   }, [key]);
   const raw = useSyncExternalStore(subscribe, snapshot, () => "");
@@ -41,6 +42,7 @@ export function BadgeShowcase({ userId, badges: supplied, placement = "gallery" 
     if (!exists && featured.length >= 3) { setMessage("Unpin a badge before featuring another. The limit is three."); return; }
     const next = exists ? featured.filter(id => id !== selected.id) : [...featured, selected.id];
     try {
+      if (typeof window === "undefined") return;
       localStorage.setItem(key, JSON.stringify(next));
       window.dispatchEvent(new Event(CHANGED));
       setMessage(exists ? "Badge removed from featured badges." : "Badge featured on this device.");

@@ -43,6 +43,7 @@ end
 export class RedlockHeartbeatWatchdog {
   private readonly redisClient: RedisLockClient;
   private activeTimers = new Map<string, NodeJS.Timeout>();
+  private readonly maxActiveTimers = 10000;
 
   private totalWatchdogsStarted = 0;
   private totalHeartbeatsSent = 0;
@@ -91,6 +92,13 @@ export class RedlockHeartbeatWatchdog {
       timer.unref();
     }
 
+    if (!this.activeTimers.has(lockKey) && this.activeTimers.size >= this.maxActiveTimers) {
+      const oldest = this.activeTimers.keys().next().value;
+      if (oldest !== undefined) {
+        clearInterval(this.activeTimers.get(oldest));
+        this.activeTimers.delete(oldest);
+      }
+    }
     this.activeTimers.set(lockKey, timer);
 
     return {

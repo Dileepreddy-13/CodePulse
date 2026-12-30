@@ -93,6 +93,7 @@ export class XpReconciliationService {
   }> {
     const ratings = await this.prisma.developerRating.findMany({
       select: { userId: true },
+      take: 100,
     });
 
     const results: ReconciliationResult[] = [];

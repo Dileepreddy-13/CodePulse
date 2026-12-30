@@ -12,7 +12,7 @@ export class CacheWarmupWorker {
 
     for (let i = 0; i < challenges.length; i += concurrencyLimit) {
       const batch = challenges.slice(i, i + concurrencyLimit);
-      await Promise.all(
+      await Promise.allSettled(
         batch.map(async item => {
           try {
             if (!item.id || !item.slug) {

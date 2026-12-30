@@ -30,7 +30,7 @@ export class FlamegraphGeneratorService {
 
       const stackPath = trimmed.substring(0, lastSpace).split(';');
       const samples = parseInt(trimmed.substring(lastSpace + 1), 10);
-      if (isNaN(samples) || samples <= 0) continue;
+      if (!Number.isFinite(samples) || samples <= 0) continue;
 
       root.value += samples;
       let currentNode = root;

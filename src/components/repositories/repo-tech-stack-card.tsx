@@ -94,8 +94,8 @@ export const RepoTechStackCard: React.FC<DependencyCardProps> = ({ report }) => 
           <div className="space-y-2">
             {report.dependencies
               .filter(d => d.severity)
-              .map((dep, idx) => (
-                <div key={idx} className="flex items-center justify-between text-xs p-2 rounded bg-rose-500/5 border border-rose-500/20">
+              .map((dep) => (
+                <div key={`${dep.name}@${dep.version}`} className="flex items-center justify-between text-xs p-2 rounded bg-rose-500/5 border border-rose-500/20">
                   <div className="font-mono text-foreground">
                     {dep.name} <span className="text-muted-foreground">@{dep.version}</span>
                   </div>

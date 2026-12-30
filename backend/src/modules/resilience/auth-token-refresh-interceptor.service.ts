@@ -43,7 +43,7 @@ export class AuthTokenRefreshInterceptorService {
         const error = 'Token refresh returned null or invalid token';
         const pending = [...this.queue];
         this.queue = [];
-        await Promise.all(
+        await Promise.allSettled(
           pending.map(async (req) => {
             try {
               await req.onFailure?.(error);
@@ -58,7 +58,7 @@ export class AuthTokenRefreshInterceptorService {
       // Drain queued requests
       const pending = [...this.queue];
       this.queue = [];
-      await Promise.all(
+      await Promise.allSettled(
         pending.map(async (req) => {
           try {
             await req.retry(newToken);

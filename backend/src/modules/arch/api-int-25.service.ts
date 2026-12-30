@@ -33,7 +33,7 @@ export class ApiBatchExecutionService {
       throw new BadRequestException(`Batch size ${requests.length} exceeds maximum limit of ${this.maxBatchSize}`);
     }
 
-    const responses = await Promise.all(
+    const settled = await Promise.allSettled(
       requests.map(async req => {
         try {
           const res = await dispatcher(req);
@@ -42,6 +42,11 @@ export class ApiBatchExecutionService {
           return { id: req.id, status: 500, body: { error: (err as Error).message } };
         }
       })
+    );
+    const responses = settled.map((r, i) =>
+      r.status === 'fulfilled'
+        ? r.value
+        : { id: requests[i].id, status: 500, body: { error: 'Request failed' } }
     );
 
     return responses;

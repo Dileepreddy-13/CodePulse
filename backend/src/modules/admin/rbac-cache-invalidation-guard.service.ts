@@ -6,6 +6,7 @@ export class RbacCacheInvalidationGuardService {
   private cache = new Map<string, unknown>();
   private readonly maxCacheEntries = 10000;
   private childToParents = new Map<string, Set<string>>();
+  private readonly maxCacheSize = 10000;
 
   public registerRelation(childRole: string, parentRole: string): void {
     if (!this.childToParents.has(childRole)) {
@@ -15,11 +16,17 @@ export class RbacCacheInvalidationGuardService {
   }
 
   public setCache(key: string, val: unknown): void {
+<<<<<<< HEAD
     if (!this.cache.has(key) && this.cache.size >= this.maxCacheEntries) {
       const oldestKey = this.cache.keys().next().value;
       if (oldestKey !== undefined) {
         this.cache.delete(oldestKey);
       }
+=======
+    if (!this.cache.has(key) && this.cache.size >= this.maxCacheSize) {
+      const oldest = this.cache.keys().next().value;
+      if (oldest !== undefined) this.cache.delete(oldest);
+>>>>>>> origin/main
     }
     this.cache.set(key, val);
   }

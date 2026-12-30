@@ -237,10 +237,12 @@ export class HybridSearchService {
     const expandedQuery = options.expandQuery !== false ? this.expandQuery(query) : query;
     const tsquery = this.buildTsQuery(expandedQuery);
 
-    const [sparseResults, denseResults] = await Promise.all([
+    const [sparseSettled, denseSettled] = await Promise.allSettled([
       this.executeSparseSearch(tsquery, 50),
       queryEmbedding && queryEmbedding.length > 0 ? this.executeDenseSearch(queryEmbedding, 50) : Promise.resolve([]),
     ]);
+    const sparseResults = sparseSettled.status === 'fulfilled' ? sparseSettled.value : [];
+    const denseResults = denseSettled.status === 'fulfilled' ? denseSettled.value : [];
 
     return this.fuseResultsWithRrf(sparseResults, denseResults, k, limit);
   }

@@ -76,7 +76,7 @@ export class RepositoriesService {
       orderBy.repoUpdatedAt = sortOrder;
     }
 
-    const [data, total] = await Promise.all([
+    const [dataRes, totalRes] = await Promise.allSettled([
       this.prisma.repository.findMany({
         where,
         orderBy,
@@ -85,6 +85,8 @@ export class RepositoriesService {
       }),
       this.prisma.repository.count({ where }),
     ]);
+    const data = dataRes.status === 'fulfilled' ? dataRes.value : [];
+    const total = totalRes.status === 'fulfilled' ? totalRes.value : data.length;
 
     return {
       data,

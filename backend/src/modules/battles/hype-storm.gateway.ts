@@ -322,11 +322,16 @@ export class HypeStormGateway
     const now = Date.now();
     const broadcasts: HypeStormBroadcast[] = [];
 
-    // Collect all active battleIds
-    const activeBattleIds = new Set<string>([
-      ...this.reactionQueues.keys(),
-      ...this.roomStates.keys(),
-    ]);
+    // Collect all active battleIds (bounded to prevent unbounded allocation)
+    const activeBattleIds = new Set<string>();
+    for (const id of this.reactionQueues.keys()) {
+      if (activeBattleIds.size >= 10000) break;
+      activeBattleIds.add(id);
+    }
+    for (const id of this.roomStates.keys()) {
+      if (activeBattleIds.size >= 10000) break;
+      activeBattleIds.add(id);
+    }
 
     for (const battleId of activeBattleIds) {
       const queue = this.reactionQueues.get(battleId) || [];

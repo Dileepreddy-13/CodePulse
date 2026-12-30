@@ -190,10 +190,12 @@ export class BattlesService {
     let attempt = 0;
     while (attempt <= maxRetries) {
       try {
-        const [winnerRatingRec, loserRatingRec] = await Promise.all([
+        const [winnerSettled, loserSettled] = await Promise.allSettled([
           this.db.battleRating.findUnique({ where: { userId: winnerId } }),
           this.db.battleRating.findUnique({ where: { userId: loserId } }),
         ]);
+        const winnerRatingRec = winnerSettled.status === 'fulfilled' ? winnerSettled.value : null;
+        const loserRatingRec = loserSettled.status === 'fulfilled' ? loserSettled.value : null;
 
         const initialWinnerRating = winnerRatingRec?.elo ?? 1200;
         const initialLoserRating = loserRatingRec?.elo ?? 1200;

@@ -456,6 +456,7 @@ export class HsmService {
             { tier: 'WARM', archivedAt: { lte: ninetyDaysAgo } },
           ],
         },
+        take: 100,
       });
     } else {
       // In-memory / file system candidates

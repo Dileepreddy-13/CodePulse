@@ -111,7 +111,7 @@ export class PersonaBattleService {
     // If Prisma has custom personas, merge with built-in historical legends
     if (this.prisma) {
       try {
-        const dbPersonas = await (this.prisma as any).aiPersona?.findMany();
+        const dbPersonas = await (this.prisma as any).aiPersona?.findMany({ take: 100 });
         if (dbPersonas && dbPersonas.length > 0) {
           const map = new Map<string, AiPersonaDto>();
           HISTORICAL_PERSONAS.forEach((p) => map.set(p.id, p));

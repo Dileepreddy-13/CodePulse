@@ -2,10 +2,15 @@ import { ReadRoutingDecision } from '../../types/db';
 
 export class ReadAfterWriteRouterService {
   private readonly writeTimestamps = new Map<string, number>();
+  private readonly maxWriteTimestamps = 50000;
 
   constructor(private readonly consistencyWindowMs: number = 3000) {}
 
   public recordWrite(sessionOrUserId: string, timestamp: number = Date.now()): void {
+    if (!this.writeTimestamps.has(sessionOrUserId) && this.writeTimestamps.size >= this.maxWriteTimestamps) {
+      const oldest = this.writeTimestamps.keys().next().value;
+      if (oldest !== undefined) this.writeTimestamps.delete(oldest);
+    }
     this.writeTimestamps.set(sessionOrUserId, timestamp);
   }
 

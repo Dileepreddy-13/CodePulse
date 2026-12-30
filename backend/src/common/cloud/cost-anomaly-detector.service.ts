@@ -15,6 +15,7 @@ export interface CostAnomalyAlert {
 
 export class RealtimeCostAnomalyDetectorService {
   private serviceHistory = new Map<string, number[]>();
+  private readonly maxServices = 10000;
 
   constructor(
     private readonly windowSize = 24,
@@ -27,6 +28,10 @@ export class RealtimeCostAnomalyDetectorService {
 
     if (history.length > this.windowSize) {
       history.shift();
+    }
+    if (!this.serviceHistory.has(reading.service) && this.serviceHistory.size >= this.maxServices) {
+      const oldest = this.serviceHistory.keys().next().value;
+      if (oldest !== undefined) this.serviceHistory.delete(oldest);
     }
     this.serviceHistory.set(reading.service, history);
 

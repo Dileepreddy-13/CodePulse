@@ -12,6 +12,7 @@ export interface RedMetricSample {
 export class RedMetricsExporterService {
   private readonly requestCounts = new Map<string, number>();
   private readonly errorCounts = new Map<string, number>();
+  private readonly maxEntries = 10000;
   private readonly latencyBuckets = [5, 15, 50, 100, 250, 500, 1000, 2500]; // ms
   private readonly durationHistogram = new Map<string, number>(); // route:method:le -> count
 
@@ -20,6 +21,10 @@ export class RedMetricsExporterService {
     const codeKey = `${baseKey},status="${sample.statusCode}"`;
 
     // 1. Rate (Total requests)
+    if (!this.requestCounts.has(codeKey) && this.requestCounts.size >= this.maxEntries) {
+      const oldest = this.requestCounts.keys().next().value;
+      if (oldest !== undefined) this.requestCounts.delete(oldest);
+    }
     this.requestCounts.set(codeKey, (this.requestCounts.get(codeKey) || 0) + 1);
 
     // 2. Errors (5xx server errors and 4xx client errors)

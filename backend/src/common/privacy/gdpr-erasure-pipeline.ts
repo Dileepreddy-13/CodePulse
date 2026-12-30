@@ -87,6 +87,7 @@ export interface GdprErasurePipelineOptions {
 export class InMemoryErasureCheckpointStore implements ErasureCheckpointStore {
   private readonly byJobId = new Map<string, ErasureCheckpoint>();
   private readonly byIdempotencyKey = new Map<string, string>();
+  private readonly maxCheckpoints = 10000;
 
   async getByIdempotencyKey(
     idempotencyKey: string,
@@ -106,6 +107,14 @@ export class InMemoryErasureCheckpointStore implements ErasureCheckpointStore {
 
   async save(checkpoint: ErasureCheckpoint): Promise<void> {
     const cloned = structuredClone(checkpoint);
+    if (!this.byJobId.has(cloned.jobId) && this.byJobId.size >= this.maxCheckpoints) {
+      const oldestKey = this.byJobId.keys().next().value;
+      if (oldestKey !== undefined) {
+        const oldest = this.byJobId.get(oldestKey);
+        this.byJobId.delete(oldestKey);
+        if (oldest) this.byIdempotencyKey.delete(oldest.idempotencyKey);
+      }
+    }
     this.byJobId.set(cloned.jobId, cloned);
     this.byIdempotencyKey.set(cloned.idempotencyKey, cloned.jobId);
   }

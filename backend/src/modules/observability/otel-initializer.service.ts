@@ -32,7 +32,9 @@ export class OtelInitializerService implements OnModuleInit, OnModuleDestroy {
       jaegerEndpoint:
         this.configService?.get<string>('JAEGER_ENDPOINT') ||
         process.env.JAEGER_ENDPOINT ||
-        'http://localhost:4318/v1/traces',
+        ((this.configService?.get<string>('NODE_ENV') ?? process.env.NODE_ENV) === 'production'
+          ? ''
+          : 'http://localhost:4318/v1/traces'),
       sampleRate: 1.0,
       alwaysSampleErrors: true,
     };

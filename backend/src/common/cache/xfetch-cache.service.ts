@@ -7,6 +7,7 @@ export class XFetchCacheService implements OnModuleDestroy {
   private readonly logger = new Logger(XFetchCacheService.name);
 
   private readonly cache = new Map<string, CacheEntry>();
+  private readonly maxCacheSize = 10000;
   private readonly inFlight = new Map<string, Promise<unknown>>();
   private readonly beta: number; // Beta constant (default 1.0)
 
@@ -71,6 +72,10 @@ export class XFetchCacheService implements OnModuleDestroy {
         const val = await compute();
         const delta = performance.now() - start;
 
+        if (!this.cache.has(key) && this.cache.size >= this.maxCacheSize) {
+          const oldest = this.cache.keys().next().value;
+          if (oldest !== undefined) this.cache.delete(oldest);
+        }
         this.cache.set(key, {
           key,
           value: val,

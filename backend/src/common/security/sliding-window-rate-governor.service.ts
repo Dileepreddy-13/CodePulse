@@ -2,6 +2,7 @@ import { RateGovernorResult } from '../../types/security';
 
 export class SlidingWindowRateGovernorService {
   private readonly clientLog = new Map<string, number[]>();
+  private readonly maxClients = 10000;
 
   constructor(
     private readonly maxRequestsPerWindow: number = 100,
@@ -23,6 +24,10 @@ export class SlidingWindowRateGovernorService {
     }
 
     timestamps.push(now);
+    if (!this.clientLog.has(clientId) && this.clientLog.size >= this.maxClients) {
+      const oldest = this.clientLog.keys().next().value;
+      if (oldest !== undefined) this.clientLog.delete(oldest);
+    }
     this.clientLog.set(clientId, timestamps);
 
     return {

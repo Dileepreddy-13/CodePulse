@@ -22,6 +22,7 @@ export class AstSemanticCloneDetectorService {
 
     let varCount = 0;
     const identifierMap = new Map<string, string>();
+    const maxIdentifiers = 10000;
 
     return rawTokens.map(token => {
       if (['const', 'let', 'var'].includes(token)) {
@@ -35,6 +36,10 @@ export class AstSemanticCloneDetectorService {
       }
       if (/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(token)) {
         if (!identifierMap.has(token)) {
+          if (identifierMap.size >= maxIdentifiers) {
+            const oldest = identifierMap.keys().next().value;
+            if (oldest !== undefined) identifierMap.delete(oldest);
+          }
           varCount++;
           identifierMap.set(token, 'VAR_' + varCount);
         }

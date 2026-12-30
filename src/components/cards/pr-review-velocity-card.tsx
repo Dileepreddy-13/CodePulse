@@ -127,13 +127,13 @@ export function PrReviewVelocityCard({ stats, className }: PrReviewVelocityCardP
               <div className="relative w-32 h-32 flex items-center justify-center">
                 <svg className="w-full h-full -rotate-90 transform" viewBox="0 0 110 110">
                   <circle cx="55" cy="55" r={radius} fill="transparent" stroke="oklch(1 0 0 / 6%)" strokeWidth="10" />
-                  {segments.map((s, idx) => {
+                  {segments.map((s) => {
                     if (s.pct <= 0) return null;
                     const offset = cumulativeOffset;
                     cumulativeOffset += s.pct * circumference;
                     return (
                       <motion.circle
-                        key={idx}
+                        key={`${s.color}-${s.delay}`}
                         cx="55"
                         cy="55"
                         r={radius}

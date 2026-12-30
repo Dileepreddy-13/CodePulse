@@ -81,6 +81,7 @@ export class SamlSsoService {
   private readonly tenantCache = new Map<string, SamlTenantIdpConfig>();
   // Replay cache tracking consumed SAML Assertion IDs
   private readonly consumedAssertionIds = new Set<string>();
+  private readonly maxConsumedAssertionIds = 50000;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -478,6 +479,10 @@ export class SamlSsoService {
       ] ?? []),
     ];
 
+    if (!this.consumedAssertionIds.has(assertionId) && this.consumedAssertionIds.size >= this.maxConsumedAssertionIds) {
+      const oldest = this.consumedAssertionIds.values().next().value;
+      if (oldest !== undefined) this.consumedAssertionIds.delete(oldest);
+    }
     this.consumedAssertionIds.add(assertionId);
 
     return {

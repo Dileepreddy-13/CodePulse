@@ -35,15 +35,28 @@ export class BatchEmitterService {
   private lastFlushTimestamp: number | null = null;
 
   public registerSink<T = any>(sink: BatchSinkHandler<T>): () => void {
+    if (typeof sink !== 'function') {
+      throw new Error('sink must be a function');
+    }
     this.sinks.add(sink);
     return () => this.sinks.delete(sink);
   }
 
   public async emitBatch<T>(batch: TelemetryBatch<T>): Promise<void> {
+    if (!batch || typeof batch !== 'object') {
+      throw new Error('batch must be an object');
+    }
+    if (!Number.isInteger(batch.count) || batch.count < 0) {
+      throw new Error('batch.count must be a non-negative integer');
+    }
+    if (!Number.isFinite(batch.throughputMultiplier) || batch.throughputMultiplier < 0) {
+      throw new Error('batch.throughputMultiplier must be a finite non-negative number');
+    }
+
     this.totalBatches++;
     this.totalRecords += batch.count;
     this.totalMultiplierSum += batch.throughputMultiplier;
-    this.lastFlushTimestamp = batch.flushedAt;
+    this.lastFlushTimestamp = Number.isFinite(batch.flushedAt) ? batch.flushedAt : Date.now();
 
     this.logger.debug(
       `Emitted batch ${batch.batchId} [${batch.count} records, reason=${batch.flushReason}, multiplier=${batch.throughputMultiplier.toFixed(2)}x, wireBytes=${batch.estimatedWireBytes}]`

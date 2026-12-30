@@ -16,6 +16,7 @@ export interface RolePermit {
 export class EphemeralAdminDelegationService {
   private readonly logger = new Logger(EphemeralAdminDelegationService.name);
   private permits = new Map<string, RolePermit>();
+  private readonly maxPermits = 10000;
 
   public grantEphemeralPermit(permitId: string, granteeId: string, role: string, ttlMs: number): RolePermit {
     if (typeof permitId !== 'string' || permitId.trim().length === 0) {
@@ -46,6 +47,10 @@ export class EphemeralAdminDelegationService {
       role,
       expiresAt: now + ttlMs
     };
+    if (!this.permits.has(permitId) && this.permits.size >= this.maxPermits) {
+      const oldest = this.permits.keys().next().value;
+      if (oldest !== undefined) this.permits.delete(oldest);
+    }
     this.permits.set(permitId, permit);
     this.logger.log(`Granted ephemeral permit ${permitId} for role ${role} to ${granteeId} (TTL: ${ttlMs}ms)`);
     return { ...permit };

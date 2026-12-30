@@ -154,13 +154,18 @@ export class SyntheticBenchmarkService {
 
   // ======================== OPENAPI PARSER & PAYLOAD SYNTHESIZER ========================
 
-  private parseOpenApiSpec(input: Record<string, any> | string): any {
+  private parseOpenApiSpec(input: Record<string, any> | string): Record<string, any> {
     if (typeof input === 'string') {
+      let parsed: unknown;
       try {
-        return JSON.parse(input);
+        parsed = JSON.parse(input);
       } catch (err: any) {
         throw new BadRequestException(`Malformed OpenAPI JSON specification: ${err.message}`);
       }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new BadRequestException('OpenAPI specification must be a JSON object');
+      }
+      return parsed as Record<string, any>;
     }
     return input;
   }
@@ -342,7 +347,10 @@ export class SyntheticBenchmarkService {
     stages: BenchmarkStageDto[],
     payloadExamples: Record<string, any>,
   ): string {
-    const baseUrl = this.sanitizeBaseUrl(dto.baseUrl || 'http://localhost:3000');
+    const fallbackBaseUrl =
+      process.env.APP_URL ||
+      (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:3000');
+    const baseUrl = this.sanitizeBaseUrl(dto.baseUrl || fallbackBaseUrl);
     const p95 = dto.thresholds?.p95LatencyMs || 200;
     const maxErrorRate = dto.thresholds?.maxErrorRate || 0.01;
 

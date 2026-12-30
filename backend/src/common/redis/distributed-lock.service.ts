@@ -49,6 +49,7 @@ export class DistributedLockService implements OnModuleDestroy {
   // Monotonically increasing fencing token generator (prevents zombie lock overwrites)
   private globalFencingSequence = 1000;
   private readonly lastSeenFencingTokens = new Map<string, number>();
+  private readonly maxFencingTokens = 10000;
 
   // In-memory cluster nodes simulating 3 independent Redis nodes (or connected to real Redis)
   private readonly redisInstances: RedisInstanceMock[] = [];
@@ -146,6 +147,10 @@ export class DistributedLockService implements OnModuleDestroy {
       if (successfulNodes.length >= quorum && validityTime > 0) {
         this.globalFencingSequence += 1;
         const fencingToken = this.globalFencingSequence;
+        if (!this.lastSeenFencingTokens.has(resourceKey) && this.lastSeenFencingTokens.size >= this.maxFencingTokens) {
+          const oldest = this.lastSeenFencingTokens.keys().next().value;
+          if (oldest !== undefined) this.lastSeenFencingTokens.delete(oldest);
+        }
         this.lastSeenFencingTokens.set(resourceKey, fencingToken);
 
         const lease: RedlockLease = {

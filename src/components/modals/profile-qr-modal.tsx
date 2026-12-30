@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Dialog,
   DialogContent,
@@ -96,12 +96,21 @@ export function ProfileQrModal({ isOpen, onClose, user }: ProfileQrModalProps) {
 
   const config = FRAME_CONFIGS[frame];
 
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
   const handleCopy = async () => {
     if (!profileUrl) return;
     await navigator.clipboard.writeText(profileUrl);
     setIsCopied(true);
     toast.success("Profile URL copied!");
-    setTimeout(() => setIsCopied(false), 2000);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setIsCopied(false), 2000);
   };
 
   const handleDownload = async () => {

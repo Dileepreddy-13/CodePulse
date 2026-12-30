@@ -153,8 +153,8 @@ export default function DifferentialFuzzingPanel({
 
                                 {summary.disqualificationReasons.length > 0 && (
                                     <ul className="space-y-1 pt-1 text-[11px] text-rose-300">
-                                        {summary.disqualificationReasons.map((reason, idx) => (
-                                            <li key={idx}>• {reason}</li>
+                                        {summary.disqualificationReasons.map((reason) => (
+                                            <li key={reason}>• {reason}</li>
                                         ))}
                                     </ul>
                                 )}

@@ -17,6 +17,7 @@ export interface InFlightMessage {
 export class KafkaConsumerRebalanceHandler {
   private readonly assignedPartitions = new Set<string>();
   private readonly inFlightMessages = new Map<string, InFlightMessage>();
+  private readonly maxInFlightMessages = 10000;
   private isPaused = false;
 
   private partitionKey(tp: TopicPartition): string {
@@ -28,7 +29,12 @@ export class KafkaConsumerRebalanceHandler {
    */
   async onPartitionsAssigned(partitions: TopicPartition[]): Promise<void> {
     for (const p of partitions) {
-      this.assignedPartitions.add(this.partitionKey(p));
+      const key = this.partitionKey(p);
+      if (!this.assignedPartitions.has(key) && this.assignedPartitions.size >= 10000) {
+        const oldest = this.assignedPartitions.values().next().value;
+        if (oldest !== undefined) this.assignedPartitions.delete(oldest);
+      }
+      this.assignedPartitions.add(key);
     }
     this.isPaused = false;
   }
@@ -62,6 +68,10 @@ export class KafkaConsumerRebalanceHandler {
   }
 
   trackMessage(msg: InFlightMessage): void {
+    if (!this.inFlightMessages.has(msg.id) && this.inFlightMessages.size >= this.maxInFlightMessages) {
+      const oldest = this.inFlightMessages.keys().next().value;
+      if (oldest !== undefined) this.inFlightMessages.delete(oldest);
+    }
     this.inFlightMessages.set(msg.id, msg);
   }
 

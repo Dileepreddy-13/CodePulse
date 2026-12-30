@@ -24,8 +24,13 @@ export interface TopologyMap {
 
 export class TopologyMapService {
   private spans = new Map<string, SpanItem>();
+  private readonly maxSpans = 10000;
 
   public ingestSpan(span: SpanItem): void {
+    if (!this.spans.has(span.spanId) && this.spans.size >= this.maxSpans) {
+      const oldest = this.spans.keys().next().value;
+      if (oldest !== undefined) this.spans.delete(oldest);
+    }
     this.spans.set(span.spanId, span);
   }
 

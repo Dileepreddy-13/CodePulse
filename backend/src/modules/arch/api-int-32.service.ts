@@ -12,9 +12,14 @@ export interface ToolExecutionAudit {
 
 export class McpToolSandboxExecutionService {
   private readonly allowedTools = new Set<string>();
+  private readonly maxAllowedTools = 10000;
   private readonly auditLog: ToolExecutionAudit[] = [];
 
   public grantTool(toolName: string): void {
+    if (!this.allowedTools.has(toolName) && this.allowedTools.size >= this.maxAllowedTools) {
+      const oldest = this.allowedTools.values().next().value;
+      if (oldest !== undefined) this.allowedTools.delete(oldest);
+    }
     this.allowedTools.add(toolName);
   }
 

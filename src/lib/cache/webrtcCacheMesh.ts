@@ -103,8 +103,15 @@ export class WebRtcBuildCacheNode {
 
         channel.onmessage = async (event) => {
             if (typeof event.data === 'string') {
-                const msg = JSON.parse(event.data) as { type: string; sha256?: string };
-                if (msg.type === 'CAS_GET_BLOCK' && msg.sha256) {
+                let parsed: unknown;
+                try {
+                    parsed = JSON.parse(event.data);
+                } catch {
+                    return;
+                }
+                if (typeof parsed !== 'object' || parsed === null) return;
+                const msg = parsed as { type?: unknown; sha256?: unknown };
+                if (msg.type === 'CAS_GET_BLOCK' && typeof msg.sha256 === 'string') {
                     const block = this.localCasBlocks.get(msg.sha256);
                     if (block) {
                         // Prefix 64-byte ASCII SHA-256 header + raw binary chunk payload

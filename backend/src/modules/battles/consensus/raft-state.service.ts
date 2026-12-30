@@ -51,6 +51,7 @@ export class RaftStateService implements OnModuleDestroy {
   private readonly heartbeatIntervals = new Map<string, NodeJS.Timeout>();
   private readonly electionTimeouts = new Map<string, NodeJS.Timeout>();
   private readonly partitionedNodes = new Set<string>();
+  private readonly maxPartitionedNodes = 10000;
 
   // Heartbeat interval 150ms as per requirements
   public static readonly HEARTBEAT_INTERVAL_MS = 150;
@@ -398,7 +399,13 @@ export class RaftStateService implements OnModuleDestroy {
    * Simulates network partition isolating specific pods.
    */
   public simulatePartition(isolatedNodeIds: string[]): void {
-    isolatedNodeIds.forEach((id) => this.partitionedNodes.add(id));
+    isolatedNodeIds.forEach((id) => {
+      if (!this.partitionedNodes.has(id) && this.partitionedNodes.size >= this.maxPartitionedNodes) {
+        const oldest = this.partitionedNodes.values().next().value;
+        if (oldest !== undefined) this.partitionedNodes.delete(oldest);
+      }
+      this.partitionedNodes.add(id);
+    });
     this.logger.warn(`[RAFT] Network partition isolated nodes: ${isolatedNodeIds.join(', ')}`);
   }
 

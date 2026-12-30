@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Volume2, FileCode, Sparkles, X } from 'lucide-react';
 
 interface VoiceDialogProps {
@@ -21,13 +21,22 @@ export const VoiceDialog: React.FC<VoiceDialogProps> = ({
   const [response, setResponse] = useState<string | null>(null);
   const [referencedFiles, setReferencedFiles] = useState<string[]>([]);
 
+  const listenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (listenTimerRef.current) clearTimeout(listenTimerRef.current);
+    };
+  }, []);
+
   if (!isOpen) return null;
 
   const toggleListening = () => {
     if (!isListening) {
       setIsListening(true);
       setTranscript('How does the battle state machine handle network reconnects?');
-      setTimeout(() => {
+      if (listenTimerRef.current) clearTimeout(listenTimerRef.current);
+      listenTimerRef.current = setTimeout(() => {
         setIsListening(false);
         setResponse(
           'The battle arena uses a distributed Raft consensus state machine and write-ahead logs to replay uncommitted frames upon player reconnection.'

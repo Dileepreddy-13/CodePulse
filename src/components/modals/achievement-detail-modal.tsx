@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -81,12 +81,21 @@ export function AchievementDetailModal({
     window.open(twitterIntentUrl, "_blank", "noopener,noreferrer,width=600,height=400");
   };
 
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(shareUrl);
       setHasCopiedLink(true);
       toast.success("Achievement link copied to clipboard.");
-      setTimeout(() => setHasCopiedLink(false), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setHasCopiedLink(false), 2000);
     } catch {
       toast.error("Failed to copy link.");
     }
@@ -98,7 +107,8 @@ export function AchievementDetailModal({
       await navigator.clipboard.writeText(markdown);
       setHasCopiedMarkdown(true);
       toast.success("Markdown snippet copied to clipboard.");
-      setTimeout(() => setHasCopiedMarkdown(false), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setHasCopiedMarkdown(false), 2000);
     } catch {
       toast.error("Failed to copy Markdown.");
     }

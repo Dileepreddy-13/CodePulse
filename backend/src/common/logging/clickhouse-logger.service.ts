@@ -109,7 +109,7 @@ export class ClickHouseLoggerService implements OnModuleInit, OnApplicationShutd
     const start = performance.now();
     const limit = params.limit || 100;
 
-    const regex = params.regex ? new RegExp(params.regex, 'i') : null;
+    const regex = params.regex && params.regex.length <= 256 ? new RegExp(params.regex, 'i') : null;
     const fromTime = params.from ? new Date(params.from).getTime() : 0;
     const toTime = params.to ? new Date(params.to).getTime() : Infinity;
 

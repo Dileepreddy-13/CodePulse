@@ -93,5 +93,5 @@ export function recommendRepositories(
     return DEFAULT_STARTER_REPOS.slice(0, limit);
   }
 
-  return scored.sort((a, b) => b.score - a.score || b.stars - a.stars).slice(0, limit);
+  return [...scored].sort((a, b) => b.score - a.score || b.stars - a.stars).slice(0, limit);
 }

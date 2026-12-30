@@ -4,6 +4,7 @@ import { Injectable, Logger } from '@nestjs/common';
 export class ShardRouterMigrationService {
   private readonly logger = new Logger(ShardRouterMigrationService.name);
   private tenantToShard = new Map<string, string>(); // tenantId -> shardId
+  private readonly maxTenants = 10000;
 
   public assignShard(tenantId: string, shardId: string): void {
     if (typeof tenantId !== 'string' || tenantId.trim().length === 0) {
@@ -11,6 +12,10 @@ export class ShardRouterMigrationService {
     }
     if (typeof shardId !== 'string' || shardId.trim().length === 0) {
       throw new Error('shardId must be a non-empty string');
+    }
+    if (!this.tenantToShard.has(tenantId) && this.tenantToShard.size >= this.maxTenants) {
+      const oldest = this.tenantToShard.keys().next().value;
+      if (oldest !== undefined) this.tenantToShard.delete(oldest);
     }
     this.tenantToShard.set(tenantId, shardId);
   }

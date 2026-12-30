@@ -36,7 +36,7 @@ export class DeveloperOnboardingWizardService {
   public validateNodeVersion(versionString: string): { valid: boolean; majorVersion: number; message: string } {
     const clean = versionString.startsWith('v') ? versionString.slice(1) : versionString;
     const major = parseInt(clean.split('.')[0], 10);
-    const valid = !isNaN(major) && major >= this.minNodeMajorVersion;
+    const valid = Number.isFinite(major) && major >= this.minNodeMajorVersion;
 
     return {
       valid,

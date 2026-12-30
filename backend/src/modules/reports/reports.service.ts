@@ -50,14 +50,19 @@ export class ReportsService {
   }
 
   async getSystemReport() {
-    const [totalUsers, totalBattles, activeBattles, totalChallenges, activeChallenges] =
-      await Promise.all([
+    const [uRes, bRes, abRes, cRes, acRes] =
+      await Promise.allSettled([
         this.prisma.user.count(),
         this.prisma.battle.count(),
         this.prisma.battle.count({ where: { status: 'ACTIVE' } }),
         this.prisma.challenge.count(),
         this.prisma.challenge.count({ where: { expiresAt: { gt: new Date() } } }),
       ]);
+    const totalUsers = uRes.status === 'fulfilled' ? uRes.value : 0;
+    const totalBattles = bRes.status === 'fulfilled' ? bRes.value : 0;
+    const activeBattles = abRes.status === 'fulfilled' ? abRes.value : 0;
+    const totalChallenges = cRes.status === 'fulfilled' ? cRes.value : 0;
+    const activeChallenges = acRes.status === 'fulfilled' ? acRes.value : 0;
 
     return {
       systemStatus: 'Healthy',

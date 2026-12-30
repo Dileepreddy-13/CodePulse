@@ -11,7 +11,7 @@ export class DeepHealthCheckMultiplexerService {
     const results: Record<string, boolean> = {};
     let allHealthy = true;
 
-    await Promise.all(
+    await Promise.allSettled(
       checks.map(async item => {
         try {
           const timeoutPromise = new Promise<boolean>((_, reject) =>

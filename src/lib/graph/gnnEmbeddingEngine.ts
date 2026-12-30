@@ -328,7 +328,7 @@ export function buildDeveloperIntelligenceReport(
             });
         }
     }
-    latentGaps.sort((a, b) => b.gapSeverity - a.gapSeverity);
+    const sortedLatentGaps = [...latentGaps].sort((a, b) => b.gapSeverity - a.gapSeverity);
 
     // 3. Automated Hyper-Compatible Mentor-Mentee Pairing
     const mentorPairings: MentorPairingRecommendation[] = [];
@@ -439,7 +439,7 @@ export function buildDeveloperIntelligenceReport(
         fullName: targetDev.fullName,
         embedding16d: devEmbedding,
         radarAxes,
-        latentGaps,
+        latentGaps: sortedLatentGaps,
         mentorPairings,
         jobMatches,
         graphBackend: snapshot.backend,

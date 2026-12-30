@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 export interface ScheduledJob<T = any> {
   id: string;
   payload: T;
@@ -31,7 +33,7 @@ export class PriorityJobQueueLotteryScheduler<T = any> {
     });
 
     const totalTickets = ticketWeights.reduce((a, b) => a + b, 0);
-    const winningTicket = Math.random() * totalTickets;
+    const winningTicket = (randomInt(0, 1_000_000) / 1_000_000) * totalTickets;
 
     let cumulative = 0;
     for (let i = 0; i < this.jobs.length; i++) {
