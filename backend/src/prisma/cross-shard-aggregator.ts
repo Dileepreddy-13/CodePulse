@@ -13,7 +13,10 @@ export class CrossShardAggregator {
     sortField: keyof T,
     ascending: boolean = false,
   ): Promise<T[]> {
-    const results = await Promise.all(shardQueries.map((q) => q()));
+    const settled = await Promise.allSettled(shardQueries.map((q) => q()));
+    const results = settled
+      .filter((r): r is PromiseFulfilledResult<T[]> => r.status === 'fulfilled')
+      .map((r) => r.value);
     const flattened = results.flat();
 
     return flattened.sort((a, b) => {
