@@ -342,6 +342,12 @@ export class ScyllaDbTelemetryService implements OnModuleInit, OnModuleDestroy {
       const partitionKey = this.getPartitionKey(item.battleId, item.bucketHour!);
       let partitionRows = this.inMemoryPartitions.get(partitionKey);
       if (!partitionRows) {
+        if (this.inMemoryPartitions.size >= 5000) {
+          const oldestPartition = this.inMemoryPartitions.keys().next().value;
+          if (oldestPartition !== undefined) {
+            this.inMemoryPartitions.delete(oldestPartition);
+          }
+        }
         partitionRows = [];
         this.inMemoryPartitions.set(partitionKey, partitionRows);
       }
