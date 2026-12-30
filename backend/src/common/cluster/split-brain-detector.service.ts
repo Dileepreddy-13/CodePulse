@@ -319,6 +319,10 @@ export class SplitBrainDetectorService implements OnModuleInit, OnModuleDestroy 
    */
   public simulatePartition(targetNodeIds: string[], isolateSelf = false): void {
     for (const id of targetNodeIds) {
+      if (!this.simulatedPartitions.has(id) && this.simulatedPartitions.size >= 10000) {
+        const oldest = this.simulatedPartitions.values().next().value;
+        if (oldest !== undefined) this.simulatedPartitions.delete(oldest);
+      }
       this.simulatedPartitions.add(id);
     }
     this.simulatedLocalIsolation = isolateSelf;
