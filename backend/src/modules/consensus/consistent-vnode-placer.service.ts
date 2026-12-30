@@ -10,6 +10,7 @@ export class ConsistentVnodePlacerService {
   private readonly vnodesPerNode: number;
   private readonly ring: Array<{ hash: number; nodeId: string }> = [];
   private readonly nodes = new Set<string>();
+  private readonly maxNodes = 10000;
 
   constructor(vnodesPerNode = 64) {
     this.vnodesPerNode = vnodesPerNode;
@@ -21,6 +22,10 @@ export class ConsistentVnodePlacerService {
 
   public addNode(nodeId: string): void {
     if (this.nodes.has(nodeId)) return;
+    if (this.nodes.size >= this.maxNodes) {
+      const oldest = this.nodes.values().next().value;
+      if (oldest !== undefined) this.removeNode(oldest);
+    }
     this.nodes.add(nodeId);
     for (let i = 0; i < this.vnodesPerNode; i++) {
       this.ring.push({ hash: this.hash32(`${nodeId}#v${i}`), nodeId });
