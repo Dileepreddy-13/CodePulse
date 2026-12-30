@@ -310,7 +310,10 @@ export class ShardingRouterService implements OnModuleInit, OnModuleDestroy {
       }
     });
 
-    const gatheredResults = await Promise.all(promises);
+    const settled = await Promise.allSettled(promises);
+    const gatheredResults = settled
+      .filter((r): r is PromiseFulfilledResult<T[]> => r.status === 'fulfilled')
+      .map((r) => r.value);
     const flattened = gatheredResults.flat();
 
     if (sortFn) {
