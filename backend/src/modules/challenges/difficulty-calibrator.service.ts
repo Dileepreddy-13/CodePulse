@@ -500,9 +500,16 @@ export class DifficultyCalibratorService {
 
     // Pre-fetch player battle ratings to avoid N+1 queries
     const allUserIds = new Set<string>();
+    const addBoundedUserId = (userId: string) => {
+      if (!allUserIds.has(userId) && allUserIds.size >= 50000) {
+        const oldest = allUserIds.values().next().value;
+        if (oldest !== undefined) allUserIds.delete(oldest);
+      }
+      allUserIds.add(userId);
+    };
     for (const c of challenges) {
-      c.users?.forEach((u: { userId: string }) => allUserIds.add(u.userId));
-      c.submissions?.forEach((s: { userId: string }) => allUserIds.add(s.userId));
+      c.users?.forEach((u: { userId: string }) => addBoundedUserId(u.userId));
+      c.submissions?.forEach((s: { userId: string }) => addBoundedUserId(s.userId));
     }
 
     const battleRatings = await this.prisma.battleRating.findMany({
