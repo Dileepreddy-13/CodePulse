@@ -23,6 +23,7 @@ export class HighSpeedRegexMatcherService {
   public register(id: string, pattern: string, flags: string = 'g'): boolean {
     const isSafe = this.isPatternSafe(pattern);
     try {
+      if (pattern.length > 256) throw new Error('Pattern exceeds maximum length of 256');
       const regex = new RegExp(pattern, flags);
       this.cache.set(id, {
         id,
