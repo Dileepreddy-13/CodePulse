@@ -257,8 +257,9 @@ export class VerificationCoordinatorService {
       const loopBody = match[3];
 
       // Check if loopVar is modified inside loopBody
+      const escapedLoopVar = loopVar.slice(0, 64).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const varModified =
-        new RegExp(`\\b${loopVar}\\s*(?:\\+\\+|--|\\+=|-=|\\*=|\\/=|=[^=])`).test(loopBody) ||
+        new RegExp(`\\b${escapedLoopVar}\\s*(?:\\+\\+|--|\\+=|-=|\\*=|\\/=|=[^=])`).test(loopBody) ||
         loopBody.includes('break') ||
         loopBody.includes('return');
 
