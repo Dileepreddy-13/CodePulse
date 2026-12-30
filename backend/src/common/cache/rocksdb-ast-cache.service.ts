@@ -40,6 +40,10 @@ export class RocksDbAstCacheService implements OnModuleDestroy {
       if (oldest !== undefined) this.cache.delete(oldest);
     }
     this.cache.set(hash, entry);
+    if (!this.bloomFilter.has(hash) && this.bloomFilter.size >= 50000) {
+      const oldestBloom = this.bloomFilter.values().next().value;
+      if (oldestBloom !== undefined) this.bloomFilter.delete(oldestBloom);
+    }
     this.bloomFilter.add(hash);
     return hash;
   }
