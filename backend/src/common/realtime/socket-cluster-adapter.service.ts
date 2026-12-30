@@ -14,6 +14,7 @@ export interface BufferedEvent {
 export class ClusteredSocketAdapterService {
   private readonly roomBuffers = new Map<string, BufferedEvent[]>();
   private readonly maxBufferSize = 50;
+  private readonly maxRooms = 10000;
   private eventSequence = 1;
 
   publishEvent(room: string, event: string, data: unknown): BufferedEvent {
@@ -27,6 +28,10 @@ export class ClusteredSocketAdapterService {
 
     let buf = this.roomBuffers.get(room);
     if (!buf) {
+      if (this.roomBuffers.size >= this.maxRooms) {
+        const oldest = this.roomBuffers.keys().next().value;
+        if (oldest !== undefined) this.roomBuffers.delete(oldest);
+      }
       buf = [];
       this.roomBuffers.set(room, buf);
     }
