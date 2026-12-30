@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -95,12 +95,21 @@ export function BadgeCredentialModal({
     window.open(linkedinUrl, "_blank", "noopener,noreferrer");
   };
 
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
   const handleCopyVerificationLink = async () => {
     try {
       await navigator.clipboard.writeText(verificationUrl);
       setCopied(true);
       toast.success("Public verification URL copied to clipboard.");
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error("Failed to copy verification link.");
     }
