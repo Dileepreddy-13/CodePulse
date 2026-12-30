@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState, useRef } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import Link from "next/link";
 import {
   Award,
@@ -102,12 +102,21 @@ export default function ResumeBuilderPage() {
   const [isCopied, setIsCopied] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
 
+  const printTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (printTimerRef.current) clearTimeout(printTimerRef.current);
+    };
+  }, []);
+
   // Handle Download PDF via browser print pipeline
   const handleDownloadPdf = () => {
     setIsPrinting(true);
     toast.info("Preparing ATS-optimized printable resume document...");
 
-    setTimeout(() => {
+    if (printTimerRef.current) clearTimeout(printTimerRef.current);
+    printTimerRef.current = setTimeout(() => {
       setIsPrinting(false);
       if (typeof window !== "undefined") {
         try {
