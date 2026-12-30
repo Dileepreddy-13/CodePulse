@@ -28,7 +28,12 @@ export class KafkaConsumerRebalanceHandler {
    */
   async onPartitionsAssigned(partitions: TopicPartition[]): Promise<void> {
     for (const p of partitions) {
-      this.assignedPartitions.add(this.partitionKey(p));
+      const key = this.partitionKey(p);
+      if (!this.assignedPartitions.has(key) && this.assignedPartitions.size >= 10000) {
+        const oldest = this.assignedPartitions.values().next().value;
+        if (oldest !== undefined) this.assignedPartitions.delete(oldest);
+      }
+      this.assignedPartitions.add(key);
     }
     this.isPaused = false;
   }
