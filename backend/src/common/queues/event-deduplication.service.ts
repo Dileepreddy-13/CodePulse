@@ -188,4 +188,8 @@ export class EventDeduplicationService {
       this.rotationTimer = null;
     }
   }
+
+  public onModuleDestroy(): void {
+    this.destroy();
+  }
 }
