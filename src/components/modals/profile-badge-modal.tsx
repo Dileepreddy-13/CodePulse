@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
   Dialog,
@@ -37,12 +37,21 @@ export function ProfileBadgeModal({ isOpen, onClose, user }: ProfileBadgeModalPr
   const markdownSnippet = `[![CodePulse Stats](${badgeUrl})](${profileUrl})`;
   const htmlSnippet = `<a href="${profileUrl}"><img src="${badgeUrl}" alt="CodePulse Developer Stats" /></a>`;
 
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
   const copyToClipboard = async (text: string, type: "markdown" | "html" | "url", label: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedType(type);
       toast.success(`${label} copied to clipboard.`);
-      setTimeout(() => setCopiedType(null), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedType(null), 2000);
     } catch {
       toast.error("Failed to copy snippet. Please copy manually.");
     }
