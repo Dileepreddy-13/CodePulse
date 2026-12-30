@@ -179,4 +179,10 @@ export class MultiplexedGrpcStreamService {
   public getSession(executionId: string): ActiveExecutionSession | undefined {
     return this.sessions.get(executionId);
   }
+
+  public onModuleDestroy(): void {
+    for (const executionId of Array.from(this.sessions.keys())) {
+      this.closeSession(executionId);
+    }
+  }
 }
