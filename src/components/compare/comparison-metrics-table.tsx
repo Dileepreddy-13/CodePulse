@@ -641,28 +641,28 @@ export function ComparisonMetricsTable({
             </tr>
           </thead>
           <MetricSection title="Profile & Ranking" icon={Award}>
-            {metrics.slice(0, 2).map((metric, i) => (
-              <MetricRow key={i} {...metric} />
+            {metrics.slice(0, 2).map((metric) => (
+              <MetricRow key={metric.label} {...metric} />
             ))}
           </MetricSection>
           <MetricSection title="Contribution Activity" icon={GitCommitHorizontal}>
-            {metrics.slice(2, 6).map((metric, i) => (
-              <MetricRow key={i + 2} {...metric} />
+            {metrics.slice(2, 6).map((metric) => (
+              <MetricRow key={metric.label} {...metric} />
             ))}
           </MetricSection>
           <MetricSection title="Community & Reach" icon={Users}>
-            {metrics.slice(6, 8).map((metric, i) => (
-              <MetricRow key={i + 6} {...metric} />
+            {metrics.slice(6, 8).map((metric) => (
+              <MetricRow key={metric.label} {...metric} />
             ))}
           </MetricSection>
           <MetricSection title="Consistency & Streaks" icon={Flame}>
-            {metrics.slice(8, 10).map((metric, i) => (
-              <MetricRow key={i + 8} {...metric} />
+            {metrics.slice(8, 10).map((metric) => (
+              <MetricRow key={metric.label} {...metric} />
             ))}
           </MetricSection>
           <MetricSection title="Code Volume" icon={Code2}>
-            {metrics.slice(10).map((metric, i) => (
-              <MetricRow key={i + 10} {...metric} />
+            {metrics.slice(10).map((metric) => (
+              <MetricRow key={metric.label} {...metric} />
             ))}
           </MetricSection>
           {battleMetrics && (
