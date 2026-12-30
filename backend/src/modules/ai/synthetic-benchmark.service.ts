@@ -154,13 +154,18 @@ export class SyntheticBenchmarkService {
 
   // ======================== OPENAPI PARSER & PAYLOAD SYNTHESIZER ========================
 
-  private parseOpenApiSpec(input: Record<string, any> | string): any {
+  private parseOpenApiSpec(input: Record<string, any> | string): Record<string, any> {
     if (typeof input === 'string') {
+      let parsed: unknown;
       try {
-        return JSON.parse(input);
+        parsed = JSON.parse(input);
       } catch (err: any) {
         throw new BadRequestException(`Malformed OpenAPI JSON specification: ${err.message}`);
       }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new BadRequestException('OpenAPI specification must be a JSON object');
+      }
+      return parsed as Record<string, any>;
     }
     return input;
   }
