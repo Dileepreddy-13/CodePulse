@@ -97,7 +97,7 @@ export class TaskDagWorkflowExecutorService {
       }
 
       // Execute ready tasks concurrently
-      await Promise.all(
+      await Promise.allSettled(
         readyTasks.map(async task => {
           const report = reports.get(task.id)!;
           report.status = 'RUNNING';
