@@ -71,6 +71,9 @@ export class TaskDagWorkflowExecutorService {
     const reports = new Map<string, TaskExecutionReport>();
     const completed = new Set<string>();
     const failed = new Set<string>();
+    if (tasks.length > 50000) {
+      throw new BadRequestException('Task DAG exceeds maximum allowed size of 50000 tasks');
+    }
 
     for (const t of tasks) {
       reports.set(t.id, { taskId: t.id, status: 'PENDING', durationMs: 0 });
