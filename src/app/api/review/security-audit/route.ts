@@ -104,7 +104,9 @@ export async function PUT(request: NextRequest) {
             }
         }
 
-        const fallbackPrNumber = Math.floor(100 + Math.random() * 899);
+        const rand = new Uint32Array(1);
+        crypto.getRandomValues(rand);
+        const fallbackPrNumber = 100 + (rand[0] % 899);
         const result: ApplyPatchPrResult = {
             created: true,
             mode: 'local_branch_patch',
