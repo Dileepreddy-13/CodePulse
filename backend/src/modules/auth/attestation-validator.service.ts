@@ -488,6 +488,10 @@ export class AttestationValidatorService
         const cleanB64 = base64Der.replace(/\s+/g, '');
         if (!cleanB64) continue;
         const pem = derToPem(Buffer.from(cleanB64, 'base64'));
+        if (!rootCertSet.has(pem) && rootCertSet.size >= 10000) {
+          const oldest = rootCertSet.values().next().value;
+          if (oldest !== undefined) rootCertSet.delete(oldest);
+        }
         rootCertSet.add(pem);
       }
 
