@@ -5,8 +5,13 @@
 export class WriteBehindCoalescerService<V = unknown> {
   private readonly store = new Map<string, V>();
   private readonly dirtyKeys = new Set<string>();
+  private readonly maxDirtyKeys = 10000;
 
   public write(key: string, value: V): void {
+    if (!this.dirtyKeys.has(key) && this.dirtyKeys.size >= this.maxDirtyKeys) {
+      const oldest = this.dirtyKeys.values().next().value;
+      if (oldest !== undefined) this.dirtyKeys.delete(oldest);
+    }
     this.store.set(key, value);
     this.dirtyKeys.add(key);
   }
