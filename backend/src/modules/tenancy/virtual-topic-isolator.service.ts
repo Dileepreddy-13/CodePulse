@@ -22,14 +22,27 @@ export class VirtualTopicIsolatorService {
     authorized: boolean;
     physicalTopicName: string | null;
   } {
-    const expectedToken = this.generateTenantToken(tenantId);
-    if (token !== expectedToken) {
+    if (
+      typeof virtualTopic !== 'string' ||
+      typeof tenantId !== 'string' ||
+      typeof token !== 'string' ||
+      token.length === 0
+    ) {
       return { authorized: false, physicalTopicName: null };
     }
 
-    // Physical topic isolated namespace: tenant-<tenantId>.<virtualTopic>
     const sanitizedTenant = tenantId.replace(/[^a-zA-Z0-9_-]/g, '');
-    const sanitizedVirtual = virtualTopic.replace(/[^a-zA-Z0-9_.-]/g, '');
+    const sanitizedVirtual = virtualTopic.replace(/[^a-zA-Z0-9_.-]/g, '').replace(/^\.+|\.+$/g, '');
+    if (sanitizedTenant.length === 0 || sanitizedVirtual.length === 0 || sanitizedVirtual.includes('..')) {
+      return { authorized: false, physicalTopicName: null };
+    }
+
+    const expectedToken = this.generateTenantToken(tenantId);
+    const expectedBuf = Buffer.from(expectedToken, 'utf8');
+    const providedBuf = Buffer.from(token, 'utf8');
+    if (expectedBuf.length !== providedBuf.length || !crypto.timingSafeEqual(expectedBuf, providedBuf)) {
+      return { authorized: false, physicalTopicName: null };
+    }
 
     return {
       authorized: true,
