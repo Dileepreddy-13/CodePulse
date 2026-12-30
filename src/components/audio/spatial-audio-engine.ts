@@ -70,6 +70,9 @@ export class SpatialAudioEngine {
    * Initializes or resumes the AudioContext upon user gesture.
    */
   public async ensureContext(): Promise<AudioContext> {
+    if (typeof window === 'undefined') {
+      throw new Error('Web Audio API is not supported in this environment');
+    }
     if (!this.ctx) {
       const rawWebkitAudio: unknown = Reflect.get(window, 'webkitAudioContext');
       const AudioCtxClass =
