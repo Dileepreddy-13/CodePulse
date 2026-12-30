@@ -13,8 +13,8 @@ export class NeuralCommentaryStreamFilter {
   private readonly blockedTerms: RegExp[];
 
   constructor(blockedTerms: string[] = ['password', 'secret', 'api_key', 'token']) {
-    this.blockedTerms = blockedTerms.map(
-      (term) => new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'gi'),
+    this.blockedTerms = blockedTerms.slice(0, 100).map(
+      (term) => new RegExp(`\\b${term.slice(0, 128).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'gi'),
     );
   }
 
