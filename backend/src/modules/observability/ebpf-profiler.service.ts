@@ -92,7 +92,7 @@ export class EbpfProfilerService {
       if (lastSpace === -1) continue;
       const stack = line.substring(0, lastSpace);
       const count = parseInt(line.substring(lastSpace + 1), 10);
-      if (!isNaN(count)) {
+      if (Number.isFinite(count)) {
         this.sampleBuffer.set(stack, (this.sampleBuffer.get(stack) || 0) + count);
       }
     }
