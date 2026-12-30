@@ -21,8 +21,13 @@ export interface MultiplexedHealthReport {
 export class DeepHealthCheckService {
   public async probeAll(dependencies: DependencyCheck[]): Promise<MultiplexedHealthReport> {
     const startTime = Date.now();
-    const results = await Promise.all(
+    const settled = await Promise.allSettled(
       dependencies.map(dep => this.probeSingle(dep))
+    );
+    const results = settled.map((r, i) =>
+      r.status === 'fulfilled'
+        ? r.value
+        : { name: dependencies[i].name, status: 'DOWN' as const, latencyMs: 0, error: 'Probe failed' }
     );
 
     const depMap: Record<string, DependencyStatus> = {};

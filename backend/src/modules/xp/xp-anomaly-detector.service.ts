@@ -50,7 +50,7 @@ export class XpAnomalyDetectorService {
 
     const where = query.status ? { status: query.status } : {};
 
-    const [alerts, total] = await Promise.all([
+    const [alertsRes, totalRes] = await Promise.allSettled([
       this.prisma.xpFraudAlert.findMany({
         where,
         orderBy: { createdAt: 'desc' },
@@ -59,6 +59,8 @@ export class XpAnomalyDetectorService {
       }),
       this.prisma.xpFraudAlert.count({ where }),
     ]);
+    const alerts = alertsRes.status === 'fulfilled' ? alertsRes.value : [];
+    const total = totalRes.status === 'fulfilled' ? totalRes.value : alerts.length;
 
     return {
       alerts,

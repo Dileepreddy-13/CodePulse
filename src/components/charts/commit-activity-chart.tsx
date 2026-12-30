@@ -39,6 +39,7 @@ function subscribeTimeframe(callback: () => void): () => void {
 }
 
 function getStoredTimeframeSnapshot(): TimeframeOption {
+  if (typeof window === 'undefined') return '1M';
   try {
     const saved = localStorage.getItem(STORAGE_KEY) as TimeframeOption | null;
     if (saved && TIMEFRAMES.some((t) => t.id === saved)) {

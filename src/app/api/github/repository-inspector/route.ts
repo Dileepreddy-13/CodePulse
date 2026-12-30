@@ -11,6 +11,7 @@ function githubFetch(path: string) {
       Accept: "application/vnd.github+json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
+    signal: AbortSignal.timeout(10000),
     next: { revalidate: 3600 },
   });
 }

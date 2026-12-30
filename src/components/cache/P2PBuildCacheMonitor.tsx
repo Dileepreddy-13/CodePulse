@@ -32,8 +32,11 @@ export default function P2PBuildCacheMonitor() {
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
     useEffect(() => {
+        const peerSuffix = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID().slice(0, 8)
+            : String(Date.now());
         const node = new WebRtcBuildCacheNode(
-            `browser_peer_${Math.random().toString(36).slice(2, 7)}`,
+            `browser_peer_${peerSuffix}`,
             'ap-south-1'
         );
         meshNodeRef.current = node;

@@ -24,8 +24,14 @@ export class TournamentBracketStreamingChunkerService {
   public reassemble(chunks: string[]): BracketMatch[] {
     const allMatches: BracketMatch[] = [];
     for (const c of chunks) {
-      const parsed = JSON.parse(c);
-      allMatches.push(...parsed.matches);
+      try {
+        const parsed = JSON.parse(c) as { matches?: BracketMatch[] };
+        if (Array.isArray(parsed?.matches)) {
+          allMatches.push(...parsed.matches);
+        }
+      } catch {
+        // Skip malformed chunk payloads
+      }
     }
     return allMatches;
   }

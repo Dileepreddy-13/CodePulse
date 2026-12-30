@@ -35,6 +35,6 @@ export class KMeansInertiaClusterService {
       }
       if (!moved) break;
     }
-    return centroids.sort((a, b) => a - b);
+    return [...centroids].sort((a, b) => a - b);
   }
 }

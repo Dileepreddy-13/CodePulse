@@ -56,6 +56,7 @@ export class NatsJetStreamService implements OnModuleInit, OnApplicationShutdown
   private isDraining = false;
 
   private readonly streams = new Map<string, StreamConfig>();
+  private readonly maxStreams = 10000;
   private readonly consumers = new Map<
     string,
     {
@@ -127,6 +128,10 @@ export class NatsJetStreamService implements OnModuleInit, OnApplicationShutdown
    * Asserts/creates a persistent JetStream stream definition.
    */
   async assertStream(config: StreamConfig): Promise<void> {
+    if (!this.streams.has(config.name) && this.streams.size >= this.maxStreams) {
+      const oldest = this.streams.keys().next().value;
+      if (oldest !== undefined) this.streams.delete(oldest);
+    }
     this.streams.set(config.name, config);
     if (!this.messageStore.has(config.name)) {
       this.messageStore.set(config.name, []);

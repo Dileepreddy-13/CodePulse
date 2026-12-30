@@ -11,6 +11,6 @@ export class ReplicaLoadBalancerService {
     }
 
     // Select replica with lowest lag and least active queries
-    return eligible.sort((a, b) => a.lagSeconds - b.lagSeconds || a.activeQueries - b.activeQueries)[0];
+    return [...eligible].sort((a, b) => a.lagSeconds - b.lagSeconds || a.activeQueries - b.activeQueries)[0];
   }
 }

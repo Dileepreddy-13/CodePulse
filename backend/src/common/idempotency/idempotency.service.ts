@@ -19,6 +19,7 @@ export class IdempotencyService {
   private readonly logger = new Logger(IdempotencyService.name);
   private readonly inMemoryCache = new Map<string, StoredIdempotencyRecord>();
   private readonly expirations = new Map<string, number>();
+  private readonly maxCacheSize = 10000;
 
   constructor(@Optional() private readonly redis?: RedisService) {}
 
@@ -114,6 +115,13 @@ export class IdempotencyService {
       payloadHash,
       createdAt: now,
     };
+    if (!this.inMemoryCache.has(key) && this.inMemoryCache.size >= this.maxCacheSize) {
+      const oldest = this.inMemoryCache.keys().next().value;
+      if (oldest !== undefined) {
+        this.inMemoryCache.delete(oldest);
+        this.expirations.delete(oldest);
+      }
+    }
     this.inMemoryCache.set(key, newRecord);
     this.expirations.set(key, now + ttlSeconds * 1000);
 

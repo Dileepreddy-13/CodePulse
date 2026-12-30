@@ -2194,7 +2194,10 @@ export class BattlesGateway
   }
 
   async flushPendingAnalyses(): Promise<CadenceEvaluationResult[]> {
-    return Promise.all(Array.from(this.pendingAnalyses.values()));
+    const settled = await Promise.allSettled(Array.from(this.pendingAnalyses.values()));
+    return settled
+      .filter((r): r is PromiseFulfilledResult<CadenceEvaluationResult> => r.status === 'fulfilled')
+      .map((r) => r.value);
   }
 
   private getOrCreateRoomCode(roomId: string): number {

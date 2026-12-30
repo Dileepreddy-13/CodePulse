@@ -128,13 +128,17 @@ export class WebAuthnService {
 
     // Parse clientDataJSON
     try {
-      const clientData = JSON.parse(
+      const clientData: unknown = JSON.parse(
         Buffer.from(dto.clientDataJSON, 'base64url').toString('utf8'),
       );
-      if (clientData.type !== 'webauthn.create') {
-        throw new BadRequestException(`Invalid clientData type: ${clientData.type}`);
+      if (!clientData || typeof clientData !== 'object' || Array.isArray(clientData)) {
+        throw new BadRequestException('Malformed clientDataJSON payload');
       }
-      if (clientData.challenge !== pending.challenge) {
+      const data = clientData as Record<string, unknown>;
+      if (data.type !== 'webauthn.create') {
+        throw new BadRequestException(`Invalid clientData type: ${String(data.type)}`);
+      }
+      if (data.challenge !== pending.challenge) {
         throw new BadRequestException('Cryptographic challenge mismatch');
       }
     } catch (err: unknown) {

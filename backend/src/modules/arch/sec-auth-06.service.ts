@@ -45,6 +45,12 @@ export class HierarchicalRbacEvaluatorService {
       }
     }
 
+    if (!this.resolutionCache.has(role) && this.resolutionCache.size >= 1000) {
+      const oldestRole = this.resolutionCache.keys().next().value;
+      if (oldestRole !== undefined) {
+        this.resolutionCache.delete(oldestRole);
+      }
+    }
     this.resolutionCache.set(role, resolved);
     return resolved;
   }

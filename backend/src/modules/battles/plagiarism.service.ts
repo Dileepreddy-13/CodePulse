@@ -237,7 +237,12 @@ export class PlagiarismService {
       for (const h of hashes) {
         if (h <= minHash) minHash = h;
       }
-      fingerprints.add(minHash.toString(16));
+      const fp = minHash.toString(16);
+      if (!fingerprints.has(fp) && fingerprints.size >= 10000) {
+        const oldest = fingerprints.values().next().value;
+        if (oldest !== undefined) fingerprints.delete(oldest);
+      }
+      fingerprints.add(fp);
       return Array.from(fingerprints);
     }
 
@@ -252,7 +257,12 @@ export class PlagiarismService {
         }
       }
 
-      fingerprints.add(minHash.toString(16));
+      const fp = minHash.toString(16);
+      if (!fingerprints.has(fp) && fingerprints.size >= 10000) {
+        const oldest = fingerprints.values().next().value;
+        if (oldest !== undefined) fingerprints.delete(oldest);
+      }
+      fingerprints.add(fp);
     }
 
     return Array.from(fingerprints);

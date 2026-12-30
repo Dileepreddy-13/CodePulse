@@ -105,6 +105,7 @@ export class AntiBotService {
   private readonly logs: AntiCheatLogEntry[] = [];
   private readonly moderatorAlerts: AntiCheatLogEntry[] = [];
   private readonly pausedBattles = new Set<string>();
+  private readonly maxPausedBattles = 10000;
 
   async analyzeCadenceAsync(params: {
     battleId: string;
@@ -131,7 +132,12 @@ export class AntiBotService {
     const moderatorNotified = flagged;
 
     if (eloPaused) {
-      this.pausedBattles.add(`${params.battleId}:${params.playerId}`);
+      const key = `${params.battleId}:${params.playerId}`;
+      if (!this.pausedBattles.has(key) && this.pausedBattles.size >= this.maxPausedBattles) {
+        const oldest = this.pausedBattles.values().next().value;
+        if (oldest !== undefined) this.pausedBattles.delete(oldest);
+      }
+      this.pausedBattles.add(key);
     }
 
     const auditLog: AntiCheatLogEntry = {

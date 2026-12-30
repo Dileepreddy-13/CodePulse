@@ -28,7 +28,7 @@ export class DeepReadinessHealthMultiplexerService {
 
     for (let i = 0; i < list.length; i += concurrency) {
       const slice = list.slice(i, i + concurrency);
-      const batch = await Promise.all(
+      const settled = await Promise.allSettled(
         slice.map(async (p) => {
           const start = Date.now();
           try {
@@ -41,6 +41,11 @@ export class DeepReadinessHealthMultiplexerService {
             return { name: p.name, healthy: false, durationMs: Date.now() - start, error: err.message };
           }
         })
+      );
+      const batch = settled.map((r, idx) =>
+        r.status === 'fulfilled'
+          ? r.value
+          : { name: slice[idx].name, healthy: false, durationMs: 0, error: 'Probe rejected' }
       );
       results.push(...batch);
     }

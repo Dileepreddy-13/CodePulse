@@ -177,14 +177,23 @@ export default function SettingsPage() {
 
   const [isMentor, setIsMentor] = useState<boolean>(() => {
     if (typeof window !== "undefined") {
-      return localStorage.getItem("codepulse_is_mentor") === "true";
+      try {
+        return localStorage.getItem("codepulse_is_mentor") === "true";
+      } catch {
+        return false;
+      }
     }
     return false;
   });
   const [mentorSlots, setMentorSlots] = useState<number>(() => {
     if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("codepulse_mentor_slots");
-      return saved ? parseInt(saved, 10) : 3;
+      try {
+        const saved = localStorage.getItem("codepulse_mentor_slots");
+        const parsed = saved ? parseInt(saved, 10) : 3;
+        return Number.isFinite(parsed) ? parsed : 3;
+      } catch {
+        return 3;
+      }
     }
     return 3;
   });
@@ -192,7 +201,11 @@ export default function SettingsPage() {
   const handleToggleMentor = async (checked: boolean) => {
     setIsMentor(checked);
     if (typeof window !== "undefined") {
-      localStorage.setItem("codepulse_is_mentor", String(checked));
+      try {
+        localStorage.setItem("codepulse_is_mentor", String(checked));
+      } catch {
+        // Ignore storage errors in private browsing
+      }
     }
     try {
       await toggleBecomeMentor({ isMentor: checked, availableSlots: mentorSlots });
@@ -612,7 +625,7 @@ export default function SettingsPage() {
                             max="10"
                             value={mentorSlots}
                             onChange={(e) => {
-                              const val = Math.max(1, Math.min(10, parseInt(e.target.value) || 1));
+                              const val = Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 1));
                               setMentorSlots(val);
                               if (typeof window !== "undefined") {
                                 localStorage.setItem("codepulse_mentor_slots", String(val));

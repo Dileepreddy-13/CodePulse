@@ -137,17 +137,21 @@ function analyzeExtractedBlockBindings(
     const requiredImports: LspSymbolEntry[] = [];
     const inferredParams: string[] = [];
 
+    const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
     for (const ident of referenced) {
+        const escapedIdent = escapeRegExp(ident);
         const lspEntry = lspMap.get(ident);
         if (lspEntry) {
             // Check if import already exists in outer document header
-            const alreadyImported = new RegExp(`\\b${ident}\\b.*from\\s+['"]${lspEntry.importPath}['"]`).test(
+            const escapedImportPath = escapeRegExp(lspEntry.importPath);
+            const alreadyImported = new RegExp(`\\b${escapedIdent}\\b.*from\\s+['"]${escapedImportPath}['"]`).test(
                 outerPrefixCode
             );
             if (!alreadyImported) {
                 requiredImports.push(lspEntry);
             }
-        } else if (new RegExp(`\\b${ident}\\b`).test(outerPrefixCode)) {
+        } else if (new RegExp(`\\b${escapedIdent}\\b`).test(outerPrefixCode)) {
             // Identifier is bound in outer enclosing scope -> lift to parameter
             inferredParams.push(ident);
         }

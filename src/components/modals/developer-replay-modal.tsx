@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   X,
@@ -148,12 +148,21 @@ export function DeveloperReplayModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, slides.length, onClose]);
 
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
   const handleShare = () => {
     const text = `Check out my 2026 Developer Replay on CodePulse! Total Commits: ${totalCommits}, Peak Streak: ${streak} days! 🚀`;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
     }
   };
 

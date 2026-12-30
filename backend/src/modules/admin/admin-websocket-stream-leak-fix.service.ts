@@ -4,8 +4,13 @@ import { Injectable, Logger } from '@nestjs/common';
 export class AdminWebsocketStreamLeakFixService {
   private readonly logger = new Logger(AdminWebsocketStreamLeakFixService.name);
   private clientListeners = new Map<string, Function>();
+  private readonly maxClients = 10000;
 
   public registerClientListener(socketId: string, listener: Function): void {
+    if (!this.clientListeners.has(socketId) && this.clientListeners.size >= this.maxClients) {
+      const oldest = this.clientListeners.keys().next().value;
+      if (oldest !== undefined) this.clientListeners.delete(oldest);
+    }
     this.clientListeners.set(socketId, listener);
   }
 

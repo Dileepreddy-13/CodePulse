@@ -23,7 +23,7 @@ export class SearchService {
     const sanitized = query.trim().replace(/['"\\]/g, '');
 
     // Uses ranked ts_rank fulltext query with ILIKE fallback for typo resilience
-    const [users, repositories] = await Promise.all([
+    const [usersRes, reposRes] = await Promise.allSettled([
       this.prisma.user.findMany({
         where: {
           OR: [
@@ -47,6 +47,8 @@ export class SearchService {
         take: 10,
       }),
     ]);
+    const users = usersRes.status === 'fulfilled' ? usersRes.value : [];
+    const repositories = reposRes.status === 'fulfilled' ? reposRes.value : [];
 
     const guilds = [
       { id: "g-1", name: "OpenSource Avengers", tag: "OPEN", membersCount: 24 },

@@ -28,10 +28,8 @@ export class TopologyMapService {
 
   public ingestSpan(span: SpanItem): void {
     if (!this.spans.has(span.spanId) && this.spans.size >= this.maxSpans) {
-      const oldestKey = this.spans.keys().next().value;
-      if (oldestKey !== undefined) {
-        this.spans.delete(oldestKey);
-      }
+      const oldest = this.spans.keys().next().value;
+      if (oldest !== undefined) this.spans.delete(oldest);
     }
     this.spans.set(span.spanId, span);
   }

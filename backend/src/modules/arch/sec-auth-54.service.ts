@@ -50,6 +50,10 @@ export class AdminBreakGlassProtocolService {
       return { approved: false, error: 'Requester cannot approve their own break-glass request' };
     }
 
+    if (!session.approvals.has(adminId) && session.approvals.size >= 100) {
+      const oldest = session.approvals.values().next().value;
+      if (oldest !== undefined) session.approvals.delete(oldest);
+    }
     session.approvals.add(adminId);
     if (session.approvals.size >= session.threshold) {
       session.status = 'APPROVED';

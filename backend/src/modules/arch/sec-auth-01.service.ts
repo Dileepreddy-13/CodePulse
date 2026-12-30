@@ -27,17 +27,23 @@ export class WebAuthnFido2ProviderService {
   ): { isValid: boolean; error?: string; newSignCount?: number } {
     try {
       const clientDataRaw = Buffer.from(assertion.clientDataJson, 'base64').toString('utf8');
-      const clientData = JSON.parse(clientDataRaw);
+      const clientData: unknown = JSON.parse(clientDataRaw);
 
-      if (clientData.type !== 'webauthn.get') {
+      if (!clientData || typeof clientData !== 'object' || Array.isArray(clientData)) {
+        return { isValid: false, error: 'Invalid clientData payload shape' };
+      }
+
+      const data = clientData as Record<string, unknown>;
+
+      if (data.type !== 'webauthn.get') {
         return { isValid: false, error: 'Invalid clientData type; expected webauthn.get' };
       }
 
-      if (clientData.challenge !== expectedChallenge) {
+      if (data.challenge !== expectedChallenge) {
         return { isValid: false, error: 'Challenge mismatch in WebAuthn response' };
       }
 
-      if (clientData.origin !== this.expectedOrigin) {
+      if (data.origin !== this.expectedOrigin) {
         return { isValid: false, error: 'Origin mismatch in WebAuthn response' };
       }
 

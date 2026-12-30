@@ -217,7 +217,10 @@ export class ScyllaKeystrokeService implements OnModuleInit, OnModuleDestroy {
       }
       battleEvents.push(item);
       // Ensure monotonic timestamp order
-      battleEvents.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+      this.inMemoryTable.set(
+        item.battleId,
+        [...battleEvents].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime()),
+      );
     }
 
     this.totalBatchesFlushed++;

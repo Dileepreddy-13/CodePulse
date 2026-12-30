@@ -31,6 +31,7 @@ export interface FencingLockStore {
 export class InMemoryFencingLockStore implements FencingLockStore {
   private readonly leases = new Map<string, LockLease>();
   private readonly counters = new Map<string, number>();
+  private readonly maxLeases = 10000;
 
   async acquire(
     resource: string,
@@ -59,6 +60,10 @@ export class InMemoryFencingLockStore implements FencingLockStore {
       fencingToken: nextToken,
       expiresAtMs: nowMs + ttlMs,
     };
+    if (!this.leases.has(resource) && this.leases.size >= this.maxLeases) {
+      const oldest = this.leases.keys().next().value;
+      if (oldest !== undefined) this.leases.delete(oldest);
+    }
     this.leases.set(resource, lease);
     return { ...lease };
   }

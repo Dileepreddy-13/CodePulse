@@ -22,7 +22,7 @@ export class UserCommitsProjector implements IEventHandler<UserCommitsSyncedEven
     const globalRatingKey = this.redisProjector.getGlobalRatingKey();
 
     // 1. Update Global ZSETs
-    await Promise.all([
+    await Promise.allSettled([
       this.redisProjector.zAdd(globalCommitsKey, totalCommits, userId),
       this.redisProjector.zAdd(globalRatingKey, newScore, userId),
     ]);
@@ -32,7 +32,7 @@ export class UserCommitsProjector implements IEventHandler<UserCommitsSyncedEven
       const countryCommitsKey = this.redisProjector.getCountryCommitsKey(country);
       const countryRatingKey = this.redisProjector.getCountryRatingKey(country);
 
-      await Promise.all([
+      await Promise.allSettled([
         this.redisProjector.zAdd(countryCommitsKey, totalCommits, userId),
         this.redisProjector.zAdd(countryRatingKey, newScore, userId),
         this.redisProjector.setUserMetadata(userId, { country }),

@@ -17,6 +17,7 @@ export class BattleLockstepValidatorService {
     { lastSeq: number; lastTime: number; totalChars: number; windowStart: number }
   >();
   private readonly maxCharsPerSec = 15; // 150 WPM physical ceiling
+  private readonly maxSessions = 10000;
 
   validatePacket(
     packet: KeystrokePacket,
@@ -26,6 +27,10 @@ export class BattleLockstepValidatorService {
     let session = this.userSessions.get(key);
 
     if (!session) {
+      if (this.userSessions.size >= this.maxSessions) {
+        const oldest = this.userSessions.keys().next().value;
+        if (oldest !== undefined) this.userSessions.delete(oldest);
+      }
       session = {
         lastSeq: packet.sequenceNumber,
         lastTime: serverNow,

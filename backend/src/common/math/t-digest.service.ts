@@ -302,6 +302,10 @@ export class TDigestService {
   getOrCreateStream(streamKey: string, compression = 200): StreamingTDigest {
     let digest = this.streams.get(streamKey);
     if (!digest) {
+      if (this.streams.size >= 1_000) {
+        const oldestKey = this.streams.keys().next().value;
+        if (oldestKey !== undefined) this.streams.delete(oldestKey);
+      }
       digest = new StreamingTDigest(compression);
       this.streams.set(streamKey, digest);
     }
@@ -355,7 +359,16 @@ export class TDigestService {
     if (!this.cache) return null;
     const raw = await this.cache.get<string>(`tdigest:${streamKey}`);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as SerializedTDigest;
+    let parsed: SerializedTDigest;
+    try {
+      const value: unknown = JSON.parse(raw);
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        return null;
+      }
+      parsed = value as SerializedTDigest;
+    } catch {
+      return null;
+    }
     const restored = StreamingTDigest.deserialize(parsed);
     this.streams.set(streamKey, restored);
     return restored;

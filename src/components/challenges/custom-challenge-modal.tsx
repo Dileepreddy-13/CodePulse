@@ -158,7 +158,7 @@ export const CustomChallengeModal: React.FC<CustomChallengeModalProps> = ({
       difficulty,
       xp: xpReward,
       progress: 0,
-      target: parseInt(targetMetric) || 5,
+      target: parseInt(targetMetric, 10) || 5,
       completed: false,
       deadline: '7 Days',
       description: description.trim() || 'Custom community challenge goal.',

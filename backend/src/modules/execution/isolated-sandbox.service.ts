@@ -66,6 +66,7 @@ export class IsolatedSandboxService {
 
     try {
       const child = child_process.spawn(command, args, {
+        shell: false,
         timeout: timeoutMs,
         stdio: ['pipe', 'pipe', 'pipe'],
       });

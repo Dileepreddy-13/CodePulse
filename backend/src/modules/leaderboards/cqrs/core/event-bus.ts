@@ -52,7 +52,7 @@ export class EventBus {
       }
     }
 
-    return Promise.all(promises).then(() => {});
+    return Promise.allSettled(promises).then(() => {});
   }
 
   public async publishAll(events: IEvent[]): Promise<void> {

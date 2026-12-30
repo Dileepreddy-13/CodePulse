@@ -6,6 +6,20 @@ export class TenantUsageMeteringDaemon {
   private storageRatePerGbMonth: number = 0.05;
 
   calculateBillableUsage(tenantId: string, computeSeconds: number, memoryMbSeconds: number, storageGigabytes: number): MeteringRecord {
+    if (typeof tenantId !== 'string' || tenantId.trim().length === 0) {
+      throw new Error('tenantId must be a non-empty string');
+    }
+    if (
+      !Number.isFinite(computeSeconds) ||
+      computeSeconds < 0 ||
+      !Number.isFinite(memoryMbSeconds) ||
+      memoryMbSeconds < 0 ||
+      !Number.isFinite(storageGigabytes) ||
+      storageGigabytes < 0
+    ) {
+      throw new Error('Usage metrics must be finite non-negative numbers');
+    }
+
     const computeCost = computeSeconds * this.computeRatePerSec;
     const memoryCost = memoryMbSeconds * this.memoryRatePerMbSec;
     const storageCost = storageGigabytes * this.storageRatePerGbMonth;

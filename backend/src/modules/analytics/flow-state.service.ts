@@ -143,7 +143,7 @@ export class FlowStateService {
       }
     }
 
-    return loops.sort((a, b) => b.durationMinutes - a.durationMinutes);
+    return [...loops].sort((a, b) => b.durationMinutes - a.durationMinutes);
   }
 
   /**

@@ -350,9 +350,9 @@ export class ClickHouseService implements OnModuleInit, OnModuleDestroy {
       },
     );
 
-    trends.sort((a, b) => a.year - b.year || a.month - b.month);
+    const sortedTrends = [...trends].sort((a, b) => a.year - b.year || a.month - b.month);
     this.recordQueryPerformance(performance.now() - start);
-    return trends;
+    return sortedTrends;
   }
 
   /**

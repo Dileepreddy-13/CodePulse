@@ -46,7 +46,9 @@ export class OtelBrowserClient {
     this.collectorUrl =
       options?.collectorUrl ||
       (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_OTEL_EXPORTER_ENDPOINT) ||
-      'http://localhost:4318/v1/traces';
+      (typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production'
+        ? 'http://localhost:4318/v1/traces'
+        : '');
     this.sampleRate = options?.sampleRate ?? 1.0;
   }
 

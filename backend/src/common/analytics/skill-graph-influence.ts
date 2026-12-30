@@ -6,9 +6,14 @@ export interface SkillEdge {
 
 export class IncrementalSkillGraphInfluence {
   private readonly edges = new Map<string, SkillEdge[]>();
+  private readonly maxEdges = 10000;
   private readonly scores = new Map<string, number>();
 
   addEdge(edge: SkillEdge): void {
+    if (!this.edges.has(edge.from) && this.edges.size >= this.maxEdges) {
+      const oldest = this.edges.keys().next().value;
+      if (oldest !== undefined) this.edges.delete(oldest);
+    }
     const list = this.edges.get(edge.from) ?? [];
     list.push(edge);
     this.edges.set(edge.from, list);

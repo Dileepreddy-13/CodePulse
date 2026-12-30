@@ -15,6 +15,10 @@ export class MultiCloudMeshService {
   private nodes = new Map<string, CloudNode>();
 
   public registerNode(node: CloudNode): void {
+    if (!this.nodes.has(node.id) && this.nodes.size >= 1_000) {
+      const oldestKey = this.nodes.keys().next().value;
+      if (oldestKey !== undefined) this.nodes.delete(oldestKey);
+    }
     this.nodes.set(node.id, node);
   }
 

@@ -310,8 +310,8 @@ export class ArchitecturalDriftService {
     const findings: BoundaryViolationFinding[] = [];
     const compiledRules = rules.map((r) => ({
       ...r,
-      fromRegex: new RegExp(r.fromPattern),
-      targetRegex: new RegExp(r.targetPattern),
+      fromRegex: new RegExp(r.fromPattern.slice(0, 256)),
+      targetRegex: new RegExp(r.targetPattern.slice(0, 256)),
       mode: r.mode ?? 'FORBID_IMPORT',
     }));
 

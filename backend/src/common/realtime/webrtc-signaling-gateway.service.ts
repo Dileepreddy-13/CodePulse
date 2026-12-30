@@ -21,14 +21,23 @@ export interface IceCandidateData {
 export class WebRtcSignalingGatewayService {
   private readonly sessionCandidates = new Map<string, IceCandidateData[]>();
   private readonly sessionTimers = new Map<string, number>();
+  private readonly maxSessions = 10000;
 
   startSession(sessionId: string, now: number = Date.now()): void {
+    if (!this.sessionCandidates.has(sessionId) && this.sessionCandidates.size >= this.maxSessions) {
+      const oldest = this.sessionCandidates.keys().next().value;
+      if (oldest !== undefined) this.closeSession(oldest);
+    }
     this.sessionCandidates.set(sessionId, []);
     this.sessionTimers.set(sessionId, now);
   }
 
   addIceCandidate(sessionId: string, candidate: IceCandidateData): void {
     if (!this.sessionCandidates.has(sessionId)) {
+      if (this.sessionCandidates.size >= this.maxSessions) {
+        const oldest = this.sessionCandidates.keys().next().value;
+        if (oldest !== undefined) this.closeSession(oldest);
+      }
       this.sessionCandidates.set(sessionId, []);
     }
     this.sessionCandidates.get(sessionId)!.push(candidate);

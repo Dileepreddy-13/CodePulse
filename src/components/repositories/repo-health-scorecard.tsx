@@ -16,14 +16,19 @@ export function RepoHealthScorecard({ fullName, inspection }: {
   useEffect(() => {
     if (inspection || !fullName) return;
     const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
     fetch(`/api/github/repository-inspector?repo=${encodeURIComponent(fullName)}`, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("Repository inspection unavailable");
         return response.json() as Promise<InspectionHealth>;
       })
       .then(setFetched)
-      .catch(() => { if (!controller.signal.aborted) setError(true); });
-    return () => controller.abort();
+      .catch(() => { if (!controller.signal.aborted) setError(true); })
+      .finally(() => clearTimeout(timeoutId));
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, [fullName, inspection]);
 
   const data = inspection || fetched;

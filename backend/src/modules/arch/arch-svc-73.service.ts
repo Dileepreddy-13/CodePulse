@@ -28,6 +28,12 @@ export class HierarchicalRbacCacheService {
       }
     }
 
+    if (!this.resolvedCache.has(role) && this.resolvedCache.size >= 1000) {
+      const oldestRole = this.resolvedCache.keys().next().value;
+      if (oldestRole !== undefined) {
+        this.resolvedCache.delete(oldestRole);
+      }
+    }
     this.resolvedCache.set(role, effective);
     return effective;
   }

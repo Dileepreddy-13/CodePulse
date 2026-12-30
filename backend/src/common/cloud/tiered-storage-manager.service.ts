@@ -12,6 +12,10 @@ export class TieredStorageManagerService {
   private artifacts = new Map<string, StoredArtifact>();
 
   public uploadArtifact(key: string, sizeBytes: number, uploadedAt = Date.now()): StoredArtifact {
+    if (!this.artifacts.has(key) && this.artifacts.size >= 10_000) {
+      const oldestKey = this.artifacts.keys().next().value;
+      if (oldestKey !== undefined) this.artifacts.delete(oldestKey);
+    }
     const artifact: StoredArtifact = {
       key,
       sizeBytes,

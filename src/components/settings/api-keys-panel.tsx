@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Sheet,
   SheetContent,
@@ -146,13 +146,22 @@ export function ApiKeysPanel({
     toast.success(`API Key "${name}" was revoked!`);
   };
 
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
   const handleCopyPrefix = (prefix: string, keyId: string) => {
     if (navigator?.clipboard) {
       navigator.clipboard.writeText(prefix);
     }
     setCopiedKeyId(keyId);
     toast.success("API Key prefix copied to clipboard!");
-    setTimeout(() => setCopiedKeyId(null), 2000);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopiedKeyId(null), 2000);
   };
 
   return (

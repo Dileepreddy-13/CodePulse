@@ -93,10 +93,19 @@ export function ZkCredentialBadgeCard({
   const [isVerifying, setIsVerifying] = React.useState(false);
   const [copiedCalldata, setCopiedCalldata] = React.useState(false);
 
+  const copyTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
   const handleCopyCalldata = () => {
     navigator.clipboard.writeText(badge.solidityCalldata);
     setCopiedCalldata(true);
-    setTimeout(() => setCopiedCalldata(false), 2000);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopiedCalldata(false), 2000);
   };
 
   const handleVerify = async () => {
@@ -170,9 +179,9 @@ export function ZkCredentialBadgeCard({
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            {badge.shieldedFields.map((field, i) => (
+            {badge.shieldedFields.map((field) => (
               <span
-                key={i}
+                key={field}
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-[10px] text-slate-400 font-mono"
               >
                 <Lock className="w-2.5 h-2.5 text-indigo-400" />

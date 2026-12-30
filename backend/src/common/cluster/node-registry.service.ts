@@ -10,6 +10,7 @@ export class NodeRegistryService implements OnModuleDestroy {
   private readonly logger = new Logger(NodeRegistryService.name);
 
   private readonly members = new Map<string, SwimMember>();
+  private readonly maxMembers = 10000;
   private readonly gossipBuffer = new Map<string, GossipUpdate>();
   private readonly statusListeners: Array<(member: SwimMember, prevStatus: SwimMemberStatus) => void> = [];
 
@@ -20,6 +21,10 @@ export class NodeRegistryService implements OnModuleDestroy {
   }
 
   public registerMember(member: SwimMember): void {
+    if (!this.members.has(member.nodeId) && this.members.size >= this.maxMembers) {
+      const oldest = this.members.keys().next().value;
+      if (oldest !== undefined) this.members.delete(oldest);
+    }
     this.members.set(member.nodeId, { ...member });
   }
 

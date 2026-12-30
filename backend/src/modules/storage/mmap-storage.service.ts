@@ -59,7 +59,7 @@ export class MmapStorageService implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleInit() {
-    this.ensureDefaultAssets();
+    await this.ensureDefaultAssets();
     await this.preloadMemoryMappedAssets();
     this.enableHotReloadWatcher();
   }
@@ -72,10 +72,8 @@ export class MmapStorageService implements OnModuleInit, OnModuleDestroy {
    * Pre-populates default Monaco workers and language grammar assets
    * if they do not already exist on disk.
    */
-  public ensureDefaultAssets() {
-    if (!fs.existsSync(this.storageRoot)) {
-      fs.mkdirSync(this.storageRoot, { recursive: true });
-    }
+  public async ensureDefaultAssets(): Promise<void> {
+    await fs.promises.mkdir(this.storageRoot, { recursive: true });
 
     const defaultBundles: Record<string, string> = {
       'editor.worker.js': `/* Monaco Editor Main Worker Bundle - Memory-Mapped Asset */
@@ -139,11 +137,10 @@ self.onmessage = function(e) { self.postMessage({ language: "html", parsed: true
     for (const [relativePath, content] of Object.entries(defaultBundles)) {
       const fullPath = path.join(this.storageRoot, relativePath);
       const dir = path.dirname(fullPath);
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-      }
-      if (!fs.existsSync(fullPath)) {
-        fs.writeFileSync(fullPath, content, 'utf8');
+      await fs.promises.mkdir(dir, { recursive: true });
+      const exists = await fs.promises.access(fullPath).then(() => true, () => false);
+      if (!exists) {
+        await fs.promises.writeFile(fullPath, content, 'utf8');
       }
     }
   }

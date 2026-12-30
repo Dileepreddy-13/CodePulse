@@ -84,12 +84,12 @@ export const CodeChurnChart: React.FC<CodeChurnChartProps> = ({ data }) => {
           Weekly Commit Activity & Volume
         </div>
         <div className="h-44 flex items-end gap-2 border-b border-border/60 pb-2">
-          {data.timeSeries.map((point, idx) => {
+          {data.timeSeries.map((point) => {
             const addHeight = Math.min(100, (point.additions / maxAdditions) * 100);
             const delHeight = Math.min(60, (point.deletions / maxAdditions) * 100);
 
             return (
-              <div key={idx} className="flex-1 flex flex-col items-center gap-1 group relative">
+              <div key={point.date} className="flex-1 flex flex-col items-center gap-1 group relative">
                 <div className="w-full flex flex-col items-center gap-0.5">
                   <div
                     style={{ height: `${addHeight}px` }}

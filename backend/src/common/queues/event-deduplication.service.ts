@@ -87,6 +87,7 @@ export class EventDeduplicationService {
   private readonly windowDurationMs: number;
   private readonly redisFallback?: DeduplicationOptions['redisFallback'];
   private inMemoryFallback = new Map<string, number>();
+  private readonly maxInMemoryFallback = 50000;
 
   private rotationTimer: NodeJS.Timeout | null = null;
   private totalChecked = 0;
@@ -163,6 +164,10 @@ export class EventDeduplicationService {
     if (this.redisFallback) {
       await this.redisFallback.set(`dedup:${eventId}`, '1', ttlSeconds);
     } else {
+      if (!this.inMemoryFallback.has(eventId) && this.inMemoryFallback.size >= this.maxInMemoryFallback) {
+        const oldest = this.inMemoryFallback.keys().next().value;
+        if (oldest !== undefined) this.inMemoryFallback.delete(oldest);
+      }
       this.inMemoryFallback.set(eventId, Date.now());
     }
   }

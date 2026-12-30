@@ -88,7 +88,7 @@ export class SyncService {
       )
       .slice(0, 30);
     for (let offset = 0; offset < recentPushIndices.length; offset += 4) {
-      await Promise.all(recentPushIndices.slice(offset, offset + 4).map(async ({ event, index }: { event: any; index: number }) => {
+      await Promise.allSettled(recentPushIndices.slice(offset, offset + 4).map(async ({ event, index }: { event: any; index: number }) => {
         const supplied = Array.isArray(event.payload?.commits)
           ? event.payload.commits.map((commit: { message?: unknown }) => commit.message)
               .filter((message: unknown): message is string => typeof message === 'string' && message.trim().length > 0)

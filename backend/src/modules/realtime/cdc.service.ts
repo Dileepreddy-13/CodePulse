@@ -34,8 +34,11 @@ export class CdcService implements OnModuleInit, OnModuleDestroy {
    */
   handleDatabaseNotify(rawPayload: string) {
     try {
-      const data: ActivityPulseEvent = JSON.parse(rawPayload);
-      this.activitySubject.next(data);
+      const data: unknown = JSON.parse(rawPayload);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        throw new Error('Invalid ActivityPulseEvent payload');
+      }
+      this.activitySubject.next(data as ActivityPulseEvent);
     } catch {
       this.activitySubject.next({
         id: `act_${Date.now()}`,

@@ -458,7 +458,10 @@ export class WebhookDispatcherService {
       },
     );
 
-    return Promise.all(deliveryPromises);
+    const settled = await Promise.allSettled(deliveryPromises);
+    return settled
+      .filter((r): r is PromiseFulfilledResult<any> => r.status === 'fulfilled')
+      .map((r) => r.value);
   }
 
   /**

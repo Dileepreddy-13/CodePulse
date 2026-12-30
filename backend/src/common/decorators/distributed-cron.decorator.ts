@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 
 const logger = new Logger('DistributedCron');
 const lockStore = new Map<string, { nodeId: string; expiresAt: number }>();
+const MAX_LOCK_STORE = 10000;
 
 /**
  * Distributed cron decorator that ensures only one cluster instance
@@ -28,6 +29,10 @@ export function DistributedCron(jobName: string, ttlMs = 60000) {
       }
 
       // Acquire lock
+      if (!lockStore.has(lockKey) && lockStore.size >= MAX_LOCK_STORE) {
+        const oldest = lockStore.keys().next().value;
+        if (oldest !== undefined) lockStore.delete(oldest);
+      }
       lockStore.set(lockKey, { nodeId, expiresAt: now + ttlMs });
       logger.log(`[Redlock] Node ${nodeId} successfully acquired lock for '${jobName}'. Executing...`);
 
