@@ -843,6 +843,10 @@ export class ThreatDetectorService implements OnModuleInit, OnModuleDestroy {
       (e) => e.ts > minScore,
     );
     ipEntries.push({ ts: nowMs, path });
+    if (!this.ipWindowFallback.has(ip) && this.ipWindowFallback.size >= 10000) {
+      const oldestIp = this.ipWindowFallback.keys().next().value;
+      if (oldestIp !== undefined) this.ipWindowFallback.delete(oldestIp);
+    }
     this.ipWindowFallback.set(ip, ipEntries);
 
     if (userId) {
@@ -850,6 +854,10 @@ export class ThreatDetectorService implements OnModuleInit, OnModuleDestroy {
         (e) => e.ts > minScore,
       );
       userEntries.push({ ts: nowMs, path });
+      if (!this.userWindowFallback.has(userId) && this.userWindowFallback.size >= 10000) {
+        const oldestUser = this.userWindowFallback.keys().next().value;
+        if (oldestUser !== undefined) this.userWindowFallback.delete(oldestUser);
+      }
       this.userWindowFallback.set(userId, userEntries);
     }
 
