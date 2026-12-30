@@ -26,6 +26,7 @@ export class AdaptiveHintEngineService implements OnModuleInit, OnModuleDestroy 
   private readonly logger = new Logger(AdaptiveHintEngineService.name);
   private state: AdaptiveHintEngineState = AdaptiveHintEngineState.UNINITIALIZED;
   private readonly records = new Map<string, AdaptiveHintEngineRecord>();
+  private readonly maxRecords = 10000;
   private readonly auditLog: AdaptiveHintEngineAuditEvent[] = [];
   private readonly latencySamples: number[] = [];
   private readonly subscribers = new Set<AdaptiveHintEngineSubscriberCallback>();
@@ -119,6 +120,10 @@ export class AdaptiveHintEngineService implements OnModuleInit, OnModuleDestroy 
 
     if (this.records.size >= this.config.maxConcurrency * 15) {
       this.evictStaleRecords();
+    }
+    if (this.records.size >= this.maxRecords) {
+      const oldest = this.records.keys().next().value;
+      if (oldest !== undefined) this.records.delete(oldest);
     }
 
     const id = crypto.randomUUID();
