@@ -178,11 +178,20 @@ export function DeterministicReplayArena({
     setTestResults([]);
   };
 
+  const forkTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (forkTimerRef.current) clearTimeout(forkTimerRef.current);
+    };
+  }, []);
+
   const handleRunForkTests = () => {
     if (!forkState) return;
     setIsRunningForkTests(true);
 
-    setTimeout(() => {
+    if (forkTimerRef.current) clearTimeout(forkTimerRef.current);
+    forkTimerRef.current = setTimeout(() => {
       // Simulate live in-browser execution against test suite
       const results = forkState.testSuite.map((tc, idx) => ({
         id: tc.id,
