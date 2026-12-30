@@ -150,7 +150,7 @@ export class DistributedTransactionCoordinator {
       });
 
       try {
-        await Promise.all(prepareExecutions);
+        await Promise.allSettled(prepareExecutions);
       } finally {
         if (prepareTimer !== undefined) {
           clearTimeout(prepareTimer);
