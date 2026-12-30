@@ -704,10 +704,12 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     const now = Date.now();
     const cutoff = now - windowMs;
 
-    const [uniqueSpectators, members] = await Promise.all([
+    const [specRes, membersRes] = await Promise.allSettled([
       this.pfCount(hllKey),
       this.zRangeByScore(zsetKey, cutoff, now),
     ]);
+    const uniqueSpectators = specRes.status === 'fulfilled' ? specRes.value : 0;
+    const members = membersRes.status === 'fulfilled' ? membersRes.value : [];
 
     const densityVectors: Record<string, number> = {
       '🔥': 0,
