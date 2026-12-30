@@ -381,11 +381,11 @@ export class TenantShardingService implements OnModuleInit, OnModuleDestroy {
       }
     });
 
-    const settledResults = await Promise.all(shardPromises);
+    const settled = await Promise.allSettled(shardPromises);
     const validResults: TMap[] = [];
-    for (const res of settledResults) {
-      if (res !== null) {
-        validResults.push(res);
+    for (const r of settled) {
+      if (r.status === 'fulfilled' && r.value !== null) {
+        validResults.push(r.value);
       }
     }
 
