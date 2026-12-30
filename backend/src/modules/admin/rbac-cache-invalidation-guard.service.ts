@@ -4,6 +4,7 @@ import { Injectable, Logger } from '@nestjs/common';
 export class RbacCacheInvalidationGuardService {
   private readonly logger = new Logger(RbacCacheInvalidationGuardService.name);
   private cache = new Map<string, unknown>();
+  private readonly maxCacheEntries = 10000;
   private childToParents = new Map<string, Set<string>>();
 
   public registerRelation(childRole: string, parentRole: string): void {
@@ -14,6 +15,12 @@ export class RbacCacheInvalidationGuardService {
   }
 
   public setCache(key: string, val: unknown): void {
+    if (!this.cache.has(key) && this.cache.size >= this.maxCacheEntries) {
+      const oldestKey = this.cache.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.cache.delete(oldestKey);
+      }
+    }
     this.cache.set(key, val);
   }
 
