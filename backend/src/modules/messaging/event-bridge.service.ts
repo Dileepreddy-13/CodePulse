@@ -184,7 +184,14 @@ export class EventBridgeService implements OnModuleInit, OnModuleDestroy {
         );
       }
 
-      await Promise.all(tasks);
+      const results = await Promise.allSettled(tasks);
+      for (const result of results) {
+        if (result.status === 'rejected') {
+          this.logger.error(
+            `Partition batch task failed: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`,
+          );
+        }
+      }
 
       // Backpressure resolution check
       const currentPending = this.getPendingCount();
