@@ -23,6 +23,7 @@ interface BucketState {
  */
 export class TieredLeakyBucketService {
   private readonly buckets = new Map<string, BucketState>();
+  private readonly maxBuckets = 10000;
 
   async checkLimit(
     key: string,
@@ -38,6 +39,10 @@ export class TieredLeakyBucketService {
     let state = this.buckets.get(key);
 
     if (!state) {
+      if (this.buckets.size >= this.maxBuckets) {
+        const oldest = this.buckets.keys().next().value;
+        if (oldest !== undefined) this.buckets.delete(oldest);
+      }
       state = { water: 0, lastLeakTime: now };
       this.buckets.set(key, state);
     }
