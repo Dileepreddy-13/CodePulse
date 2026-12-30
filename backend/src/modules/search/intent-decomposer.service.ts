@@ -246,7 +246,8 @@ export class IntentDecomposerService {
     // 3. Detect Country / Location (maps to ISO-2)
     let detectedCountry: string | null = null;
     for (const [code, info] of Object.entries(IntentDecomposerService.COUNTRY_MAP)) {
-      const codeRegex = new RegExp(`\\b(in|from|at)?\\s*${code}\\b`, 'i');
+      const escapedCode = code.slice(0, 64).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const codeRegex = new RegExp(`\\b(in|from|at)?\\s*${escapedCode}\\b`, 'i');
       if (codeRegex.test(lower)) {
         detectedCountry = info.code;
         break;
