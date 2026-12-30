@@ -7,6 +7,7 @@ export interface RegionCounterState {
 
 export class MultiRegionRateLimitSync {
   private readonly states = new Map<string, Map<string, number>>();
+  private readonly maxRegions = 1000;
 
   increment(regionId: string, key: string, amount = 1): number {
     if (amount < 0) {
@@ -41,6 +42,10 @@ export class MultiRegionRateLimitSync {
   private getOrCreate(regionId: string): Map<string, number> {
     let bucket = this.states.get(regionId);
     if (!bucket) {
+      if (this.states.size >= this.maxRegions) {
+        const oldest = this.states.keys().next().value;
+        if (oldest !== undefined) this.states.delete(oldest);
+      }
       bucket = new Map();
       this.states.set(regionId, bucket);
     }
