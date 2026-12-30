@@ -4,8 +4,20 @@
  */
 export class JaccardTagSimilarityService {
   public similarity(tagsA: ReadonlyArray<string>, tagsB: ReadonlyArray<string>): number {
-    const a = new Set(tagsA.map((t) => t.toLowerCase()));
-    const b = new Set(tagsB.map((t) => t.toLowerCase()));
+    const normalize = (tags: ReadonlyArray<string>): Set<string> => {
+      if (!Array.isArray(tags)) return new Set();
+      const set = new Set<string>();
+      for (const t of tags) {
+        if (typeof t === 'string') {
+          const clean = t.trim().toLowerCase();
+          if (clean.length > 0) set.add(clean);
+        }
+      }
+      return set;
+    };
+
+    const a = normalize(tagsA);
+    const b = normalize(tagsB);
     if (a.size === 0 && b.size === 0) return 1;
     let intersection = 0;
     for (const item of a) {
