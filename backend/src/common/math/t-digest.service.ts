@@ -302,6 +302,10 @@ export class TDigestService {
   getOrCreateStream(streamKey: string, compression = 200): StreamingTDigest {
     let digest = this.streams.get(streamKey);
     if (!digest) {
+      if (this.streams.size >= 1_000) {
+        const oldestKey = this.streams.keys().next().value;
+        if (oldestKey !== undefined) this.streams.delete(oldestKey);
+      }
       digest = new StreamingTDigest(compression);
       this.streams.set(streamKey, digest);
     }

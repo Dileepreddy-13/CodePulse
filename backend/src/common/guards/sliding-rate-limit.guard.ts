@@ -41,6 +41,10 @@ export class SlidingRateLimitGuard implements CanActivate {
 
     let log = SlidingRateLimitGuard.userLogs.get(key);
     if (!log) {
+      if (SlidingRateLimitGuard.userLogs.size >= 50_000) {
+        const oldestKey = SlidingRateLimitGuard.userLogs.keys().next().value;
+        if (oldestKey !== undefined) SlidingRateLimitGuard.userLogs.delete(oldestKey);
+      }
       log = { timestamps: [] };
       SlidingRateLimitGuard.userLogs.set(key, log);
     }
