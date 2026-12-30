@@ -7,6 +7,7 @@ export class RocksDbAstCacheService implements OnModuleDestroy {
   private readonly logger = new Logger(RocksDbAstCacheService.name);
 
   private readonly cache = new Map<string, CachedAstEntry>();
+  private readonly maxCacheSize = 10000;
   private readonly bloomFilter = new Set<string>(); // Fast O(1) membership check
 
   private hits = 0;
@@ -34,6 +35,10 @@ export class RocksDbAstCacheService implements OnModuleDestroy {
       hitCount: 0,
     };
 
+    if (!this.cache.has(hash) && this.cache.size >= this.maxCacheSize) {
+      const oldest = this.cache.keys().next().value;
+      if (oldest !== undefined) this.cache.delete(oldest);
+    }
     this.cache.set(hash, entry);
     this.bloomFilter.add(hash);
     return hash;
