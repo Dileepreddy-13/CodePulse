@@ -59,7 +59,7 @@ export class PriorityInversionSchedulerService {
   }
 
   private rebalancePriorities(): void {
-    this.queue.sort((a, b) => {
+    this.queue = [...this.queue].sort((a, b) => {
       if (b.effectivePriority !== a.effectivePriority) {
         return b.effectivePriority - a.effectivePriority;
       }
