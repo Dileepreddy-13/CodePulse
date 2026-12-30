@@ -50,7 +50,9 @@ export default function BattlesPage() {
     if (typeof window === "undefined") return [];
     try {
       const saved = localStorage.getItem("devbattle_battle_history");
-      return saved ? (JSON.parse(saved) as HistoricalBattle[]) : [];
+      if (!saved) return [];
+      const parsed: unknown = JSON.parse(saved);
+      return Array.isArray(parsed) ? (parsed as HistoricalBattle[]) : [];
     } catch {
       return [];
     }
