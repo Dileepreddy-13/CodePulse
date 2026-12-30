@@ -135,6 +135,12 @@ export class MultiAgentReviewerService {
       if (oldest !== undefined) this.recentReviewsByPr.delete(oldest);
     }
     prev.push(nowMs);
+    if (!this.recentReviewsByPr.has(prNumber) && this.recentReviewsByPr.size >= 5000) {
+      const oldestPr = this.recentReviewsByPr.keys().next().value;
+      if (oldestPr !== undefined) {
+        this.recentReviewsByPr.delete(oldestPr);
+      }
+    }
     this.recentReviewsByPr.set(prNumber, prev);
     return false;
   }
