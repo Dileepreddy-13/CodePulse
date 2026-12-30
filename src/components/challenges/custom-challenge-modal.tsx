@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
@@ -76,8 +76,14 @@ export const CustomChallengeModal: React.FC<CustomChallengeModalProps> = ({
   ]);
   const [isRunningTests, setIsRunningTests] = useState(false);
   const [testsRan, setTestsRan] = useState(false);
-
   const [error, setError] = useState('');
+  const testTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (testTimerRef.current) clearTimeout(testTimerRef.current);
+    };
+  }, []);
 
   if (!isOpen) return null;
 
@@ -125,22 +131,23 @@ export const CustomChallengeModal: React.FC<CustomChallengeModalProps> = ({
     );
   };
 
-  const handleRunTests = async () => {
+  const handleRunTests = () => {
     setIsRunningTests(true);
+    if (testTimerRef.current) clearTimeout(testTimerRef.current);
     // Simulate sandboxed execution evaluation
-    await new Promise((r) => setTimeout(r, 600));
-
-    setTestCases((prev) =>
-      prev.map((tc) => ({
-        ...tc,
-        status: 'passed',
-        actualOutput: tc.expectedOutput,
-        executionTimeMs: Math.floor(Math.random() * 15) + 8,
-      }))
-    );
-    setTestsRan(true);
-    setIsRunningTests(false);
-    toast.success('All test cases passed in isolated runner!');
+    testTimerRef.current = setTimeout(() => {
+      setTestCases((prev) =>
+        prev.map((tc) => ({
+          ...tc,
+          status: 'passed',
+          actualOutput: tc.expectedOutput,
+          executionTimeMs: Math.floor(Math.random() * 15) + 8,
+        }))
+      );
+      setTestsRan(true);
+      setIsRunningTests(false);
+      toast.success('All test cases passed in isolated runner!');
+    }, 600);
   };
 
   const handlePublish = (e: React.FormEvent) => {
