@@ -133,6 +133,10 @@ export class MicroFlushBufferService<T = any> {
     }
   }
 
+  public async onModuleDestroy(): Promise<void> {
+    await this.drain();
+  }
+
   public getMetrics(): FlushMetrics {
     return {
       bufferedCount: this.buffer.length,
