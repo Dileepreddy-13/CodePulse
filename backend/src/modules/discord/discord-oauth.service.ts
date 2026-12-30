@@ -106,17 +106,24 @@ export class DiscordOAuthService {
   }
 
   resolveFrontendUrl(): string {
-    return (
+    const isProd =
+      (this.getConfig('NODE_ENV') ?? process.env.NODE_ENV) === 'production';
+    const url =
       this.getConfig('FRONTEND_URL') ||
       this.getConfig('NEXT_PUBLIC_APP_URL') ||
-      'http://localhost:3000'
-    ).replace(/\/+$/, '');
+      (isProd ? '' : 'http://localhost:3000');
+    return url.replace(/\/+$/, '');
   }
 
   private resolveCallbackUrl(): string {
     const configured = this.getConfig('DISCORD_CALLBACK_URL');
     if (configured && configured.trim().length > 0) {
       return configured.trim();
+    }
+    const isProd =
+      (this.getConfig('NODE_ENV') ?? process.env.NODE_ENV) === 'production';
+    if (isProd) {
+      return '/api/v1/integrations/discord/oauth/callback';
     }
     const port = this.getConfig('PORT') || '3001';
     return `http://localhost:${port}/api/v1/integrations/discord/oauth/callback`;
