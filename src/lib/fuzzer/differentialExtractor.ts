@@ -113,12 +113,20 @@ async function executeInSandbox(
 
         let resolvedOutput = sandboxContext.__result;
         if (resolvedOutput && typeof (resolvedOutput as Promise<unknown>).then === 'function') {
-            resolvedOutput = await Promise.race([
-                resolvedOutput as Promise<unknown>,
-                new Promise((_, reject) =>
-                    setTimeout(() => reject(new Error('Async execution timeout')), timeoutMs)
-                ),
-            ]);
+            let timeoutId: ReturnType<typeof setTimeout> | undefined;
+            try {
+                resolvedOutput = await Promise.race([
+                    resolvedOutput as Promise<unknown>,
+                    new Promise((_, reject) => {
+                        timeoutId = setTimeout(
+                            () => reject(new Error('Async execution timeout')),
+                            timeoutMs,
+                        );
+                    }),
+                ]);
+            } finally {
+                if (timeoutId !== undefined) clearTimeout(timeoutId);
+            }
         }
 
         const durationMs = Number((performance.now() - startNs).toFixed(3));
