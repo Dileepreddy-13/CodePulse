@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   Key,
@@ -224,6 +224,14 @@ export default function ApiKeysSettingsPage() {
     }
   };
 
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
   const handleCopyPrefix = async (prefix: string, id: string) => {
     try {
       if (navigator?.clipboard?.writeText) {
@@ -231,7 +239,8 @@ export default function ApiKeysSettingsPage() {
       }
       setCopiedPrefixId(id);
       toast.success("Key prefix copied to clipboard");
-      setTimeout(() => setCopiedPrefixId(null), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedPrefixId(null), 2000);
     } catch {
       toast.error("Failed to copy key prefix");
     }
