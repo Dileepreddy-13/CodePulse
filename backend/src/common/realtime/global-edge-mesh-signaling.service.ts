@@ -130,6 +130,7 @@ export class GlobalEdgeMeshSignalingService implements OnModuleInit, OnModuleDes
 
   // Active cross-region signaling channels: Map<sessionId, SignalingEnvelope[]>
   private readonly sessionRoutingTable = new Map<string, { challengerRegion: EdgeRegionId; opponentRegion: EdgeRegionId }>();
+  private readonly maxSessionRoutes = 10000;
   private readonly crossRegionMessageQueue = new Map<string, SignalingEnvelope[]>();
 
   private lamportClock = 0;
@@ -195,6 +196,10 @@ export class GlobalEdgeMeshSignalingService implements OnModuleInit, OnModuleDes
     const cPoP = this.resolveOptimalEdgePoP(challengerGeo.lat, challengerGeo.lon);
     const oPoP = this.resolveOptimalEdgePoP(opponentGeo.lat, opponentGeo.lon);
 
+    if (!this.sessionRoutingTable.has(sessionId) && this.sessionRoutingTable.size >= this.maxSessionRoutes) {
+      const oldest = this.sessionRoutingTable.keys().next().value;
+      if (oldest !== undefined) this.sessionRoutingTable.delete(oldest);
+    }
     this.sessionRoutingTable.set(sessionId, {
       challengerRegion: cPoP.regionId,
       opponentRegion: oPoP.regionId,
