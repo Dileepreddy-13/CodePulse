@@ -803,7 +803,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    const regex = new RegExp('^' + pattern.replace(/\*/g, '.*') + '$');
+    const escapedPattern = pattern.slice(0, 256).replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+    const regex = new RegExp('^' + escapedPattern + '$');
     for (const k of Array.from(this.memoryStrings.keys())) {
       if (regex.test(k)) {
         this.memoryStrings.delete(k);
