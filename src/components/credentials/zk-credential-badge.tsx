@@ -170,9 +170,9 @@ export function ZkCredentialBadgeCard({
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            {badge.shieldedFields.map((field, i) => (
+            {badge.shieldedFields.map((field) => (
               <span
-                key={i}
+                key={field}
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-[10px] text-slate-400 font-mono"
               >
                 <Lock className="w-2.5 h-2.5 text-indigo-400" />
