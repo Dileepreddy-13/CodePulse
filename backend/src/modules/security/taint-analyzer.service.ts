@@ -79,6 +79,7 @@ export class TaintAnalyzerService {
       const line = deobfuscatedLines[lineIdx];
 
       for (const sink of applicableSinks) {
+        if (sink.identifier.length > 256) continue;
         const regex = new RegExp(`\\b${this.escapeRegex(sink.identifier)}\\b`);
 
         if (regex.test(line)) {
