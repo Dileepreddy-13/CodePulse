@@ -15,6 +15,10 @@ export class BiTemporalService implements OnModuleDestroy {
    * Inserts or updates an entity with bi-temporal dimensions (valid time + system time).
    */
   public recordVersion<T>(entityId: string, data: T, validFrom: number, validTo = Infinity): BiTemporalRecord<T> {
+    if (!this.records.has(entityId) && this.records.size >= 10_000) {
+      const oldestKey = this.records.keys().next().value;
+      if (oldestKey !== undefined) this.records.delete(oldestKey);
+    }
     const now = Date.now();
     const list = this.records.get(entityId) ?? [];
 
