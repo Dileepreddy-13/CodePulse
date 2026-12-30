@@ -9,6 +9,7 @@ export class SessionConsistencyRouterService implements OnModuleDestroy {
   private readonly maxLagToleranceMs: number;
 
   private userSessions = new Map<string, UserMutationSession>();
+  private readonly maxUserSessions = 50000;
   private currentReplicaLagMs = 5; // Default 5ms lag
 
   private totalReads = 0;
@@ -25,6 +26,10 @@ export class SessionConsistencyRouterService implements OnModuleDestroy {
   }
 
   public recordUserMutation(userId: string, mutationType: string): void {
+    if (!this.userSessions.has(userId) && this.userSessions.size >= this.maxUserSessions) {
+      const oldest = this.userSessions.keys().next().value;
+      if (oldest !== undefined) this.userSessions.delete(oldest);
+    }
     this.userSessions.set(userId, {
       userId,
       lastMutationTimestampMs: Date.now(),
