@@ -11,6 +11,10 @@ export class ArchiveStreamService {
    * keeping resident memory consumption under 25MB even for multi-gigabyte files.
    */
   public streamRepositoryArchive(repoId: string): { stream: Readable; contentType: string } {
+    if (typeof repoId !== 'string' || !/^[a-zA-Z0-9._-]{1,128}$/.test(repoId) || repoId.includes('..')) {
+      throw new Error('Invalid repoId for archive stream');
+    }
+
     this.logger.log(`Initiating zero-copy zstd stream for repository: ${repoId}`);
 
     const sourceStream = Readable.from([
@@ -19,6 +23,7 @@ export class ArchiveStreamService {
     ]);
 
     const compressor = new ZstdChunkCompressor();
+    sourceStream.on('error', (err) => compressor.destroy(err));
     const outputStream = sourceStream.pipe(compressor);
 
     return {
