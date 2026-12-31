@@ -76,7 +76,7 @@ export function AnalyticsExportModal({
   // PNG Export Handler
   // ===========================
   const handleDownloadPng = async () => {
-    if (!scorecardRef.current) return;
+    if (!scorecardRef.current || typeof document === "undefined") return;
     setIsGenerating(true);
 
     try {
