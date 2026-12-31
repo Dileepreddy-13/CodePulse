@@ -12,8 +12,21 @@ export interface AbTestResult {
 
 export class BayesianAbSignificanceService {
   public evaluate(visitorsA: number, convA: number, visitorsB: number, convB: number): AbTestResult {
+    if (
+      !Number.isFinite(visitorsA) ||
+      !Number.isFinite(visitorsB) ||
+      !Number.isFinite(convA) ||
+      !Number.isFinite(convB) ||
+      convA < 0 ||
+      convB < 0
+    ) {
+      throw new Error('Visitor and conversion counts must be finite non-negative numbers');
+    }
     if (visitorsA <= 0 || visitorsB <= 0) {
       return { rateA: 0, rateB: 0, liftPct: 0, zScore: 0, significantAt95: false };
+    }
+    if (convA > visitorsA || convB > visitorsB) {
+      throw new Error('Conversions cannot exceed visitor counts');
     }
     const rateA = convA / visitorsA;
     const rateB = convB / visitorsB;
