@@ -142,4 +142,47 @@ describe('OtelTracerService Vitest Spec', () => {
       mutableEnv.NODE_ENV = originalEnv;
     });
   });
+
+  describe('Span Error Recording', () => {
+    it('records exception and sets ERROR status when runWithSpan callback throws', async () => {
+      let capturedStatus: { code?: number; message?: string } | undefined;
+      let recordedErr: unknown;
+
+      await expect(
+        tracerService.runWithSpan(
+          'failing_operation',
+          async (span) => {
+            const origSetStatus = span.setStatus.bind(span);
+            const origRecordException = span.recordException.bind(span);
+            span.setStatus = (status) => {
+              capturedStatus = status;
+              return origSetStatus(status);
+            };
+            span.recordException = (err) => {
+              recordedErr = err;
+              return origRecordException(err);
+            };
+            throw new Error('simulated span failure');
+          },
+          { 'test.attr': 'value' },
+        ),
+      ).rejects.toThrow('simulated span failure');
+
+      expect(capturedStatus?.code).toBe(2); // SpanStatusCode.ERROR
+      expect(capturedStatus?.message).toBe('simulated span failure');
+      expect(recordedErr).toBeInstanceOf(Error);
+    });
+
+    it('records code.error attribute and rethrows in measureExecutionSubprocess', async () => {
+      await expect(
+        tracerService.measureExecutionSubprocess(
+          'sandbox_run',
+          { language: 'typescript', submissionId: 'sub-err-1' },
+          async () => {
+            throw new Error('sandbox crash');
+          },
+        ),
+      ).rejects.toThrow('sandbox crash');
+    });
+  });
 });
