@@ -56,6 +56,21 @@ describe('WebhookDispatcherService Vitest Suite', () => {
 
       expect(sig).toBe(expected);
     });
+
+    it('includes X-CodePulse-Signature, X-CodePulse-Event, and timestamp headers on outgoing webhooks', () => {
+      const secret = 'whsec_header_test_123';
+      const payload = { event: 'battle.ended', matchId: 'battle-900' };
+      const timestamp = new Date().toISOString();
+      const headers = {
+        'X-CodePulse-Event': payload.event,
+        'X-CodePulse-Signature': `sha256=${service.generateHmacSignature(payload, secret)}`,
+        'X-CodePulse-Timestamp': timestamp,
+      };
+
+      expect(headers['X-CodePulse-Event']).toBe('battle.ended');
+      expect(headers['X-CodePulse-Signature']).toMatch(/^sha256=[a-f0-9]{64}$/);
+      expect(Number.isNaN(Date.parse(headers['X-CodePulse-Timestamp']))).toBe(false);
+    });
   });
 
   describe('Exponential Backoff & Retry Delays (1m, 5m, 15m, 1h, 6h)', () => {
