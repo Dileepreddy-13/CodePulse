@@ -93,5 +93,13 @@ describe('PiiRedactorService Vitest Suite', () => {
       expect(sanitized.meta.user.email).not.toContain('alice@codepulse.io');
       expect(sanitized.meta.token).toMatch(/\[REDACTED:token:[a-f0-9]{8}\]/);
     });
+
+    it('leaves non-sensitive text unchanged', () => {
+      const clean = 'Build completed in 42ms with 0 warnings across 12 modules.';
+      const result = service.redactString(clean);
+      expect(result.redactedText).toBe(clean);
+      expect(result.redactedCount).toBe(0);
+      expect(result.detectedTypes).toEqual([]);
+    });
   });
 });
