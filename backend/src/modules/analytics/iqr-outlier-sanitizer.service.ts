@@ -4,8 +4,10 @@
  */
 export class IqrOutlierSanitizerService {
   public filterOutliers(values: ReadonlyArray<number>): number[] {
-    if (values.length < 4) return [...values];
-    const sorted = [...values].sort((a, b) => a - b);
+    if (!Array.isArray(values)) return [];
+    const finite = values.filter((v) => Number.isFinite(v));
+    if (finite.length < 4) return [...finite];
+    const sorted = [...finite].sort((a, b) => a - b);
     const q1 = sorted[Math.floor(sorted.length * 0.25)];
     const q3 = sorted[Math.floor(sorted.length * 0.75)];
     const iqr = q3 - q1;
