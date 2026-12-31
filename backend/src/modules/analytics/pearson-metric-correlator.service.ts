@@ -4,7 +4,12 @@
  */
 export class PearsonMetricCorrelatorService {
   public correlate(xs: ReadonlyArray<number>, ys: ReadonlyArray<number>): number {
-    if (xs.length !== ys.length || xs.length < 2) return 0;
+    if (!Array.isArray(xs) || !Array.isArray(ys) || xs.length !== ys.length || xs.length < 2) return 0;
+    for (let i = 0; i < xs.length; i++) {
+      if (!Number.isFinite(xs[i]) || !Number.isFinite(ys[i])) {
+        throw new Error('Correlation inputs must be finite numbers');
+      }
+    }
     const n = xs.length;
     const meanX = xs.reduce((a, b) => a + b, 0) / n;
     const meanY = ys.reduce((a, b) => a + b, 0) / n;
