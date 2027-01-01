@@ -4,7 +4,16 @@
  */
 export class KMeansInertiaClusterService {
   public cluster1D(values: ReadonlyArray<number>, k: number, maxIter = 20): number[] {
-    if (values.length === 0 || k < 1) return [];
+    if (!Number.isInteger(k) || k < 1) {
+      throw new Error('k must be a positive integer');
+    }
+    if (!Number.isInteger(maxIter) || maxIter < 1) {
+      throw new Error('maxIter must be a positive integer');
+    }
+    if (!Array.isArray(values) || values.length === 0) return [];
+    if (values.some((v) => !Number.isFinite(v))) {
+      throw new Error('values must contain only finite numbers');
+    }
     const sorted = [...values].sort((a, b) => a - b);
     const actualK = Math.min(k, sorted.length);
     const centroids = Array.from({ length: actualK }, (_, i) =>
