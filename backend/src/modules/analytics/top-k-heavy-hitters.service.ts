@@ -1,5 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
-
 /**
  * Misra-Gries Streaming Heavy-Hitters Tracker [ANALYTICS-ENG-09]
  * Identifies top-K frequent items in O(K) space over unbounded event streams.
@@ -9,11 +7,16 @@ export class TopKHeavyHittersService {
   private readonly counters = new Map<string, number>();
 
   constructor(k = 5) {
-    if (k < 1) throw new BadRequestException('k must be >= 1');
+    if (!Number.isInteger(k) || k < 1) {
+      throw new Error('k must be a positive integer');
+    }
     this.k = k;
   }
 
   public observe(key: string): void {
+    if (typeof key !== 'string' || key.trim().length === 0) {
+      throw new Error('key must be a non-empty string');
+    }
     const existing = this.counters.get(key);
     if (existing !== undefined) {
       this.counters.set(key, existing + 1);
@@ -31,7 +34,7 @@ export class TopKHeavyHittersService {
 
   public topKeys(): string[] {
     return Array.from(this.counters.entries())
-      .sort((a, b) => b[1] - a[1])
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .map(([key]) => key);
   }
 }
