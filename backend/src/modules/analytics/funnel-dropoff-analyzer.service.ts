@@ -10,13 +10,31 @@ export interface FunnelStepStats {
 
 export class FunnelDropoffAnalyzerService {
   private readonly steps: string[];
+  private readonly stepSet: Set<string>;
   private readonly userProgress = new Map<string, Set<string>>();
 
   constructor(steps: string[]) {
+    if (!Array.isArray(steps) || steps.length === 0) {
+      throw new Error('steps must be a non-empty array');
+    }
+    if (steps.some((s) => typeof s !== 'string' || s.trim().length === 0)) {
+      throw new Error('steps must contain unique non-empty strings');
+    }
+    const unique = new Set(steps);
+    if (unique.size !== steps.length) {
+      throw new Error('steps must contain unique non-empty strings');
+    }
     this.steps = [...steps];
+    this.stepSet = unique;
   }
 
   public recordStep(userId: string, step: string): void {
+    if (typeof userId !== 'string' || userId.trim().length === 0) {
+      throw new Error('userId must be a non-empty string');
+    }
+    if (!this.stepSet.has(step)) {
+      throw new Error(`Unknown funnel step: ${step}`);
+    }
     let completed = this.userProgress.get(userId);
     if (!completed) {
       completed = new Set();
